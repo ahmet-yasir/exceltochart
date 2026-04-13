@@ -61,41 +61,35 @@ function makeTableName(fileName: string): string {
 }
 
 /**
- * Decode raw bytes to a UTF-8 string. If the file is not valid UTF-8
- * (common with Turkish Excel exports which use Windows-1254), fall
- * back to windows-1254 → latin1. The result is always clean UTF-8
- * text that DuckDB can parse without unicode errors.
- */
-function decodeToUtf8(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const utf8 = new TextDecoder('utf-8', { fatal: true });
-  try {
-    return utf8.decode(bytes);
-  } catch {
-    // Not valid UTF-8 — try Windows-1254 (Turkish superset of latin1)
-    const win1254 = new TextDecoder('windows-1254', { fatal: false });
-    return win1254.decode(bytes);
-  }
-}
-
-/**
- * Register a CSV buffer as a virtual file and load it into a DuckDB
- * table using DuckDB's native CSV reader. Handles encoding detection
- * so non-UTF-8 files (e.g. Turkish Windows-1254) work correctly.
+ * Register raw CSV bytes with DuckDB and create a table. Tries UTF-8
+ * first; if DuckDB reports a unicode error, retries with latin1
+ * encoding which covers Windows-1254 (Turkish Excel exports).
  */
 async function insertCsvAsTable(
   h: DuckDbHandles,
   csvBuffer: ArrayBuffer,
   tableName: string,
 ): Promise<void> {
-  const csvText = decodeToUtf8(csvBuffer);
-  const encoder = new TextEncoder();
   const virtualPath = `${tableName}.csv`;
-  await h.db.registerFileBuffer(virtualPath, encoder.encode(csvText));
-  await h.conn.query(`
-    CREATE TABLE "${tableName}" AS
-    SELECT * FROM read_csv_auto('${virtualPath}', header = true)
-  `);
+  await h.db.registerFileBuffer(virtualPath, new Uint8Array(csvBuffer));
+
+  try {
+    await h.conn.query(`
+      CREATE TABLE "${tableName}" AS
+      SELECT * FROM read_csv_auto('${virtualPath}', header = true)
+    `);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.toLowerCase().includes('unicode') || msg.toLowerCase().includes('invalid')) {
+      // Non-UTF-8 file — retry with latin1 (superset that never fails)
+      await h.conn.query(`
+        CREATE TABLE "${tableName}" AS
+        SELECT * FROM read_csv_auto('${virtualPath}', header = true, encoding = 'latin1')
+      `);
+    } else {
+      throw err;
+    }
+  }
 }
 
 /**
