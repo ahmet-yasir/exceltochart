@@ -21,6 +21,7 @@
     "noImplicitOverride": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitReturns": true,
+    "noEmit": true,
 
     "types": ["vite/client", "vitest/globals"],
 

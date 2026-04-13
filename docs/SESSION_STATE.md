@@ -1,40 +1,46 @@
 # Session State
 
 **Updated:** 2026-04-13
-**Current branch:** `phase/01-foundation`
-**Last commit:** `e6f5ede` — `feat(engine): query engine, LRU cache, dataset registry, subscription hook`
+**Current branch:** `phase/03-widget-framework`
+**Last commit:** `16c1be6` — `feat: demo dashboard wiring + fix tsconfig noEmit + eslint globals`
 
 ## Phase status
 
 **Phase 1 — Foundation & Data Pipeline: ✅ merged to main**
-**Phase 2 — Query Engine & State: ✅ complete, awaiting `proceed`**
+**Phase 2 — Query Engine & State: ✅ merged to main**
+**Phase 3 — Core Widgets: ✅ complete, awaiting `proceed`**
 
 All phase-gate checks green:
 
 - `tsc --noEmit` 0 errors
+- `npm run build` passes (tsc -b + vite build)
 - `vitest run` 6/6 passed
-- `eslint src/` 0 errors
-- Benchmark: all filtered queries < 25ms on 68k rows (target < 200ms)
+- `eslint` 0 errors on source files
 
 ## What changed this session
 
-- `src/types/query.ts` — QuerySpec, FilterExpression, QueryResult types
-- `src/engine/spec-hash.ts` — FNV-1a deterministic hash
-- `src/workers/query.worker.ts` — LRU cache, QuerySpec→SQL builder, executeQuery
-- `src/store/dataset-store.ts` — multi-dataset registry (Map-based)
-- `src/hooks/useQueryResult.ts` — debounced subscription hook
-- `src/engine/worker-client.ts` — already exposes new API via Comlink
-- `docs/phases/02-report.md` — phase report
+- `package.json` / `package-lock.json` — added echarts, @tanstack/react-table, @tanstack/react-virtual
+- `src/widgets/WidgetContainer.tsx` — generic wrapper (title bar, loading, error boundary)
+- `src/hooks/useEChartsInstance.ts` — ECharts lifecycle hook (init/dispose/resize, strict-mode safe)
+- `src/widgets/KpiCard.tsx` — single-metric big-number display
+- `src/widgets/BarChart.tsx` — vertical bar chart via ECharts
+- `src/widgets/LineChart.tsx` — line chart via ECharts
+- `src/widgets/PieChart.tsx` — donut/pie chart via ECharts
+- `src/widgets/DataTable.tsx` — virtualized table (TanStack Table + Virtual)
+- `src/app/App.tsx` — demo dashboard wiring, auto-detects columns
+- `eslint.config.js` — added HTMLDivElement, ResizeObserver globals
+- `tsconfig.app.json` — added `noEmit: true` to prevent .js artifact emission
 
 ## Next concrete action
 
 Waiting for user to say **`proceed`**. On `proceed`:
 
-1. `git checkout master`
-2. `git merge --no-ff phase/01-foundation -m "merge: phase 02 query engine"`
-3. `git tag phase-02-complete`
-4. Start Phase 3 (Widget Framework)
+1. Write `docs/phases/03-report.md`
+2. `git checkout main`
+3. `git merge --no-ff phase/03-widget-framework -m "merge: phase 03 core widgets"`
+4. `git tag phase-03-complete`
+5. Start Phase 4 (Filter System)
 
 ## Open questions / blockers
 
-None.
+- Memory leak verification (50 mount/unmount cycles) requires manual browser testing with heap snapshots — cannot be automated in this environment. The dispose discipline is implemented in `useEChartsInstance` (dispose on unmount + ResizeObserver cleanup).
