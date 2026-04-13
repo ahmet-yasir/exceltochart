@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
+import type { ColumnMeta } from '@/types/dataset';
 import type { FilterOperator } from '@/types/query';
 import { FilterChip } from './FilterChip';
 
 const TEXT_OPS: { value: FilterOperator; label: string }[] = [
   { value: 'eq', label: '=' },
-  { value: 'neq', label: '!=' },
+  { value: 'neq', label: '≠' },
   { value: 'contains', label: 'contains' },
   { value: 'not_contains', label: '!contains' },
   { value: 'is_null', label: 'is empty' },
@@ -14,14 +15,58 @@ const TEXT_OPS: { value: FilterOperator; label: string }[] = [
 
 const NUMERIC_OPS: { value: FilterOperator; label: string }[] = [
   { value: 'eq', label: '=' },
-  { value: 'neq', label: '!=' },
+  { value: 'neq', label: '≠' },
   { value: 'gt', label: '>' },
-  { value: 'gte', label: '>=' },
+  { value: 'gte', label: '≥' },
   { value: 'lt', label: '<' },
-  { value: 'lte', label: '<=' },
+  { value: 'lte', label: '≤' },
+  { value: 'between', label: 'between' },
+  { value: 'is_null', label: 'is empty' },
+  { value: 'is_not_null', label: 'is not empty' },
+];
+
+const DATE_OPS: { value: FilterOperator; label: string }[] = [
+  { value: 'eq', label: '=' },
+  { value: 'neq', label: '≠' },
+  { value: 'gt', label: 'after' },
+  { value: 'gte', label: 'on or after' },
+  { value: 'lt', label: 'before' },
+  { value: 'lte', label: 'on or before' },
+  { value: 'between', label: 'between' },
+  { value: 'is_null', label: 'is empty' },
+  { value: 'is_not_null', label: 'is not empty' },
 ];
 
 const NULLARY_OPS = new Set<FilterOperator>(['is_null', 'is_not_null']);
+
+/** Determine if a SQL type is date-like. */
+function isDateType(sqlType: string): boolean {
+  const u = sqlType.toUpperCase();
+  return u === 'DATE' || u.includes('TIMESTAMP');
+}
+
+/** Determine if a SQL type is numeric. */
+function isNumericType(sqlType: string): boolean {
+  const u = sqlType.toUpperCase();
+  return ['DOUBLE', 'BIGINT', 'INTEGER', 'FLOAT', 'DECIMAL', 'REAL', 'SMALLINT', 'TINYINT', 'HUGEINT']
+    .some((t) => u.includes(t));
+}
+
+/** Return the operator list appropriate for a SQL type. */
+function opsForType(sqlType: string): { value: FilterOperator; label: string }[] {
+  if (isDateType(sqlType)) return DATE_OPS;
+  if (isNumericType(sqlType)) return NUMERIC_OPS;
+  return TEXT_OPS;
+}
+
+/** Parse a raw filter-input string into the correct JS value. */
+function parseValue(raw: string, meta: ColumnMeta | undefined): string | number {
+  if (meta && isNumericType(meta.sqlType)) {
+    const n = Number(raw);
+    return isNaN(n) ? raw : n;
+  }
+  return raw; // dates stay as ISO strings, text stays as-is
+}
 
 export function FilterBar(): JSX.Element | null {
   const filters = useDatasetStore((s) => s.filters);
@@ -38,29 +83,56 @@ export function FilterBar(): JSX.Element | null {
   const [selectedCol, setSelectedCol] = useState('');
   const [selectedOp, setSelectedOp] = useState<FilterOperator>('eq');
   const [filterValue, setFilterValue] = useState('');
+  const [filterValue2, setFilterValue2] = useState('');
   const popoverRef = useRef<HTMLDivElement>(null);
+
+  const selectedColMeta = columns.find((c) => c.name === selectedCol);
+  const colSqlType = selectedColMeta?.sqlType ?? 'VARCHAR';
+  const ops = opsForType(colSqlType);
+  const isBetween = selectedOp === 'between';
+  const inputType = isDateType(colSqlType) ? 'date' : isNumericType(colSqlType) ? 'number' : 'text';
 
   const handleAdd = useCallback(() => {
     if (!selectedCol) return;
-    if (!NULLARY_OPS.has(selectedOp) && filterValue.trim() === '') return;
 
-    const numVal = Number(filterValue);
-    const value = NULLARY_OPS.has(selectedOp)
-      ? null
-      : !isNaN(numVal) && filterValue.trim() !== ''
-        ? numVal
-        : filterValue;
+    if (NULLARY_OPS.has(selectedOp)) {
+      addFilter({ column: selectedCol, operator: selectedOp, value: null, source: 'manual' });
+      setFilterValue('');
+      setFilterValue2('');
+      setShowAdd(false);
+      return;
+    }
 
-    addFilter({
-      column: selectedCol,
-      operator: selectedOp,
-      value,
-      source: 'manual',
-    });
+    if (selectedOp === 'between') {
+      if (!filterValue.trim() || !filterValue2.trim()) return;
+      addFilter({
+        column: selectedCol,
+        operator: 'between',
+        value: [parseValue(filterValue, selectedColMeta), parseValue(filterValue2, selectedColMeta)],
+        source: 'manual',
+      });
+    } else {
+      if (filterValue.trim() === '') return;
+      addFilter({
+        column: selectedCol,
+        operator: selectedOp,
+        value: parseValue(filterValue, selectedColMeta),
+        source: 'manual',
+      });
+    }
 
     setFilterValue('');
+    setFilterValue2('');
     setShowAdd(false);
-  }, [selectedCol, selectedOp, filterValue, addFilter]);
+  }, [selectedCol, selectedOp, filterValue, filterValue2, selectedColMeta, addFilter]);
+
+  /** Reset operator + values when the user picks a different column. */
+  const handleColChange = useCallback((name: string) => {
+    setSelectedCol(name);
+    setSelectedOp('eq');
+    setFilterValue('');
+    setFilterValue2('');
+  }, []);
 
   if (!activeId) return null;
 
@@ -118,46 +190,62 @@ export function FilterBar(): JSX.Element | null {
         {showAdd && (
           <div
             ref={popoverRef}
-            className="absolute left-0 top-full mt-1 z-50 p-3 rounded-lg shadow-lg flex flex-col gap-2 min-w-[260px]"
+            className="absolute left-0 top-full mt-1 z-50 p-3 rounded-lg shadow-lg flex flex-col gap-2 min-w-[280px]"
             style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)' }}
           >
+            {/* Column selector — shows SQL type hint */}
             <select
               value={selectedCol}
-              onChange={(e) => setSelectedCol(e.target.value)}
+              onChange={(e) => handleColChange(e.target.value)}
               className="text-xs p-1 rounded"
               style={{ border: '1px solid var(--color-border)' }}
             >
               {columns.map((c) => (
                 <option key={c.name} value={c.name}>
-                  {c.name}
+                  {c.name} ({c.sqlType})
                 </option>
               ))}
             </select>
 
+            {/* Operator selector — type-aware */}
             <select
               value={selectedOp}
               onChange={(e) => setSelectedOp(e.target.value as FilterOperator)}
               className="text-xs p-1 rounded"
               style={{ border: '1px solid var(--color-border)' }}
             >
-              {[...TEXT_OPS, ...NUMERIC_OPS.filter((o) => !TEXT_OPS.some((t) => t.value === o.value))].map((op) => (
+              {ops.map((op) => (
                 <option key={op.value} value={op.value}>
                   {op.label}
                 </option>
               ))}
             </select>
 
+            {/* Value input(s) — type-aware with between support */}
             {!NULLARY_OPS.has(selectedOp) && (
-              <input
-                type="text"
-                value={filterValue}
-                onChange={(e) => setFilterValue(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleAdd(); }}
-                placeholder="Value…"
-                className="text-xs p-1 rounded"
-                style={{ border: '1px solid var(--color-border)' }}
-                autoFocus
-              />
+              <div className="flex flex-col gap-1">
+                <input
+                  type={inputType}
+                  value={filterValue}
+                  onChange={(e) => setFilterValue(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !isBetween) handleAdd(); }}
+                  placeholder={isBetween ? 'From…' : 'Value…'}
+                  className="text-xs p-1 rounded"
+                  style={{ border: '1px solid var(--color-border)' }}
+                  autoFocus
+                />
+                {isBetween && (
+                  <input
+                    type={inputType}
+                    value={filterValue2}
+                    onChange={(e) => setFilterValue2(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleAdd(); }}
+                    placeholder="To…"
+                    className="text-xs p-1 rounded"
+                    style={{ border: '1px solid var(--color-border)' }}
+                  />
+                )}
+              </div>
             )}
 
             <div className="flex gap-2">

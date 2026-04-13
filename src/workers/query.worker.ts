@@ -122,6 +122,36 @@ async function insertCsvAsTable(
  *
  * Returns the view name (used as the dataset id going forward).
  */
+/**
+ * Build probe expressions for a single column to detect its actual type.
+ * Returns three SQL boolean expressions: standard numeric, Turkish numeric, date.
+ */
+function buildTypeProbes(col: string): string {
+  const esc = escId(col);
+  const notNull = `${esc} IS NOT NULL`;
+  // Standard numeric: 1234.56
+  const stdNum = `(COUNT(CASE WHEN ${notNull} AND TRY_CAST(${esc} AS DOUBLE) IS NULL THEN 1 END) = 0
+    AND COUNT(CASE WHEN TRY_CAST(${esc} AS DOUBLE) IS NOT NULL THEN 1 END) > 0
+  ) AS ${escId(col + '__std_num')}`;
+  // Turkish numeric: 1.234,56 — require comma to avoid false-positives (IPs, dates)
+  const norm = `REPLACE(REPLACE(${esc}, '.', ''), ',', '.')`;
+  const trNum = `(COUNT(CASE WHEN ${notNull} AND TRY_CAST(${norm} AS DOUBLE) IS NULL THEN 1 END) = 0
+    AND COUNT(CASE WHEN ${esc} LIKE '%,%' THEN 1 END) > 0
+  ) AS ${escId(col + '__tr_num')}`;
+  // Date (DuckDB auto-detect: ISO, US, European formats)
+  const date = `(COUNT(CASE WHEN ${notNull} AND TRY_CAST(${esc} AS DATE) IS NULL THEN 1 END) = 0
+    AND COUNT(CASE WHEN TRY_CAST(${esc} AS DATE) IS NOT NULL THEN 1 END) > 0
+  ) AS ${escId(col + '__date')}`;
+  return [stdNum, trNum, date].join(', ');
+}
+
+/**
+ * After creating an all_varchar table, build a typed VIEW on top.
+ * Detects standard numeric, Turkish-formatted numeric, and date columns.
+ * The raw table is kept intact; the view is zero-copy in DuckDB.
+ *
+ * Returns the view name (used as the dataset id going forward).
+ */
 async function createTypedView(
   h: DuckDbHandles,
   rawTable: string,
@@ -135,25 +165,23 @@ async function createTypedView(
 
   await h.conn.query(`DROP VIEW IF EXISTS "${viewName}"`);
 
-  // Probe each column: does it have at least one non-null castable value
-  // and zero non-null un-castable values? If yes → DOUBLE column.
-  const probeResults = await h.conn.query(`
-    SELECT ${cols.map((col) => {
-      const esc = escId(col);
-      return `(COUNT(CASE WHEN ${esc} IS NOT NULL AND TRY_CAST(${esc} AS DOUBLE) IS NULL THEN 1 END) = 0
-        AND COUNT(CASE WHEN TRY_CAST(${esc} AS DOUBLE) IS NOT NULL THEN 1 END) > 0
-      ) AS ${escId(col + '__is_num')}`;
-    }).join(', ')}
-    FROM "${rawTable}"
-  `);
-
+  const probeResults = await h.conn.query(
+    `SELECT ${cols.map(buildTypeProbes).join(', ')} FROM "${rawTable}"`,
+  );
   const probeRow = probeResults.toArray()[0]?.toJSON() as Record<string, unknown> | undefined;
+
+  const toBool = (v: unknown): boolean => v === true || v === 'true';
 
   const finalCols = cols.map((col) => {
     const esc = escId(col);
-    const isNum = probeRow?.[`${col}__is_num`];
-    if (isNum === true || isNum === 'true') {
+    if (toBool(probeRow?.[`${col}__std_num`])) {
       return `TRY_CAST(${esc} AS DOUBLE) AS ${esc}`;
+    }
+    if (toBool(probeRow?.[`${col}__tr_num`])) {
+      return `TRY_CAST(REPLACE(REPLACE(${esc}, '.', ''), ',', '.') AS DOUBLE) AS ${esc}`;
+    }
+    if (toBool(probeRow?.[`${col}__date`])) {
+      return `TRY_CAST(${esc} AS DATE) AS ${esc}`;
     }
     return esc;
   });
@@ -166,9 +194,7 @@ async function createTypedView(
   return viewName;
 }
 
-// Döngü içi performans maliyetini önlemek için formatlayıcıları önbelleğe alıyoruz.
-// toLocaleString() her çağrıda yeni bir Intl instance'ı yaratır, bu da 68k satırda felakettir.
-const trNumberFormatter = new Intl.NumberFormat('tr-TR');
+
 
 const CHUNK_SIZE = 10_000;
 
@@ -237,14 +263,14 @@ function buildCsvRow(ctx: XlsxParseContext, r: number): string {
     let text: string;
     if (cell.t === 'd') {
       const d = cell.v as Date;
-      const dd = String(d.getDate()).padStart(2, '0');
+      const yyyy = d.getFullYear();
       const mm = String(d.getMonth() + 1).padStart(2, '0');
-      text = `${dd}.${mm}.${d.getFullYear()}`;
+      const dd = String(d.getDate()).padStart(2, '0');
+      text = `${yyyy}-${mm}-${dd}`;
     } else if (cell.t === 'n') {
       const n = cell.v as number;
-      text = ctx.percentColumns.has(c)
-        ? trNumberFormatter.format(n * 100)
-        : trNumberFormatter.format(n);
+      // Standard format for DuckDB — no locale formatting
+      text = ctx.percentColumns.has(c) ? String(n * 100) : String(n);
     } else {
       text = cell.v != null ? String(cell.v) : '';
     }
