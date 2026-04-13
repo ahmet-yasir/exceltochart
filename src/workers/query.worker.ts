@@ -61,16 +61,34 @@ function makeTableName(fileName: string): string {
 }
 
 /**
- * Register a CSV string as a virtual file and load it into a DuckDB
- * table using DuckDB's native CSV reader. This avoids the mixed-type
- * issues that arise when PapaParse dynamicTyping guesses wrong and
- * DuckDB then rejects the JSON payload.
+ * Decode raw bytes to a UTF-8 string. If the file is not valid UTF-8
+ * (common with Turkish Excel exports which use Windows-1254), fall
+ * back to windows-1254 → latin1. The result is always clean UTF-8
+ * text that DuckDB can parse without unicode errors.
+ */
+function decodeToUtf8(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  try {
+    return utf8.decode(bytes);
+  } catch {
+    // Not valid UTF-8 — try Windows-1254 (Turkish superset of latin1)
+    const win1254 = new TextDecoder('windows-1254', { fatal: false });
+    return win1254.decode(bytes);
+  }
+}
+
+/**
+ * Register a CSV buffer as a virtual file and load it into a DuckDB
+ * table using DuckDB's native CSV reader. Handles encoding detection
+ * so non-UTF-8 files (e.g. Turkish Windows-1254) work correctly.
  */
 async function insertCsvAsTable(
   h: DuckDbHandles,
-  csvText: string,
+  csvBuffer: ArrayBuffer,
   tableName: string,
 ): Promise<void> {
+  const csvText = decodeToUtf8(csvBuffer);
   const encoder = new TextEncoder();
   const virtualPath = `${tableName}.csv`;
   await h.db.registerFileBuffer(virtualPath, encoder.encode(csvText));
@@ -154,16 +172,18 @@ const api: QueryWorkerApi = {
     const tableName = makeTableName(file.name);
     const lower = file.name.toLowerCase();
 
-    let csvText: string;
+    const buffer = await file.arrayBuffer();
+
     if (lower.endsWith('.csv')) {
-      csvText = await file.text();
+      await insertCsvAsTable(h, buffer, tableName);
     } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-      csvText = xlsxToCsv(await file.arrayBuffer());
+      const csvText = xlsxToCsv(buffer);
+      const encoder = new TextEncoder();
+      const csvBuffer = encoder.encode(csvText).buffer as ArrayBuffer;
+      await insertCsvAsTable(h, csvBuffer, tableName);
     } else {
       throw new Error(`Unsupported file type: ${file.name}`);
     }
-
-    await insertCsvAsTable(h, csvText, tableName);
     return buildPreview(h, tableName, 100);
   },
 
