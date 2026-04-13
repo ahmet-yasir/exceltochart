@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
-import { useEChartsInstance } from '@/hooks/useEChartsInstance';
+import { useEChartsInstance, type EChartsClickParams } from '@/hooks/useEChartsInstance';
+import { useDatasetStore } from '@/store/dataset-store';
 import { WidgetContainer } from './WidgetContainer';
 
 type BarChartWidgetProps = {
@@ -19,10 +20,24 @@ export function BarChartWidget({
   spec,
 }: BarChartWidgetProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
+  const addFilter = useDatasetStore((s) => s.addFilter);
+  const categoryKey = spec.groupBy[0] ?? '';
+
+  const handleClick = useCallback(
+    (params: EChartsClickParams) => {
+      if (!categoryKey || !params.name) return;
+      addFilter({
+        column: categoryKey,
+        operator: 'eq',
+        value: params.name,
+        source: 'drilldown',
+      });
+    },
+    [categoryKey, addFilter],
+  );
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
-    const categoryKey = spec.groupBy[0] ?? '';
     const categories = data.rows.map((r) => String(r[categoryKey] ?? ''));
 
     return {
@@ -37,9 +52,9 @@ export function BarChartWidget({
         data: data.rows.map((r) => r[m.alias] ?? 0),
       })),
     };
-  }, [data, spec.groupBy, spec.metrics]);
+  }, [data, categoryKey, spec.metrics]);
 
-  const { chartRef } = useEChartsInstance(option);
+  const { chartRef } = useEChartsInstance(option, handleClick);
 
   return (
     <WidgetContainer title={title} isLoading={isLoading} error={error}>

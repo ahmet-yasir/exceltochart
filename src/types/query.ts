@@ -41,11 +41,15 @@ export type FilterOperator =
   | 'is_null'
   | 'is_not_null';
 
+export type FilterSource = 'manual' | 'drilldown';
+
 export type FilterExpression = {
   column: string;
   operator: FilterOperator;
   /** Value(s) for the filter. Arrays for 'in'/'not_in'/'between'. */
   value: string | number | boolean | null | Array<string | number>;
+  /** Where the filter originated. Defaults to 'manual'. */
+  source?: FilterSource;
 };
 
 export type QuerySpec = {

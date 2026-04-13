@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ColumnMeta, DatasetPreview, DatasetStatus } from '@/types/dataset';
+import type { FilterExpression } from '@/types/query';
 
 /**
  * Per-dataset entry in the registry.
@@ -21,6 +22,12 @@ type DatasetState = {
   // --- Legacy single-dataset API (Phase 1 compat) ---
   status: DatasetStatus;
 
+  // --- Global filters (Phase 4) ---
+  /** Active filters applied to all widgets. */
+  filters: FilterExpression[];
+  /** Drill-down history stack for undo/breadcrumb. */
+  drilldownHistory: FilterExpression[][];
+
   /** Register a loaded dataset and make it active. */
   addDataset: (preview: DatasetPreview, fileName: string) => void;
   /** Switch the active dataset. */
@@ -29,12 +36,24 @@ type DatasetState = {
   removeDataset: (id: string) => void;
   /** Update lifecycle status (loading/error). */
   setStatus: (next: DatasetStatus) => void;
+
+  // --- Filter actions ---
+  /** Add a filter. Same-column drill-down filters are merged with OR via 'in'. */
+  addFilter: (filter: FilterExpression) => void;
+  /** Remove a specific filter by column + value identity. */
+  removeFilter: (column: string, value: FilterExpression['value']) => void;
+  /** Clear all filters and reset drill-down history. */
+  clearFilters: () => void;
+  /** Undo the last drill-down step. */
+  undoDrilldown: () => void;
 };
 
 export const useDatasetStore = create<DatasetState>((set) => ({
   datasets: new Map(),
   activeDatasetId: null,
   status: { kind: 'idle' },
+  filters: [],
+  drilldownHistory: [],
 
   addDataset: (preview, fileName) =>
     set((state) => {
@@ -51,6 +70,9 @@ export const useDatasetStore = create<DatasetState>((set) => ({
         datasets: next,
         activeDatasetId: entry.id,
         status: { kind: 'ready', preview },
+        // Reset filters when a new dataset is loaded
+        filters: [],
+        drilldownHistory: [],
       };
     }),
 
@@ -61,6 +83,8 @@ export const useDatasetStore = create<DatasetState>((set) => ({
       return {
         activeDatasetId: id,
         status: { kind: 'ready', preview: entry.preview },
+        filters: [],
+        drilldownHistory: [],
       };
     }),
 
@@ -78,9 +102,76 @@ export const useDatasetStore = create<DatasetState>((set) => ({
         status: newEntry
           ? { kind: 'ready', preview: newEntry.preview }
           : { kind: 'idle' },
+        ...(state.activeDatasetId === id
+          ? { filters: [], drilldownHistory: [] }
+          : {}),
       };
     }),
 
   setStatus: (next) => set({ status: next }),
+
+  addFilter: (filter) =>
+    set((state) => {
+      const isDrilldown = filter.source === 'drilldown';
+      // Save current filters to history before drill-down
+      const nextHistory = isDrilldown
+        ? [...state.drilldownHistory, state.filters]
+        : state.drilldownHistory;
+
+      // Cross-filter: same column + 'eq' drill-downs merge into 'in'
+      if (isDrilldown && filter.operator === 'eq') {
+        const existing = state.filters.find(
+          (f) => f.column === filter.column && f.source === 'drilldown',
+        );
+        if (existing) {
+          // Merge values into an 'in' filter
+          const existingValues =
+            existing.operator === 'in'
+              ? (existing.value as Array<string | number>)
+              : [existing.value as string | number];
+          const newVal = filter.value as string | number;
+          if (existingValues.includes(newVal)) return state; // already present
+          const merged: FilterExpression = {
+            column: filter.column,
+            operator: 'in',
+            value: [...existingValues, newVal],
+            source: 'drilldown',
+          };
+          return {
+            filters: state.filters.map((f) =>
+              f === existing ? merged : f,
+            ),
+            drilldownHistory: nextHistory,
+          };
+        }
+      }
+
+      return {
+        filters: [...state.filters, filter],
+        drilldownHistory: nextHistory,
+      };
+    }),
+
+  removeFilter: (column, value) =>
+    set((state) => {
+      const nextFilters = state.filters.filter((f) => {
+        if (f.column !== column) return true;
+        // Match by serialized value for reliable comparison
+        return JSON.stringify(f.value) !== JSON.stringify(value);
+      });
+      return { filters: nextFilters };
+    }),
+
+  clearFilters: () => set({ filters: [], drilldownHistory: [] }),
+
+  undoDrilldown: () =>
+    set((state) => {
+      if (state.drilldownHistory.length === 0) return state;
+      const prev = state.drilldownHistory[state.drilldownHistory.length - 1]!;
+      return {
+        filters: prev,
+        drilldownHistory: state.drilldownHistory.slice(0, -1),
+      };
+    }),
 }));
 

@@ -21,6 +21,13 @@ echarts.use([
   TitleComponent,
 ]);
 
+export type EChartsClickParams = {
+  name: string;
+  seriesName: string;
+  dataIndex: number;
+  value: unknown;
+};
+
 type UseEChartsReturn = {
   /** Attach this ref to the chart container div. */
   chartRef: RefObject<HTMLDivElement>;
@@ -32,12 +39,16 @@ type UseEChartsReturn = {
  * - Creates on mount, disposes on unmount (strict-mode safe).
  * - Calls `setOption` whenever `option` changes.
  * - Auto-resizes via ResizeObserver.
+ * - Optional `onClick` handler for drill-down.
  */
 export function useEChartsInstance(
   option: echarts.EChartsCoreOption | null,
+  onClick?: (params: EChartsClickParams) => void,
 ): UseEChartsReturn {
   const chartRef = useRef<HTMLDivElement>(null!);
   const instanceRef = useRef<echarts.ECharts | null>(null);
+  const onClickRef = useRef(onClick);
+  onClickRef.current = onClick;
 
   // Init / dispose lifecycle
   useEffect(() => {
@@ -46,6 +57,12 @@ export function useEChartsInstance(
 
     const instance = echarts.init(el);
     instanceRef.current = instance;
+
+    // Click handler for drill-down
+    instance.on('click', (params: unknown) => {
+      const p = params as EChartsClickParams;
+      onClickRef.current?.(p);
+    });
 
     // Resize observer for responsive charts
     const ro = new ResizeObserver(() => {
