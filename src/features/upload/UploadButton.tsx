@@ -9,6 +9,7 @@ import { useDatasetStore } from '@/store/dataset-store';
 export function UploadButton(): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
   const setStatus = useDatasetStore((s) => s.setStatus);
+  const addDataset = useDatasetStore((s) => s.addDataset);
   const [busy, setBusy] = useState(false);
 
   async function handleFiles(list: FileList | null): Promise<void> {
@@ -22,7 +23,7 @@ export function UploadButton(): JSX.Element {
     try {
       const api = getQueryWorker();
       const preview = await api.loadFile(file);
-      setStatus({ kind: 'ready', preview });
+      addDataset(preview, file.name);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setStatus({ kind: 'error', message });
