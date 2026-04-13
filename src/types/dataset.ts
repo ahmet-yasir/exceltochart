@@ -10,6 +10,8 @@ export type ColumnMeta = {
   name: string;
   /** DuckDB-reported SQL type (e.g. `VARCHAR`, `BIGINT`, `DOUBLE`, `DATE`). */
   sqlType: string;
+  /** Optional display hint detected from the source file (e.g. `'percent'`). */
+  displayFormat?: 'percent';
 };
 
 /**

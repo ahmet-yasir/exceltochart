@@ -21,7 +21,7 @@ export function BasicTable({
         <strong style={{ color: 'var(--color-fg)' }}>
           {preview.datasetId}
         </strong>{' '}
-        — {preview.rowCount.toLocaleString()} rows · showing first{' '}
+        — {preview.rowCount.toLocaleString('tr-TR')} rows · showing first{' '}
         {preview.rows.length}
       </div>
       <table className="w-full text-sm border-collapse">
@@ -55,7 +55,11 @@ export function BasicTable({
                   key={col.name}
                   className="px-3 py-1.5 font-mono whitespace-nowrap"
                 >
-                  {formatCell(row[col.name])}
+                  {row[col.name] == null
+                    ? ''
+                    : col.displayFormat === 'percent'
+                      ? `%${String(row[col.name])}`
+                      : String(row[col.name])}
                 </td>
               ))}
             </tr>
@@ -66,10 +70,3 @@ export function BasicTable({
   );
 }
 
-function formatCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'bigint') return value.toString();
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
-}
