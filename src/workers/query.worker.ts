@@ -28,26 +28,29 @@ type DuckDbHandles = {
   conn: duckdb.AsyncDuckDBConnection;
 };
 
-let handles: DuckDbHandles | null = null;
+let initPromise: Promise<DuckDbHandles> | null = null;
 let datasetCounter = 0;
 /** Per-table metadata: which columns (by name) are percentage-formatted. */
 const percentColumnsMap = new Map<string, Set<string>>();
 
 /**
- * Lazily boot DuckDB-WASM. The nested worker is spawned from *inside*
- * this worker so the entire engine stack stays off the main thread.
+ * Lazily boot DuckDB-WASM. Uses a singleton promise so that
+ * concurrent callers (e.g. 5 widgets mounting at once) all wait
+ * on the same init — no duplicate engines.
  */
-async function ensureDuckDb(): Promise<DuckDbHandles> {
-  if (handles) return handles;
+function ensureDuckDb(): Promise<DuckDbHandles> {
+  if (initPromise) return initPromise;
 
-  const bundleWorker = new Worker(duckdbWorkerEh, { type: 'module' });
-  const logger = new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING);
-  const db = new duckdb.AsyncDuckDB(logger, bundleWorker);
-  await db.instantiate(duckdbWasmEh);
-  const conn = await db.connect();
+  initPromise = (async () => {
+    const bundleWorker = new Worker(duckdbWorkerEh, { type: 'module' });
+    const logger = new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING);
+    const db = new duckdb.AsyncDuckDB(logger, bundleWorker);
+    await db.instantiate(duckdbWasmEh);
+    const conn = await db.connect();
+    return { db, conn };
+  })();
 
-  handles = { db, conn };
-  return handles;
+  return initPromise;
 }
 
 /**
@@ -111,33 +114,84 @@ async function insertCsvAsTable(
  * then feed the CSV to DuckDB's native reader.
  */
 
+/**
+ * After creating an all_varchar table, build a typed VIEW on top.
+ * Numeric-looking columns get TRY_CAST to DOUBLE so aggregations
+ * (SUM, AVG, etc.) work. The raw table is kept intact; the view
+ * is zero-copy in DuckDB.
+ *
+ * Returns the view name (used as the dataset id going forward).
+ */
+async function createTypedView(
+  h: DuckDbHandles,
+  rawTable: string,
+): Promise<string> {
+  const viewName = `${rawTable}_v`;
+  const schema = await h.conn.query(`DESCRIBE "${rawTable}"`);
+  const cols = schema.toArray().map((r) => {
+    const json = r.toJSON() as Record<string, unknown>;
+    return String(json.column_name ?? '');
+  });
+
+  await h.conn.query(`DROP VIEW IF EXISTS "${viewName}"`);
+
+  // Probe each column: does it have at least one non-null castable value
+  // and zero non-null un-castable values? If yes → DOUBLE column.
+  const probeResults = await h.conn.query(`
+    SELECT ${cols.map((col) => {
+      const esc = escId(col);
+      return `(COUNT(CASE WHEN ${esc} IS NOT NULL AND TRY_CAST(${esc} AS DOUBLE) IS NULL THEN 1 END) = 0
+        AND COUNT(CASE WHEN TRY_CAST(${esc} AS DOUBLE) IS NOT NULL THEN 1 END) > 0
+      ) AS ${escId(col + '__is_num')}`;
+    }).join(', ')}
+    FROM "${rawTable}"
+  `);
+
+  const probeRow = probeResults.toArray()[0]?.toJSON() as Record<string, unknown> | undefined;
+
+  const finalCols = cols.map((col) => {
+    const esc = escId(col);
+    const isNum = probeRow?.[`${col}__is_num`];
+    if (isNum === true || isNum === 'true') {
+      return `TRY_CAST(${esc} AS DOUBLE) AS ${esc}`;
+    }
+    return esc;
+  });
+
+  await h.conn.query(`
+    CREATE VIEW "${viewName}" AS
+    SELECT ${finalCols.join(', ')} FROM "${rawTable}"
+  `);
+
+  return viewName;
+}
+
 // Döngü içi performans maliyetini önlemek için formatlayıcıları önbelleğe alıyoruz.
 // toLocaleString() her çağrıda yeni bir Intl instance'ı yaratır, bu da 68k satırda felakettir.
 const trNumberFormatter = new Intl.NumberFormat('tr-TR');
 
-type XlsxParseResult = {
-  csv: string;
-  /** Column indices (0-based) that are percentage-formatted in Excel. */
+const CHUNK_SIZE = 10_000;
+
+type XlsxParseContext = {
+  sheet: XLSX.WorkSheet;
+  range: XLSX.Range;
   percentColumns: Set<number>;
 };
 
-function parseXlsx(buffer: ArrayBuffer): XlsxParseResult {
-  // cellDates:true → date cells get t='d' with JS Date in v
+/**
+ * Parse XLSX workbook and return sheet context for chunked reading.
+ * Does NOT build a giant string — callers iterate chunks.
+ */
+function prepareXlsx(buffer: ArrayBuffer): XlsxParseContext {
   const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
   const sheetName = wb.SheetNames[0];
-  if (!sheetName) {
-    throw new Error('XLSX file contains no sheets');
-  }
+  if (!sheetName) throw new Error('XLSX file contains no sheets');
   const sheet = wb.Sheets[sheetName];
-  if (!sheet) {
-    throw new Error(`XLSX sheet "${sheetName}" is empty`);
-  }
+  if (!sheet) throw new Error(`XLSX sheet "${sheetName}" is empty`);
 
   const range = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1');
-  const rows: string[] = [];
   const percentColumns = new Set<number>();
 
-  // Detect percentage columns from first data row
   if (range.e.r >= 1) {
     for (let c = range.s.c; c <= range.e.c; c++) {
       const addr = XLSX.utils.encode_cell({ r: 1, c });
@@ -148,43 +202,106 @@ function parseXlsx(buffer: ArrayBuffer): XlsxParseResult {
     }
   }
 
-  for (let r = range.s.r; r <= range.e.r; r++) {
-    const cells: string[] = [];
-    for (let c = range.s.c; c <= range.e.c; c++) {
-      const addr = XLSX.utils.encode_cell({ r, c });
-      const cell = sheet[addr] as XLSX.CellObject | undefined;
-      if (!cell) {
-        cells.push('');
-        continue;
-      }
+  return { sheet, range, percentColumns };
+}
 
-      let text: string;
-      if (cell.t === 'd') {
-        const d = cell.v as Date;
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        text = `${dd}.${mm}.${d.getFullYear()}`;
-      } else if (cell.t === 'n') {
-        const n = cell.v as number;
-        if (percentColumns.has(c)) {
-          // Store as plain number (0.5 → 50), no % sign
-          text = trNumberFormatter.format(n * 100);
-        } else {
-          text = trNumberFormatter.format(n);
-        }
-      } else {
-        text = cell.v != null ? String(cell.v) : '';
-      }
-
-      if (text.includes(',') || text.includes('"') || text.includes('\n')) {
-        text = '"' + text.replace(/"/g, '""') + '"';
-      }
-      cells.push(text);
-    }
-    rows.push(cells.join(','));
+/**
+ * Convert a range of sheet rows [startRow, endRow) into a CSV string.
+ * If includeHeader is true, row 0 of the range is the header row.
+ */
+function sheetRowsToCsv(
+  ctx: XlsxParseContext,
+  startRow: number,
+  endRow: number,
+  includeHeader: boolean,
+): string {
+  const lines: string[] = [];
+  if (includeHeader) {
+    lines.push(buildCsvRow(ctx, ctx.range.s.r));
   }
 
-  return { csv: rows.join('\n'), percentColumns };
+  for (let r = startRow; r < endRow && r <= ctx.range.e.r; r++) {
+    lines.push(buildCsvRow(ctx, r));
+  }
+
+  return lines.join('\n');
+}
+
+function buildCsvRow(ctx: XlsxParseContext, r: number): string {
+  const cells: string[] = [];
+  for (let c = ctx.range.s.c; c <= ctx.range.e.c; c++) {
+    const addr = XLSX.utils.encode_cell({ r, c });
+    const cell = ctx.sheet[addr] as XLSX.CellObject | undefined;
+    if (!cell) { cells.push(''); continue; }
+
+    let text: string;
+    if (cell.t === 'd') {
+      const d = cell.v as Date;
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      text = `${dd}.${mm}.${d.getFullYear()}`;
+    } else if (cell.t === 'n') {
+      const n = cell.v as number;
+      text = ctx.percentColumns.has(c)
+        ? trNumberFormatter.format(n * 100)
+        : trNumberFormatter.format(n);
+    } else {
+      text = cell.v != null ? String(cell.v) : '';
+    }
+
+    if (text.includes(',') || text.includes('"') || text.includes('\n')) {
+      text = '"' + text.replace(/"/g, '""') + '"';
+    }
+    cells.push(text);
+  }
+  return cells.join(',');
+}
+
+/**
+ * Insert XLSX data into DuckDB in chunks of CHUNK_SIZE rows.
+ * Each chunk is encoded to CSV, registered as a virtual file,
+ * inserted, then discarded — keeps memory flat.
+ */
+async function insertXlsxChunked(
+  h: DuckDbHandles,
+  ctx: XlsxParseContext,
+  tableName: string,
+): Promise<void> {
+  const firstDataRow = ctx.range.s.r + 1; // skip header
+  const totalDataRows = ctx.range.e.r - ctx.range.s.r; // exclude header
+  const encoder = new TextEncoder();
+  let chunkIdx = 0;
+
+  for (let offset = 0; offset < totalDataRows; offset += CHUNK_SIZE) {
+    const startRow = firstDataRow + offset;
+    const endRow = Math.min(startRow + CHUNK_SIZE, ctx.range.e.r + 1);
+    const csvChunk = sheetRowsToCsv(ctx, startRow, endRow, true);
+    const csvBytes = encoder.encode(csvChunk);
+
+    const virtualPath = `${tableName}_chunk${chunkIdx}.csv`;
+    await h.db.registerFileBuffer(virtualPath, csvBytes);
+
+    if (chunkIdx === 0) {
+      // First chunk — create the table
+      await h.conn.query(`
+        CREATE TABLE "${tableName}" AS
+        SELECT * FROM read_csv_auto('${virtualPath}',
+          header = true, ignore_errors = true, all_varchar = true
+        )
+      `);
+    } else {
+      // Subsequent chunks — append
+      await h.conn.query(`
+        INSERT INTO "${tableName}"
+        SELECT * FROM read_csv_auto('${virtualPath}',
+          header = true, ignore_errors = true, all_varchar = true
+        )
+      `);
+    }
+
+    await h.db.dropFile(virtualPath);
+    chunkIdx++;
+  }
 }
 
 /** Build a bounded preview (row count + column meta + first N rows). */
@@ -429,16 +546,14 @@ const api: QueryWorkerApi = {
     if (lower.endsWith('.csv')) {
       await insertCsvAsTable(h, buffer, tableName);
     } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-      const { csv, percentColumns } = parseXlsx(buffer);
-      const encoder = new TextEncoder();
-      const csvBuffer = encoder.encode(csv).buffer as ArrayBuffer;
-      await insertCsvAsTable(h, csvBuffer, tableName);
+      const ctx = prepareXlsx(buffer);
+      await insertXlsxChunked(h, ctx, tableName);
       // Map column indices to column names from the header row
-      if (percentColumns.size > 0) {
-        const headerLine = csv.split('\n')[0] ?? '';
-        const headers = headerLine.split(',');
+      if (ctx.percentColumns.size > 0) {
+        const headerCsv = buildCsvRow(ctx, ctx.range.s.r);
+        const headers = headerCsv.split(',');
         const names = new Set<string>();
-        for (const idx of percentColumns) {
+        for (const idx of ctx.percentColumns) {
           const name = headers[idx]?.replace(/^"|"$/g, '');
           if (name) names.add(name);
         }
@@ -447,7 +562,16 @@ const api: QueryWorkerApi = {
     } else {
       throw new Error(`Unsupported file type: ${file.name}`);
     }
-    return buildPreview(h, tableName, 1000);
+
+    // Create a typed view on top of the raw all_varchar table.
+    // Numeric columns get TRY_CAST(→ DOUBLE), strings stay VARCHAR.
+    // All queries and previews use the view, not the raw table.
+    const viewName = await createTypedView(h, tableName);
+    // Carry percent metadata over to the view name
+    const pctNames = percentColumnsMap.get(tableName);
+    if (pctNames) percentColumnsMap.set(viewName, pctNames);
+
+    return buildPreview(h, viewName, 1000);
   },
 
   async getPreview(datasetId, limit = 1000) {
