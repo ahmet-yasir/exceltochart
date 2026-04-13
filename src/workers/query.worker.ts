@@ -20,6 +20,8 @@ import duckdbWasmEh from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import duckdbWorkerEh from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 
 import type { ColumnMeta, DatasetPreview } from '@/types/dataset';
+import type { QuerySpec, QueryResult, QueryResultRow, FilterExpression } from '@/types/query';
+import { hashSpec } from '@/engine/spec-hash';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -229,11 +231,187 @@ async function buildPreview(
   return { datasetId: tableName, rowCount, columns, rows };
 }
 
+// ---------------------------------------------------------------------------
+// LRU Query Cache
+// ---------------------------------------------------------------------------
+const LRU_MAX = 64;
+const queryCache = new Map<string, QueryResult>();
+
+function lruGet(key: string): QueryResult | undefined {
+  const val = queryCache.get(key);
+  if (val) {
+    // Move to end (most recently used)
+    queryCache.delete(key);
+    queryCache.set(key, val);
+  }
+  return val;
+}
+
+function lruSet(key: string, val: QueryResult): void {
+  if (queryCache.has(key)) queryCache.delete(key);
+  queryCache.set(key, val);
+  if (queryCache.size > LRU_MAX) {
+    // Delete oldest (first) entry
+    const oldest = queryCache.keys().next().value as string;
+    queryCache.delete(oldest);
+  }
+}
+
+/** Invalidate all cache entries for a given dataset. */
+function lruInvalidate(source: string): void {
+  for (const [key] of queryCache) {
+    if (key.startsWith(source + ':')) queryCache.delete(key);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// QuerySpec → SQL
+// ---------------------------------------------------------------------------
+
+/** Escape a DuckDB identifier (table/column name). */
+function escId(name: string): string {
+  return '"' + name.replace(/"/g, '""') + '"';
+}
+
+function buildSql(spec: QuerySpec): string {
+  const parts: string[] = ['SELECT'];
+
+  // SELECT clause
+  const selectCols: string[] = [];
+  for (const col of spec.groupBy) {
+    selectCols.push(escId(col));
+  }
+  for (const m of spec.metrics) {
+    const agg = m.aggregation.toUpperCase();
+    if (agg === 'COUNT_DISTINCT') {
+      selectCols.push(`COUNT(DISTINCT ${escId(m.column)}) AS ${escId(m.alias)}`);
+    } else if (agg === 'MEDIAN') {
+      selectCols.push(`MEDIAN(${escId(m.column)}) AS ${escId(m.alias)}`);
+    } else {
+      selectCols.push(`${agg}(${escId(m.column)}) AS ${escId(m.alias)}`);
+    }
+  }
+  // If no groupBy and no metrics, select all
+  if (selectCols.length === 0) selectCols.push('*');
+  parts.push(selectCols.join(', '));
+
+  // FROM
+  parts.push(`FROM ${escId(spec.source)}`);
+
+  // WHERE
+  if (spec.filters.length > 0) {
+    const conditions = spec.filters.map(buildCondition);
+    parts.push('WHERE ' + conditions.join(' AND '));
+  }
+
+  // GROUP BY
+  if (spec.groupBy.length > 0) {
+    parts.push('GROUP BY ' + spec.groupBy.map(escId).join(', '));
+  }
+
+  // ORDER BY
+  if (spec.sort && spec.sort.length > 0) {
+    const sortCols = spec.sort.map(
+      (s) => `${escId(s.column)} ${s.direction.toUpperCase()}`,
+    );
+    parts.push('ORDER BY ' + sortCols.join(', '));
+  }
+
+  // LIMIT
+  if (spec.limit != null && spec.limit > 0) {
+    parts.push(`LIMIT ${Math.floor(spec.limit)}`);
+  }
+
+  return parts.join(' ');
+}
+
+function buildCondition(f: FilterExpression): string {
+  const col = escId(f.column);
+  switch (f.operator) {
+    case 'eq':
+      return `${col} = ${escVal(f.value)}`;
+    case 'neq':
+      return `${col} != ${escVal(f.value)}`;
+    case 'gt':
+      return `${col} > ${escVal(f.value)}`;
+    case 'gte':
+      return `${col} >= ${escVal(f.value)}`;
+    case 'lt':
+      return `${col} < ${escVal(f.value)}`;
+    case 'lte':
+      return `${col} <= ${escVal(f.value)}`;
+    case 'contains':
+      return `${col} ILIKE ${escVal('%' + String(f.value) + '%')}`;
+    case 'not_contains':
+      return `${col} NOT ILIKE ${escVal('%' + String(f.value) + '%')}`;
+    case 'in':
+      return `${col} IN (${(f.value as Array<string | number>).map(escVal).join(', ')})`;
+    case 'not_in':
+      return `${col} NOT IN (${(f.value as Array<string | number>).map(escVal).join(', ')})`;
+    case 'between': {
+      const [lo, hi] = f.value as [string | number, string | number];
+      return `${col} BETWEEN ${escVal(lo)} AND ${escVal(hi)}`;
+    }
+    case 'is_null':
+      return `${col} IS NULL`;
+    case 'is_not_null':
+      return `${col} IS NOT NULL`;
+    default:
+      throw new Error(`Unknown filter operator: ${f.operator}`);
+  }
+}
+
+function escVal(v: unknown): string {
+  if (v === null || v === undefined) return 'NULL';
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  // String — escape single quotes
+  return "'" + String(v).replace(/'/g, "''") + "'";
+}
+
+// ---------------------------------------------------------------------------
+// Execute query
+// ---------------------------------------------------------------------------
+async function executeQueryInner(
+  h: DuckDbHandles,
+  spec: QuerySpec,
+): Promise<QueryResult> {
+  const key = spec.source + ':' + hashSpec(spec);
+
+  const cached = lruGet(key);
+  if (cached) return cached;
+
+  const sql = buildSql(spec);
+  const t0 = performance.now();
+  const result = await h.conn.query(sql);
+  const durationMs = Math.round(performance.now() - t0);
+
+  const rows: QueryResultRow[] = result.toArray().map((row) => {
+    const json = row.toJSON() as Record<string, unknown>;
+    for (const k of Object.keys(json)) {
+      if (typeof json[k] === 'bigint') json[k] = Number(json[k]);
+    }
+    return json;
+  });
+
+  const qr: QueryResult = {
+    specHash: hashSpec(spec),
+    rows,
+    rowCount: rows.length,
+    durationMs,
+  };
+
+  lruSet(key, qr);
+  return qr;
+}
+
 /** Public Comlink API exposed to the main thread. */
 export type QueryWorkerApi = {
   ping(): Promise<string>;
   loadFile(file: File): Promise<DatasetPreview>;
   getPreview(datasetId: string, limit?: number): Promise<DatasetPreview>;
+  executeQuery(spec: QuerySpec): Promise<QueryResult>;
+  invalidateCache(source: string): Promise<void>;
 };
 
 const api: QueryWorkerApi = {
@@ -275,6 +453,15 @@ const api: QueryWorkerApi = {
   async getPreview(datasetId, limit = 1000) {
     const h = await ensureDuckDb();
     return buildPreview(h, datasetId, limit);
+  },
+
+  async executeQuery(spec) {
+    const h = await ensureDuckDb();
+    return executeQueryInner(h, spec);
+  },
+
+  async invalidateCache(source) {
+    lruInvalidate(source);
   },
 };
 

@@ -32,6 +32,9 @@ export default [
         TextEncoder: 'readonly',
         TextDecoder: 'readonly',
         JSX: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        performance: 'readonly',
       },
     },
     plugins: {

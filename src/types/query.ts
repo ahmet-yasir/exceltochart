@@ -1,0 +1,68 @@
+/**
+ * Query specification types — the contract between UI and data engine.
+ *
+ * Components build a QuerySpec describing what data they need.
+ * The worker translates it to SQL, executes, caches, and returns
+ * a QueryResult. Identical specs (by hash) return cached results.
+ */
+
+export type Aggregation =
+  | 'sum'
+  | 'avg'
+  | 'min'
+  | 'max'
+  | 'count'
+  | 'count_distinct'
+  | 'median';
+
+export type MetricSpec = {
+  column: string;
+  aggregation: Aggregation;
+  alias: string;
+};
+
+export type SortSpec = {
+  column: string;
+  direction: 'asc' | 'desc';
+};
+
+export type FilterOperator =
+  | 'eq'
+  | 'neq'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'in'
+  | 'not_in'
+  | 'contains'
+  | 'not_contains'
+  | 'between'
+  | 'is_null'
+  | 'is_not_null';
+
+export type FilterExpression = {
+  column: string;
+  operator: FilterOperator;
+  /** Value(s) for the filter. Arrays for 'in'/'not_in'/'between'. */
+  value: string | number | boolean | null | Array<string | number>;
+};
+
+export type QuerySpec = {
+  source: string;
+  filters: FilterExpression[];
+  groupBy: string[];
+  metrics: MetricSpec[];
+  sort?: SortSpec[];
+  limit?: number;
+};
+
+/** Row shape returned by a query — always string-keyed. */
+export type QueryResultRow = Record<string, unknown>;
+
+export type QueryResult = {
+  specHash: string;
+  rows: QueryResultRow[];
+  rowCount: number;
+  durationMs: number;
+};
