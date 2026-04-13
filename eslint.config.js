@@ -31,6 +31,8 @@ export default [
         HTMLTableElement: 'readonly',
         TextEncoder: 'readonly',
         TextDecoder: 'readonly',
+        HTMLDivElement: 'readonly',
+        ResizeObserver: 'readonly',
         JSX: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
