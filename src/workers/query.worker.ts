@@ -12,7 +12,6 @@
  */
 import * as Comlink from 'comlink';
 import * as duckdb from '@duckdb/duckdb-wasm';
-import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 
 // Bundled DuckDB assets — resolved to URLs at build time, never fetched
@@ -61,22 +60,31 @@ function makeTableName(fileName: string): string {
   return `${safe}_${datasetCounter}`;
 }
 
-/** Parse a CSV file in-worker using PapaParse. */
-function parseCsv(text: string): Array<Record<string, unknown>> {
-  const result = Papa.parse<Record<string, unknown>>(text, {
-    header: true,
-    dynamicTyping: true,
-    skipEmptyLines: true,
-  });
-  if (result.errors.length > 0) {
-    const first = result.errors[0];
-    throw new Error(`CSV parse error: ${first?.message ?? 'unknown'}`);
-  }
-  return result.data;
+/**
+ * Register a CSV string as a virtual file and load it into a DuckDB
+ * table using DuckDB's native CSV reader. This avoids the mixed-type
+ * issues that arise when PapaParse dynamicTyping guesses wrong and
+ * DuckDB then rejects the JSON payload.
+ */
+async function insertCsvAsTable(
+  h: DuckDbHandles,
+  csvText: string,
+  tableName: string,
+): Promise<void> {
+  const encoder = new TextEncoder();
+  const virtualPath = `${tableName}.csv`;
+  await h.db.registerFileBuffer(virtualPath, encoder.encode(csvText));
+  await h.conn.query(`
+    CREATE TABLE "${tableName}" AS
+    SELECT * FROM read_csv_auto('${virtualPath}', header = true)
+  `);
 }
 
-/** Parse an XLSX file in-worker using SheetJS. Reads the first sheet only. */
-function parseXlsx(buffer: ArrayBuffer): Array<Record<string, unknown>> {
+/**
+ * Convert an XLSX/XLS file to CSV via SheetJS (first sheet only),
+ * then feed the CSV to DuckDB's native reader.
+ */
+function xlsxToCsv(buffer: ArrayBuffer): string {
   const wb = XLSX.read(buffer, { type: 'array' });
   const sheetName = wb.SheetNames[0];
   if (!sheetName) {
@@ -86,30 +94,7 @@ function parseXlsx(buffer: ArrayBuffer): Array<Record<string, unknown>> {
   if (!sheet) {
     throw new Error(`XLSX sheet "${sheetName}" is empty`);
   }
-  return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: null,
-  });
-}
-
-/**
- * Insert a row array into a new DuckDB table via the JSON virtual-file
- * path. DuckDB handles type inference from the JSON payload.
- */
-async function insertRowsAsTable(
-  handles: DuckDbHandles,
-  rows: Array<Record<string, unknown>>,
-  tableName: string,
-): Promise<void> {
-  if (rows.length === 0) {
-    throw new Error('File contains no data rows');
-  }
-  const json = JSON.stringify(rows);
-  const virtualPath = `${tableName}.json`;
-  await handles.db.registerFileText(virtualPath, json);
-  await handles.conn.insertJSONFromPath(virtualPath, {
-    schema: 'main',
-    name: tableName,
-  });
+  return XLSX.utils.sheet_to_csv(sheet);
 }
 
 /** Build a bounded preview (row count + column meta + first N rows). */
@@ -169,16 +154,16 @@ const api: QueryWorkerApi = {
     const tableName = makeTableName(file.name);
     const lower = file.name.toLowerCase();
 
-    let rows: Array<Record<string, unknown>>;
+    let csvText: string;
     if (lower.endsWith('.csv')) {
-      rows = parseCsv(await file.text());
+      csvText = await file.text();
     } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-      rows = parseXlsx(await file.arrayBuffer());
+      csvText = xlsxToCsv(await file.arrayBuffer());
     } else {
       throw new Error(`Unsupported file type: ${file.name}`);
     }
 
-    await insertRowsAsTable(h, rows, tableName);
+    await insertCsvAsTable(h, csvText, tableName);
     return buildPreview(h, tableName, 100);
   },
 
