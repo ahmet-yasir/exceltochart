@@ -53,15 +53,18 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  // Lookup column SQL types for the current dataset so DATE/TIMESTAMP
-  // columns render as dates, not epoch-ms numbers.
-  const columnTypes = useDatasetStore((s) => {
-    const entry = s.datasets.get(spec.source);
-    if (!entry) return null;
+  // DATE/TIMESTAMP columns come back from DuckDB as epoch-ms numbers;
+  // look up SQL types so we can format them as dates instead of big numbers.
+  const datasetColumns = useDatasetStore(
+    (s) => s.datasets.get(spec.source)?.columns,
+  );
+
+  const columnTypes = useMemo(() => {
+    if (!datasetColumns) return null;
     const map = new Map<string, string>();
-    for (const c of entry.columns) map.set(c.name, c.sqlType);
+    for (const c of datasetColumns) map.set(c.name, c.sqlType);
     return map;
-  });
+  }, [datasetColumns]);
 
   const columns = useMemo(() => {
     if (!data || data.rows.length === 0) return [];
