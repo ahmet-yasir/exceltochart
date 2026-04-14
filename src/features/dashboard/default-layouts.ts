@@ -1,8 +1,5 @@
 import type { LayoutItem } from 'react-grid-layout';
 
-/**
- * Breakpoint identifiers used across the layout system.
- */
 export type GridBreakpoint = 'lg' | 'md' | 'sm' | 'xs';
 
 /** Breakpoint → min-width mapping (in px). */
@@ -13,9 +10,17 @@ export const GRID_BREAKPOINTS: Record<GridBreakpoint, number> = {
   xs: 0,
 };
 
-/** Columns per breakpoint. */
-export const GRID_COLS: Record<GridBreakpoint, number> = {
+/** Columns for the KPI zone (4 per row on lg). */
+export const KPI_COLS: Record<GridBreakpoint, number> = {
   lg: 4,
+  md: 2,
+  sm: 1,
+  xs: 1,
+};
+
+/** Columns for the chart zone (2 per row on lg). */
+export const CHART_COLS: Record<GridBreakpoint, number> = {
+  lg: 2,
   md: 2,
   sm: 1,
   xs: 1,
@@ -31,22 +36,88 @@ export const WIDGET_IDS = {
   dataTable: 'data-table',
 } as const;
 
+/** KPI card footprint — fixed 1×2. */
+const KPI_W = 1;
+const KPI_H = 2;
+
+/** Chart footprint — fixed 1×4 (one column per chart at lg, 4 rows tall). */
+const CHART_W = 1;
+const CHART_H = 4;
+
 /**
- * Generate a default layout for the desktop (lg) breakpoint.
- * RGL auto-generates layouts for smaller breakpoints via compaction.
+ * Default layout for the KPI zone.
+ * Widgets are fixed-size (resize disabled). Drag reorders only.
  */
-export function buildDefaultLayout(): readonly LayoutItem[] {
+export function buildDefaultKpiLayout(): readonly LayoutItem[] {
   return [
-    // KPI cards — top row, 1 col each
-    { i: WIDGET_IDS.kpiUnique, x: 0, y: 0, w: 1, h: 2, minW: 1, minH: 2 },
-    { i: WIDGET_IDS.kpiCount, x: 1, y: 0, w: 1, h: 2, minW: 1, minH: 2 },
+    {
+      i: WIDGET_IDS.kpiUnique,
+      x: 0,
+      y: 0,
+      w: KPI_W,
+      h: KPI_H,
+      minW: KPI_W,
+      maxW: KPI_W,
+      minH: KPI_H,
+      maxH: KPI_H,
+      isResizable: false,
+    },
+    {
+      i: WIDGET_IDS.kpiCount,
+      x: 1,
+      y: 0,
+      w: KPI_W,
+      h: KPI_H,
+      minW: KPI_W,
+      maxW: KPI_W,
+      minH: KPI_H,
+      maxH: KPI_H,
+      isResizable: false,
+    },
+  ];
+}
 
-    // Charts — 2 cols each
-    { i: WIDGET_IDS.barChart, x: 0, y: 2, w: 2, h: 3, minW: 1, minH: 2 },
-    { i: WIDGET_IDS.lineChart, x: 2, y: 2, w: 2, h: 3, minW: 1, minH: 2 },
-    { i: WIDGET_IDS.pieChart, x: 0, y: 5, w: 2, h: 3, minW: 1, minH: 2 },
-
-    // Table — full width
-    { i: WIDGET_IDS.dataTable, x: 0, y: 8, w: 4, h: 4, minW: 2, minH: 3 },
+/**
+ * Default layout for the chart zone.
+ * Widgets are fixed-size (resize disabled). Drag reorders only.
+ */
+export function buildDefaultChartLayout(): readonly LayoutItem[] {
+  return [
+    {
+      i: WIDGET_IDS.barChart,
+      x: 0,
+      y: 0,
+      w: CHART_W,
+      h: CHART_H,
+      minW: CHART_W,
+      maxW: CHART_W,
+      minH: CHART_H,
+      maxH: CHART_H,
+      isResizable: false,
+    },
+    {
+      i: WIDGET_IDS.lineChart,
+      x: 1,
+      y: 0,
+      w: CHART_W,
+      h: CHART_H,
+      minW: CHART_W,
+      maxW: CHART_W,
+      minH: CHART_H,
+      maxH: CHART_H,
+      isResizable: false,
+    },
+    {
+      i: WIDGET_IDS.pieChart,
+      x: 0,
+      y: CHART_H,
+      w: CHART_W,
+      h: CHART_H,
+      minW: CHART_W,
+      maxW: CHART_W,
+      minH: CHART_H,
+      maxH: CHART_H,
+      isResizable: false,
+    },
   ];
 }
