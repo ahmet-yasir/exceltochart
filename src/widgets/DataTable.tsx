@@ -1,14 +1,13 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
   getSortedRowModel,
+  getPaginationRowModel,
   flexRender,
   createColumnHelper,
   type SortingState,
 } from '@tanstack/react-table';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { useState } from 'react';
 import type { QuerySpec, QueryResultRow } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { WidgetContainer } from './WidgetContainer';
@@ -18,17 +17,16 @@ type DataTableProps = {
   spec: QuerySpec;
 };
 
-const ROW_HEIGHT = 32;
+const PAGE_SIZE = 100;
 const columnHelper = createColumnHelper<QueryResultRow>();
 
 /**
- * Virtualized data table powered by TanStack Table + TanStack Virtual.
- * Column sorting built-in. Renders only visible rows for performance.
+ * Paginated data table powered by TanStack Table.
+ * 100 rows per page, no page-size selector.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const parentRef = useRef<HTMLDivElement | null>(null);
 
   const columns = useMemo(() => {
     if (!data || data.rows.length === 0) return [];
@@ -54,71 +52,54 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
   });
 
-  const { rows } = table.getRowModel();
-
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 20,
-  });
+  const rows = table.getRowModel().rows;
+  const pageIndex = table.getState().pagination.pageIndex;
+  const pageCount = table.getPageCount();
+  const total = data?.rows.length ?? 0;
+  const firstRow = total === 0 ? 0 : pageIndex * PAGE_SIZE + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * PAGE_SIZE);
 
   return (
     <WidgetContainer title={title} isLoading={isLoading} error={error}>
-      <div ref={parentRef} className="overflow-auto h-full">
-        <table
-          className="w-full text-sm border-collapse"
-          style={{ color: 'var(--color-fg)' }}
-        >
-          <thead className="sticky top-0 z-10">
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id}>
-                {hg.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className="px-3 py-1 text-left text-xs font-medium cursor-pointer select-none whitespace-nowrap border-b"
-                    style={{
-                      background: 'var(--color-surface)',
-                      borderColor: 'var(--color-border)',
-                      color: 'var(--color-muted)',
-                    }}
-                    onClick={header.column.getToggleSortingHandler()}
-                  >
-                    {flexRender(
-                      header.column.columnDef.header,
-                      header.getContext(),
-                    )}
-                    {{ asc: ' ↑', desc: ' ↓' }[
-                      header.column.getIsSorted() as string
-                    ] ?? ''}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {/* Spacer for virtual offset */}
-            {virtualizer.getVirtualItems().length > 0 && (
-              <tr>
-                <td
-                  style={{
-                    height: virtualizer.getVirtualItems()[0]!.start,
-                    padding: 0,
-                  }}
-                  colSpan={columns.length}
-                />
-              </tr>
-            )}
-            {virtualizer.getVirtualItems().map((vRow) => {
-              const row = rows[vRow.index]!;
-              return (
-                <tr
-                  key={row.id}
-                  style={{ height: ROW_HEIGHT }}
-                  className="border-b"
-                >
+      <div className="flex flex-col h-full">
+        <div className="flex-1 min-h-0 overflow-auto">
+          <table
+            className="w-full text-sm border-collapse"
+            style={{ color: 'var(--color-fg)' }}
+          >
+            <thead className="sticky top-0 z-10">
+              {table.getHeaderGroups().map((hg) => (
+                <tr key={hg.id}>
+                  {hg.headers.map((header) => (
+                    <th
+                      key={header.id}
+                      className="px-3 py-1 text-left text-xs font-medium cursor-pointer select-none whitespace-nowrap border-b"
+                      style={{
+                        background: 'var(--color-surface)',
+                        borderColor: 'var(--color-border)',
+                        color: 'var(--color-muted)',
+                      }}
+                      onClick={header.column.getToggleSortingHandler()}
+                    >
+                      {flexRender(
+                        header.column.columnDef.header,
+                        header.getContext(),
+                      )}
+                      {{ asc: ' ↑', desc: ' ↓' }[
+                        header.column.getIsSorted() as string
+                      ] ?? ''}
+                    </th>
+                  ))}
+                </tr>
+              ))}
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-b">
                   {row.getVisibleCells().map((cell) => (
                     <td
                       key={cell.id}
@@ -132,33 +113,100 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
                     </td>
                   ))}
                 </tr>
-              );
-            })}
-            {/* Bottom spacer */}
-            {virtualizer.getVirtualItems().length > 0 && (
-              <tr>
-                <td
-                  style={{
-                    height:
-                      virtualizer.getTotalSize() -
-                      (virtualizer.getVirtualItems().at(-1)?.end ?? 0),
-                    padding: 0,
-                  }}
-                  colSpan={columns.length}
-                />
-              </tr>
-            )}
-          </tbody>
-        </table>
-        {data && data.rows.length === 0 && (
-          <div
-            className="flex items-center justify-center p-4 text-sm"
-            style={{ color: 'var(--color-muted)' }}
+              ))}
+            </tbody>
+          </table>
+          {total === 0 && !isLoading && (
+            <div
+              className="flex items-center justify-center p-4 text-sm"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              No rows
+            </div>
+          )}
+        </div>
+
+        {total > 0 && (
+          <nav
+            className="flex items-center justify-between px-3 py-2 text-xs border-t shrink-0"
+            style={{
+              background: 'var(--color-surface)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-muted)',
+            }}
+            aria-label="Pagination"
           >
-            No rows
-          </div>
+            <span>
+              {firstRow.toLocaleString()}–{lastRow.toLocaleString()} of{' '}
+              {total.toLocaleString()}
+            </span>
+            <div className="flex items-center gap-1">
+              <PagerButton
+                onClick={() => table.setPageIndex(0)}
+                disabled={!table.getCanPreviousPage()}
+                label="First page"
+              >
+                «
+              </PagerButton>
+              <PagerButton
+                onClick={() => table.previousPage()}
+                disabled={!table.getCanPreviousPage()}
+                label="Previous page"
+              >
+                ‹
+              </PagerButton>
+              <span className="px-2" style={{ color: 'var(--color-fg)' }}>
+                {pageIndex + 1} / {Math.max(1, pageCount)}
+              </span>
+              <PagerButton
+                onClick={() => table.nextPage()}
+                disabled={!table.getCanNextPage()}
+                label="Next page"
+              >
+                ›
+              </PagerButton>
+              <PagerButton
+                onClick={() => table.setPageIndex(pageCount - 1)}
+                disabled={!table.getCanNextPage()}
+                label="Last page"
+              >
+                »
+              </PagerButton>
+            </div>
+          </nav>
         )}
       </div>
     </WidgetContainer>
+  );
+}
+
+type PagerButtonProps = {
+  onClick: () => void;
+  disabled: boolean;
+  label: string;
+  children: React.ReactNode;
+};
+
+function PagerButton({
+  onClick,
+  disabled,
+  label,
+  children,
+}: PagerButtonProps): JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="px-2 py-0.5 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+      style={{
+        border: '1px solid var(--color-border)',
+        background: 'var(--color-bg)',
+        color: 'var(--color-fg)',
+      }}
+    >
+      {children}
+    </button>
   );
 }
