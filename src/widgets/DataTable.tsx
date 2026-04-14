@@ -21,7 +21,9 @@ type DataTableProps = {
 const PAGE_SIZE = 100;
 const columnHelper = createColumnHelper<QueryResultRow>();
 
-/** Format a value stored in a DATE/TIMESTAMP column. */
+const pad = (n: number): string => (n < 10 ? '0' + n : String(n));
+
+/** Format a value stored in a DATE/TIMESTAMP column as DD.MM.YYYY (+ HH:mm for timestamps). */
 function formatDateLike(val: unknown, sqlType: string): string {
   if (val == null) return '—';
   const isTimestamp = sqlType.toUpperCase().startsWith('TIMESTAMP');
@@ -36,8 +38,9 @@ function formatDateLike(val: unknown, sqlType: string): string {
     return String(val);
   }
   if (Number.isNaN(date.getTime())) return String(val);
-  const iso = date.toISOString();
-  return isTimestamp ? iso.replace('T', ' ').slice(0, 16) : iso.slice(0, 10);
+  const d = `${pad(date.getUTCDate())}.${pad(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`;
+  if (!isTimestamp) return d;
+  return `${d} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
 function isDateType(sqlType: string): boolean {
