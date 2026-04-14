@@ -12,3 +12,7 @@
 - **D-005** Phase 1 uses a **single worker** (`query.worker.ts`) for both parsing and DuckDB. Parser-worker split deferred until proven necessary.
 - **D-006** DuckDB-WASM bundle: use **eh** (exception-handling) variant, assets resolved via Vite `?url` imports so no runtime CDN fetches occur.
 - **D-007** `tsconfig.json` strictness: `strict: true`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `exactOptionalPropertyTypes`, `noFallthroughCasesInSwitch`, `noUnusedLocals`, `noUnusedParameters`.
+
+## 2026-04-13
+
+- **D-008** Type probe threshold: `PROBE_MIN_RATIO = 0.9`. A column is classified as numeric / date if ≥90% of non-empty canonical values parse. Rationale: tolerates pivot-table artefacts (`Genel Toplam`, `(boş)`) that would otherwise force a whole column to stay VARCHAR. Outliers become NULL in the typed view.

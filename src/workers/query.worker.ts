@@ -123,26 +123,56 @@ async function insertCsvAsTable(
  * Returns the view name (used as the dataset id going forward).
  */
 /**
+ * Supported date formats, probed in priority order. Each entry knows how
+ * to produce a castable expression from a canonical (trimmed, empty→NULL)
+ * input; the first format with no parse failures wins for that column.
+ */
+const DATE_FORMATS: { key: string; expr: (canon: string) => string }[] = [
+  { key: 'date_iso',      expr: (c) => `TRY_CAST(${c} AS DATE)` },
+  { key: 'date_tr_dot',   expr: (c) => `try_strptime(${c}, '%d.%m.%Y')` },
+  { key: 'date_tr_slash', expr: (c) => `try_strptime(${c}, '%d/%m/%Y')` },
+  { key: 'date_tr_dash',  expr: (c) => `try_strptime(${c}, '%d-%m-%Y')` },
+];
+
+/**
+ * Minimum share of non-empty rows that must successfully cast for a
+ * column to be classified as that type. Stray pivot artefacts like
+ * "Genel Toplam" or "(boş)" fall through this threshold and become
+ * NULL in the typed view — correct behaviour for BI aggregation.
+ */
+const PROBE_MIN_RATIO = 0.9;
+
+/**
  * Build probe expressions for a single column to detect its actual type.
- * Returns three SQL boolean expressions: standard numeric, Turkish numeric, date.
+ * A type wins if ≥PROBE_MIN_RATIO of non-empty rows cast successfully.
+ * Empty/whitespace-only strings are treated as null-equivalent.
  */
 function buildTypeProbes(col: string): string {
   const esc = escId(col);
-  const notNull = `${esc} IS NOT NULL`;
+  // Canonical value: trimmed, empty-string collapsed to NULL.
+  const canon = `NULLIF(TRIM(${esc}), '')`;
+  const nonEmpty = `COUNT(${canon})`;
+
+  const probe = (key: string, castExpr: string, extraHit?: string): string => {
+    const hits = `COUNT(CASE WHEN ${castExpr} IS NOT NULL THEN 1 END)`;
+    const ratioOk = `${hits} * 1.0 >= ${nonEmpty} * ${PROBE_MIN_RATIO}`;
+    const extraCond = extraHit
+      ? ` AND COUNT(CASE WHEN ${extraHit} THEN 1 END) > 0`
+      : '';
+    return `(${hits} > 0 AND ${ratioOk}${extraCond}) AS ${escId(col + '__' + key)}`;
+  };
+
+  const parts: string[] = [];
   // Standard numeric: 1234.56
-  const stdNum = `(COUNT(CASE WHEN ${notNull} AND TRY_CAST(${esc} AS DOUBLE) IS NULL THEN 1 END) = 0
-    AND COUNT(CASE WHEN TRY_CAST(${esc} AS DOUBLE) IS NOT NULL THEN 1 END) > 0
-  ) AS ${escId(col + '__std_num')}`;
-  // Turkish numeric: 1.234,56 — require comma to avoid false-positives (IPs, dates)
-  const norm = `REPLACE(REPLACE(${esc}, '.', ''), ',', '.')`;
-  const trNum = `(COUNT(CASE WHEN ${notNull} AND TRY_CAST(${norm} AS DOUBLE) IS NULL THEN 1 END) = 0
-    AND COUNT(CASE WHEN ${esc} LIKE '%,%' THEN 1 END) > 0
-  ) AS ${escId(col + '__tr_num')}`;
-  // Date (DuckDB auto-detect: ISO, US, European formats)
-  const date = `(COUNT(CASE WHEN ${notNull} AND TRY_CAST(${esc} AS DATE) IS NULL THEN 1 END) = 0
-    AND COUNT(CASE WHEN TRY_CAST(${esc} AS DATE) IS NOT NULL THEN 1 END) > 0
-  ) AS ${escId(col + '__date')}`;
-  return [stdNum, trNum, date].join(', ');
+  parts.push(probe('std_num', `TRY_CAST(${canon} AS DOUBLE)`));
+  // Turkish numeric: 1.234,56 — require a comma to avoid false-positives.
+  const trNorm = `REPLACE(REPLACE(${canon}, '.', ''), ',', '.')`;
+  parts.push(probe('tr_num', `TRY_CAST(${trNorm} AS DOUBLE)`, `${esc} LIKE '%,%'`));
+  // Dates — probe each supported format.
+  for (const { key, expr } of DATE_FORMATS) {
+    parts.push(probe(key, expr(canon)));
+  }
+  return parts.join(', ');
 }
 
 /**
@@ -174,14 +204,17 @@ async function createTypedView(
 
   const finalCols = cols.map((col) => {
     const esc = escId(col);
+    const canon = `NULLIF(TRIM(${esc}), '')`;
     if (toBool(probeRow?.[`${col}__std_num`])) {
-      return `TRY_CAST(${esc} AS DOUBLE) AS ${esc}`;
+      return `TRY_CAST(${canon} AS DOUBLE) AS ${esc}`;
     }
     if (toBool(probeRow?.[`${col}__tr_num`])) {
-      return `TRY_CAST(REPLACE(REPLACE(${esc}, '.', ''), ',', '.') AS DOUBLE) AS ${esc}`;
+      return `TRY_CAST(REPLACE(REPLACE(${canon}, '.', ''), ',', '.') AS DOUBLE) AS ${esc}`;
     }
-    if (toBool(probeRow?.[`${col}__date`])) {
-      return `TRY_CAST(${esc} AS DATE) AS ${esc}`;
+    for (const { key, expr } of DATE_FORMATS) {
+      if (toBool(probeRow?.[`${col}__${key}`])) {
+        return `CAST(${expr(canon)} AS DATE) AS ${esc}`;
+      }
     }
     return esc;
   });
