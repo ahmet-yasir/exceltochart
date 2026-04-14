@@ -16,9 +16,12 @@ body {
   color: var(--color-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  transition: var(--transition-colors);
 }
 
-/* Phase 1 demo spinner — proves main thread stays responsive during parsing. */
+/* ------------------------------------------------------------------ */
+/*  Spinner (Phase 1+)                                                 */
+/* ------------------------------------------------------------------ */
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -32,4 +35,39 @@ body {
   border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/*  react-grid-layout overrides                                        */
+/* ------------------------------------------------------------------ */
+
+/* Placeholder shown during drag/resize */
+.react-grid-placeholder {
+  background: var(--color-accent) !important;
+  opacity: 0.15 !important;
+  border-radius: var(--radius-md);
+}
+
+/* Grid items need full height children */
+.react-grid-item {
+  transition: none !important; /* disable default RGL transition for snappier feel */
+}
+
+.react-grid-item.react-grid-placeholder {
+  transition: all 100ms ease !important;
+}
+
+/* Resize handle styling */
+.react-grid-item > .react-resizable-handle::after {
+  border-color: var(--color-muted) !important;
+}
+
+/* Ensure children fill the grid cell */
+.react-grid-item > div {
+  height: 100%;
+}
+
+/* Drag handle cursor */
+.widget-drag-handle:active {
+  cursor: grabbing !important;
 }
