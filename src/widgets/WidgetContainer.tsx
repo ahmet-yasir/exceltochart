@@ -58,6 +58,8 @@ type WidgetContainerProps = {
   error?: string | null;
   children: ReactNode;
   className?: string;
+  /** Show the drag handle in the title bar. Default: true. */
+  draggable?: boolean;
 };
 
 /**
@@ -70,6 +72,7 @@ export function WidgetContainer({
   error,
   children,
   className = '',
+  draggable = true,
 }: WidgetContainerProps): JSX.Element {
   return (
     <section
@@ -88,21 +91,22 @@ export function WidgetContainer({
           color: 'var(--color-fg)',
         }}
       >
-        {/* Drag handle — react-grid-layout grabs this */}
-        <span
-          className="widget-drag-handle flex items-center shrink-0"
-          style={{ cursor: 'grab', color: 'var(--color-muted)' }}
-          aria-label="Drag to reorder"
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
-            <circle cx="4" cy="3" r="1.2" />
-            <circle cx="10" cy="3" r="1.2" />
-            <circle cx="4" cy="7" r="1.2" />
-            <circle cx="10" cy="7" r="1.2" />
-            <circle cx="4" cy="11" r="1.2" />
-            <circle cx="10" cy="11" r="1.2" />
-          </svg>
-        </span>
+        {draggable && (
+          <span
+            className="widget-drag-handle flex items-center shrink-0"
+            style={{ cursor: 'grab', color: 'var(--color-muted)' }}
+            aria-label="Drag to reorder"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+              <circle cx="4" cy="3" r="1.2" />
+              <circle cx="10" cy="3" r="1.2" />
+              <circle cx="4" cy="7" r="1.2" />
+              <circle cx="10" cy="7" r="1.2" />
+              <circle cx="4" cy="11" r="1.2" />
+              <circle cx="10" cy="11" r="1.2" />
+            </svg>
+          </span>
+        )}
         <span className="truncate">{title}</span>
       </header>
 

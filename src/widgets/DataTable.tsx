@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-table';
 import type { QuerySpec, QueryResultRow } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
+import { useDatasetStore } from '@/store/dataset-store';
 import { WidgetContainer } from './WidgetContainer';
 
 type DataTableProps = {
@@ -20,6 +21,30 @@ type DataTableProps = {
 const PAGE_SIZE = 100;
 const columnHelper = createColumnHelper<QueryResultRow>();
 
+/** Format a value stored in a DATE/TIMESTAMP column. */
+function formatDateLike(val: unknown, sqlType: string): string {
+  if (val == null) return '—';
+  const isTimestamp = sqlType.toUpperCase().startsWith('TIMESTAMP');
+  let date: Date;
+  if (val instanceof Date) {
+    date = val;
+  } else if (typeof val === 'number' && Number.isFinite(val)) {
+    date = new Date(val);
+  } else if (typeof val === 'bigint') {
+    date = new Date(Number(val));
+  } else {
+    return String(val);
+  }
+  if (Number.isNaN(date.getTime())) return String(val);
+  const iso = date.toISOString();
+  return isTimestamp ? iso.replace('T', ' ').slice(0, 16) : iso.slice(0, 10);
+}
+
+function isDateType(sqlType: string): boolean {
+  const upper = sqlType.toUpperCase();
+  return upper === 'DATE' || upper.startsWith('TIMESTAMP');
+}
+
 /**
  * Paginated data table powered by TanStack Table.
  * 100 rows per page, no page-size selector.
@@ -28,22 +53,35 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
 
+  // Lookup column SQL types for the current dataset so DATE/TIMESTAMP
+  // columns render as dates, not epoch-ms numbers.
+  const columnTypes = useDatasetStore((s) => {
+    const entry = s.datasets.get(spec.source);
+    if (!entry) return null;
+    const map = new Map<string, string>();
+    for (const c of entry.columns) map.set(c.name, c.sqlType);
+    return map;
+  });
+
   const columns = useMemo(() => {
     if (!data || data.rows.length === 0) return [];
     const keys = Object.keys(data.rows[0]!);
-    return keys.map((key) =>
-      columnHelper.accessor((row) => row[key], {
+    return keys.map((key) => {
+      const sqlType = columnTypes?.get(key) ?? '';
+      const dateCol = isDateType(sqlType);
+      return columnHelper.accessor((row) => row[key], {
         id: key,
         header: key,
         cell: (info) => {
           const val = info.getValue();
+          if (dateCol) return formatDateLike(val, sqlType);
           if (val == null) return '—';
           if (typeof val === 'number') return val.toLocaleString();
           return String(val);
         },
-      }),
-    );
-  }, [data]);
+      });
+    });
+  }, [data, columnTypes]);
 
   const table = useReactTable({
     data: data?.rows ?? [],
@@ -64,7 +102,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const lastRow = Math.min(total, (pageIndex + 1) * PAGE_SIZE);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
+    <WidgetContainer title={title} isLoading={isLoading} error={error} draggable={false}>
       <div className="flex flex-col h-full">
         <div className="flex-1 min-h-0 overflow-auto">
           <table
