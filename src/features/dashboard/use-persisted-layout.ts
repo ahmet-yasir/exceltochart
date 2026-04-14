@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ResponsiveLayouts } from 'react-grid-layout';
-import { configDb } from '@/persistence/config-db';
-import { buildDefaultLayout, type GridBreakpoint } from '@/features/dashboard/default-layouts';
+import { layoutTable, type LayoutZone } from '@/persistence/config-db';
+import {
+  buildDefaultChartLayout,
+  buildDefaultKpiLayout,
+  type GridBreakpoint,
+} from '@/features/dashboard/default-layouts';
+
+function defaultLayoutFor(zone: LayoutZone): ResponsiveLayouts<GridBreakpoint> {
+  const items = zone === 'kpi' ? buildDefaultKpiLayout() : buildDefaultChartLayout();
+  return { lg: [...items] };
+}
 
 /**
- * Persist and restore react-grid-layout layouts from IndexedDB (Dexie).
+ * Persist and restore react-grid-layout layouts for one dashboard zone.
  * Debounces writes to avoid hammering DB during drag operations.
  */
-export function usePersistedLayout(datasetId: string | null): {
+export function usePersistedLayout(
+  datasetId: string | null,
+  zone: LayoutZone,
+): {
   layouts: ResponsiveLayouts<GridBreakpoint>;
   onLayoutChange: (
     _currentLayout: unknown,
@@ -15,16 +27,16 @@ export function usePersistedLayout(datasetId: string | null): {
   ) => void;
   loaded: boolean;
 } {
-  const [layouts, setLayouts] = useState<ResponsiveLayouts<GridBreakpoint>>({
-    lg: [...buildDefaultLayout()],
-  });
+  const [layouts, setLayouts] = useState<ResponsiveLayouts<GridBreakpoint>>(() =>
+    defaultLayoutFor(zone),
+  );
   const [loaded, setLoaded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
   // Load persisted layout from IndexedDB
   useEffect(() => {
     if (!datasetId) {
-      setLayouts({ lg: [...buildDefaultLayout()] });
+      setLayouts(defaultLayoutFor(zone));
       setLoaded(true);
       return;
     }
@@ -33,17 +45,16 @@ export function usePersistedLayout(datasetId: string | null): {
 
     void (async () => {
       try {
-        const stored = await configDb.layouts.get(datasetId);
+        const stored = await layoutTable(zone).get(datasetId);
         if (cancelled) return;
         if (stored) {
           const parsed = JSON.parse(stored.layouts) as ResponsiveLayouts<GridBreakpoint>;
           setLayouts(parsed);
         } else {
-          setLayouts({ lg: [...buildDefaultLayout()] });
+          setLayouts(defaultLayoutFor(zone));
         }
       } catch {
-        // IndexedDB issue — fall through to defaults.
-        if (!cancelled) setLayouts({ lg: [...buildDefaultLayout()] });
+        if (!cancelled) setLayouts(defaultLayoutFor(zone));
       }
       if (!cancelled) setLoaded(true);
     })();
@@ -51,7 +62,7 @@ export function usePersistedLayout(datasetId: string | null): {
     return () => {
       cancelled = true;
     };
-  }, [datasetId]);
+  }, [datasetId, zone]);
 
   // Debounced save on layout change
   const onLayoutChange = useCallback(
@@ -62,17 +73,16 @@ export function usePersistedLayout(datasetId: string | null): {
 
       clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
-        void configDb.layouts.put({
+        void layoutTable(zone).put({
           datasetId,
           layouts: JSON.stringify(allLayouts),
           updatedAt: Date.now(),
         });
       }, 300);
     },
-    [datasetId],
+    [datasetId, zone],
   );
 
-  // Cleanup debounce timer
   useEffect(() => {
     return () => clearTimeout(debounceRef.current);
   }, []);

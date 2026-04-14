@@ -125,41 +125,46 @@ export function App(): JSX.Element {
         </section>
       )}
 
-      {/* Widget dashboard — draggable grid */}
+      {/* Widget dashboard — hierarchical zones (KPI → charts → table) */}
       {specs ? (
-        <DashboardGrid datasetId={activeId}>
-          <div key={WIDGET_IDS.kpiUnique} className="h-full">
-            <KpiCard
-              title="Unique Categories"
-              spec={specs.kpiSpec}
-              label={`Count distinct of ${specs.kpiSpec.metrics[0]!.column}`}
-            />
-          </div>
-          <div key={WIDGET_IDS.kpiCount} className="h-full">
-            <KpiCard
-              title="Row Count"
-              spec={specs.countSpec}
-              label="Total rows"
-              format={(v) => Math.round(v).toLocaleString()}
-            />
-          </div>
-          {specs.groupSpec && (
+        <DashboardGrid
+          datasetId={activeId}
+          kpi={
             <>
-              <div key={WIDGET_IDS.barChart} className="h-full">
-                <BarChartWidget title="Top Categories (Bar)" spec={specs.groupSpec} />
+              <div key={WIDGET_IDS.kpiUnique} className="h-full">
+                <KpiCard
+                  title="Unique Categories"
+                  spec={specs.kpiSpec}
+                  label={`Count distinct of ${specs.kpiSpec.metrics[0]!.column}`}
+                />
               </div>
-              <div key={WIDGET_IDS.lineChart} className="h-full">
-                <LineChartWidget title="Top Categories (Line)" spec={specs.groupSpec} />
-              </div>
-              <div key={WIDGET_IDS.pieChart} className="h-full">
-                <PieChartWidget title="Distribution (Pie)" spec={specs.groupSpec} />
+              <div key={WIDGET_IDS.kpiCount} className="h-full">
+                <KpiCard
+                  title="Row Count"
+                  spec={specs.countSpec}
+                  label="Total rows"
+                  format={(v) => Math.round(v).toLocaleString()}
+                />
               </div>
             </>
-          )}
-          <div key={WIDGET_IDS.dataTable} className="h-full">
-            <DataTable title="Data Preview" spec={specs.tableSpec} />
-          </div>
-        </DashboardGrid>
+          }
+          chart={
+            specs.groupSpec ? (
+              <>
+                <div key={WIDGET_IDS.barChart} className="h-full">
+                  <BarChartWidget title="Top Categories (Bar)" spec={specs.groupSpec} />
+                </div>
+                <div key={WIDGET_IDS.lineChart} className="h-full">
+                  <LineChartWidget title="Top Categories (Line)" spec={specs.groupSpec} />
+                </div>
+                <div key={WIDGET_IDS.pieChart} className="h-full">
+                  <PieChartWidget title="Distribution (Pie)" spec={specs.groupSpec} />
+                </div>
+              </>
+            ) : null
+          }
+          table={<DataTable title="Data Preview" spec={specs.tableSpec} />}
+        />
       ) : (
         <section>
           {status.kind === 'idle' && (
