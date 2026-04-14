@@ -1,64 +1,44 @@
 # Session State
 
 **Updated:** 2026-04-14
-**Current branch:** `phase/05-layout-theming`
-**Last commit:** `e1a105f` — `feat(app): wire grid layout, theme switcher, privacy indicator`
+**Current branch:** `phase/06-smart-features`
+**Last commit:** `1c434d4` — `docs: phase 06 plan`
 
 ## Phase status
 
-- **Phase 1 — Foundation & Data Pipeline:** ✅ merged to main
-- **Phase 2 — Query Engine & State:** ✅ merged to main
-- **Phase 3 — Core Widgets:** ✅ merged to main
-- **Phase 4 — Filter System:** ✅ merged to main (`phase-04-complete`)
-- **Phase 5 — Layout & Theming:** ✅ complete, awaiting `proceed`
-
-All phase-gate checks green:
-
-- `tsc --noEmit` 0 errors
-- `npm run build` passes (pre-existing chunk-size advisory only)
-- `vitest run` 10/10 passed
-- `eslint .` 0 errors
+- **Phase 1 — Foundation & Data Pipeline:** ✅ merged
+- **Phase 2 — Query Engine & State:** ✅ merged
+- **Phase 3 — Core Widgets:** ✅ merged
+- **Phase 4 — Filter System:** ✅ merged (`phase-04-complete`)
+- **Phase 5 — Layout & Theming:** ✅ merged (`phase-05-complete` at `7e47c4d`)
+- **Phase 6 — Smart Features:** 🚧 plan committed, implementation not started
 
 ## What changed this session
 
-9 commits on `phase/05-layout-theming` (after the plan commit):
+- Merged `phase/05-layout-theming` → `master` (`7e47c4d`), tagged `phase-05-complete`
+- Added **D-010** to `docs/DECISIONS.md`: multi-select distinct-value filter (Excel-style checkbox popover) added to Phase 6 scope per user request
+- Created branch `phase/06-smart-features`
+- Wrote `docs/phases/06-plan.md` covering original Phase 6 scope + D-009 + D-010
 
-- `build(deps)` add react-grid-layout@2.2.3 + dexie@4.4.2
-- `chore(eslint)` extend DOM globals for new components
-- `feat(themes)` 4-theme token system + ECharts palettes
-- `feat(persistence)` Dexie config DB (layouts + preferences)
-- `feat(store)` ui-store for theme + privacy modal state
-- `feat(dashboard)` responsive grid + persisted positions hook
-- `feat(components)` ThemeSwitcher, PrivacyIndicator, PrivacyModal
-- `feat(charts)` theme-reactive ECharts palette via MutationObserver
-- `feat(app)` wire grid / theme switcher / privacy indicator into shell
+## Phase 6 delivery order
 
-### Files modified
-- `src/app/App.tsx`, `main.tsx`, `index.css`
-- `src/themes/tokens.css`
-- `src/hooks/useEChartsInstance.ts`
-- `src/widgets/WidgetContainer.tsx`
-- `eslint.config.js`, `package.json`, `package-lock.json`
-
-### Files added
-- `src/themes/theme-config.ts`
-- `src/persistence/config-db.ts`
-- `src/store/ui-store.ts`
-- `src/features/dashboard/{DashboardGrid,default-layouts,use-persisted-layout}.{tsx,ts}`
-- `src/components/{ThemeSwitcher,PrivacyIndicator,PrivacyModal}.tsx`
-- `docs/phases/05-report.md`
+1. Profiling foundation (worker-side `profileDataset`)
+2. **Multi-select distinct-value filter (D-010)** — user priority, ships early
+3. Column type override (D-009)
+4. Value grouping — synonym mapping + numeric bucketing (D-009)
+5. Query Builder UI — this also delivers the "add chart" UI the user asked about
+6. Show SQL toggle
 
 ## Next concrete action
 
-Waiting for user to say **`proceed`**. On `proceed`:
+Start Phase 6 **Step 1** (profiling foundation) or jump straight to **Step 2** (multi-select filter) if the user wants the UX improvement first.
 
-1. `git checkout main`
-2. `git merge --no-ff phase/05-layout-theming -m "merge: phase 05 layout & theming"`
-3. `git tag phase-05-complete`
-4. Start Phase 6 (Smart Features — per D-009, scope includes column type override + value grouping)
+Recommend starting with Step 1 since distinct-values + UI surfaces depend on knowing column cardinality (to decide TOP-N vs full list) and type-aware labeling.
 
-Recommend an in-browser smoke test before merge (`npm run dev`): rearrange a widget, reload, swap all 4 themes, click the privacy lock. Automated gates don't cover drag/drop or visual correctness.
+Awaiting user direction on: "proceed from step 1" (sequential) or "skip to step 2" (ship filter first, profiling later).
 
 ## Open questions / blockers
 
-None.
+1. Step sequencing — start at Step 1 (profiling → filter) or Step 2 (filter first, profiling after)?
+2. Multi-select filter chip label format — "Üretici: 3 selected" confirmed by screenshot, but prefer localized or numeric-only?
+3. Checkbox list — show count badges next to each value (like Excel pivot), or just the value?
