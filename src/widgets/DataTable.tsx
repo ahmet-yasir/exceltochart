@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -184,7 +184,7 @@ type PagerButtonProps = {
   onClick: () => void;
   disabled: boolean;
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 function PagerButton({

@@ -42,6 +42,8 @@ export default [
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
         performance: 'readonly',
+        requestAnimationFrame: 'readonly',
+        cancelAnimationFrame: 'readonly',
       },
     },
     plugins: {
