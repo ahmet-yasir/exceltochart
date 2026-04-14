@@ -2,6 +2,11 @@ import { useMemo } from 'react';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
 import { FilterBar } from '@/features/filters/FilterBar';
+import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
+import { WIDGET_IDS } from '@/features/dashboard/default-layouts';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { PrivacyIndicator } from '@/components/PrivacyIndicator';
+import { PrivacyModal } from '@/components/PrivacyModal';
 import { KpiCard } from '@/widgets/KpiCard';
 import { BarChartWidget } from '@/widgets/BarChart';
 import { LineChartWidget } from '@/widgets/LineChart';
@@ -10,9 +15,8 @@ import { DataTable } from '@/widgets/DataTable';
 import type { QuerySpec } from '@/types/query';
 
 /**
- * Phase 4 dashboard shell: upload a file, see widgets populated with
- * real aggregated data. Global filters (manual + drill-down) are
- * injected into every widget's QuerySpec via the Zustand store.
+ * Phase 5 dashboard shell: drag-and-drop grid layout, 4 themes,
+ * privacy indicator, and persisted widget positions.
  */
 export function App(): JSX.Element {
   const status = useDatasetStore((s) => s.status);
@@ -21,18 +25,14 @@ export function App(): JSX.Element {
   const filters = useDatasetStore((s) => s.filters);
   const activeEntry = activeId ? datasets.get(activeId) : undefined;
 
-  // Build demo specs from the active dataset's columns.
-  // Global filters are spread into every spec so all widgets react together.
+  // Build specs from the active dataset's columns.
   const specs = useMemo(() => {
     if (!activeEntry) return null;
     const cols = activeEntry.columns;
     const source = activeEntry.id;
 
-    // Since Phase 1 uses all_varchar=true to prevent data corruption, all sqlTypes are VARCHAR.
-    // We use the first column for grouping, and the second (or first) for counting rows.
     const strCol = cols[0];
     const countCol = cols[1] ?? cols[0];
-
     if (!strCol || !countCol) return null;
 
     const kpiSpec: QuerySpec = {
@@ -73,23 +73,36 @@ export function App(): JSX.Element {
   }, [activeEntry, filters]);
 
   return (
-    <div className="min-h-screen p-6 max-w-7xl mx-auto">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold">exceltochats</h1>
-        <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-          Privacy-first BI — your data never leaves this browser.
-        </p>
+    <div
+      className="min-h-screen max-w-7xl mx-auto px-4 py-4 sm:px-6"
+      style={{ transition: 'var(--transition-colors)' }}
+    >
+      {/* Header bar */}
+      <header className="flex items-center justify-between mb-5">
+        <div>
+          <h1
+            className="text-xl font-semibold"
+            style={{ color: 'var(--color-fg)' }}
+          >
+            exceltochats
+          </h1>
+          <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+            Privacy-first BI — your data never leaves this browser.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <PrivacyIndicator />
+          <ThemeSwitcher />
+        </div>
       </header>
 
-      <section className="mb-6 flex items-center gap-4">
+      {/* Upload + status */}
+      <section className="mb-4 flex items-center gap-4">
         <UploadButton />
         {status.kind === 'loading' && (
           <div className="flex items-center gap-2">
             <div className="spinner" aria-hidden />
-            <span
-              className="text-sm"
-              style={{ color: 'var(--color-muted)' }}
-            >
+            <span className="text-sm" style={{ color: 'var(--color-muted)' }}>
               Parsing {status.fileName}…
             </span>
           </div>
@@ -105,25 +118,24 @@ export function App(): JSX.Element {
         )}
       </section>
 
-      {/* Global filter bar — shown when a dataset is active */}
+      {/* Global filter bar */}
       {activeEntry && (
-        <section className="mb-4">
+        <section className="mb-3">
           <FilterBar />
         </section>
       )}
 
-      {/* Widget dashboard — shown when data is loaded */}
+      {/* Widget dashboard — draggable grid */}
       {specs ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* KPI row */}
-          <div className="h-[140px]">
+        <DashboardGrid datasetId={activeId}>
+          <div key={WIDGET_IDS.kpiUnique} className="h-full">
             <KpiCard
               title="Unique Categories"
               spec={specs.kpiSpec}
               label={`Count distinct of ${specs.kpiSpec.metrics[0]!.column}`}
             />
           </div>
-          <div className="h-[140px]">
+          <div key={WIDGET_IDS.kpiCount} className="h-full">
             <KpiCard
               title="Row Count"
               spec={specs.countSpec}
@@ -131,36 +143,23 @@ export function App(): JSX.Element {
               format={(v) => Math.round(v).toLocaleString()}
             />
           </div>
-
-          {/* Charts — span 2 columns each */}
           {specs.groupSpec && (
             <>
-              <div className="md:col-span-2 h-[320px]">
-                <BarChartWidget
-                  title="Top Categories (Bar)"
-                  spec={specs.groupSpec}
-                />
+              <div key={WIDGET_IDS.barChart} className="h-full">
+                <BarChartWidget title="Top Categories (Bar)" spec={specs.groupSpec} />
               </div>
-              <div className="md:col-span-2 h-[320px]">
-                <LineChartWidget
-                  title="Top Categories (Line)"
-                  spec={specs.groupSpec}
-                />
+              <div key={WIDGET_IDS.lineChart} className="h-full">
+                <LineChartWidget title="Top Categories (Line)" spec={specs.groupSpec} />
               </div>
-              <div className="md:col-span-2 h-[320px]">
-                <PieChartWidget
-                  title="Distribution (Pie)"
-                  spec={specs.groupSpec}
-                />
+              <div key={WIDGET_IDS.pieChart} className="h-full">
+                <PieChartWidget title="Distribution (Pie)" spec={specs.groupSpec} />
               </div>
             </>
           )}
-
-          {/* Data table — full width */}
-          <div className="lg:col-span-4 md:col-span-2 h-[400px]">
+          <div key={WIDGET_IDS.dataTable} className="h-full">
             <DataTable title="Data Preview" spec={specs.tableSpec} />
           </div>
-        </div>
+        </DashboardGrid>
       ) : (
         <section>
           {status.kind === 'idle' && (
@@ -175,6 +174,9 @@ export function App(): JSX.Element {
           )}
         </section>
       )}
+
+      {/* Privacy detail modal */}
+      <PrivacyModal />
     </div>
   );
 }
