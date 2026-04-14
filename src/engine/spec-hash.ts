@@ -1,14 +1,25 @@
-import type { QuerySpec } from '@/types/query';
+import type { FilterExpression, QuerySpec } from '@/types/query';
 
 /**
  * Deterministic hash of a QuerySpec for cache lookups.
  *
  * Uses sorted-key JSON serialization → FNV-1a 32-bit hash → hex string.
- * Fast enough for per-keystroke debounced calls.
+ * Filters are a set (AND-combined), so their insertion order must not
+ * affect the hash — we canonicalize by sorting before stringifying.
  */
 export function hashSpec(spec: QuerySpec): string {
-  const json = stableStringify(spec);
+  const canonical: QuerySpec = { ...spec, filters: sortFilters(spec.filters) };
+  const json = stableStringify(canonical);
   return fnv1a32(json);
+}
+
+/** Sort filters into a canonical order so [A,B] and [B,A] hash identically. */
+function sortFilters(filters: FilterExpression[]): FilterExpression[] {
+  return [...filters].sort((a, b) => {
+    const ka = `${a.column}|${a.operator}|${JSON.stringify(a.value)}|${a.source ?? 'manual'}`;
+    const kb = `${b.column}|${b.operator}|${JSON.stringify(b.value)}|${b.source ?? 'manual'}`;
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
 }
 
 /** JSON.stringify with sorted keys for determinism. */

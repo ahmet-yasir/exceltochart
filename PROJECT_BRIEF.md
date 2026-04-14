@@ -185,11 +185,22 @@ persists after reload.
 - Data profiling on upload: type inference, null ratio, cardinality,
   semantic type (country / currency / email / date) — **sampling-based**,
   never a full scan
+- **Column type override:** user can manually change a column's
+  inferred type (text / numeric / date + format) via a per-column
+  settings popover. Override persists in dataset state and rebuilds
+  the typed view. Invalid values become NULL.
+- **Value grouping within a column:**
+  - *Categorical mapping:* consolidate synonyms (e.g. `ist`, `İstanbul`,
+    `istanbul` → `Istanbul`) via a per-column mapping editor. Applied
+    at query time as `CASE WHEN`, does not mutate source data.
+  - *Numeric bucketing:* define bins (e.g. age groups, revenue bands)
+    with labels. Extends `QuerySpec` with an optional `bins` field.
 - Query Builder UI: no-code group-by + metric + aggregation picker
 - Optional "Show SQL" toggle for power users
 
 **Success:** upload a file, see auto-detected column types in < 1s,
-build a custom chart using only the UI.
+override a mis-typed column, group city synonyms, and build a custom
+chart using only the UI.
 
 ### Phase 7 — Save / Load / Export
 - Dashboard config export/import as versioned JSON (include `version`

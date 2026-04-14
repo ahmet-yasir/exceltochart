@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
-import { useEChartsInstance } from '@/hooks/useEChartsInstance';
+import { useEChartsInstance, type EChartsClickParams } from '@/hooks/useEChartsInstance';
+import { useDatasetStore } from '@/store/dataset-store';
 import { WidgetContainer } from './WidgetContainer';
 
 type PieChartWidgetProps = {
@@ -19,10 +20,24 @@ export function PieChartWidget({
   spec,
 }: PieChartWidgetProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
+  const addFilter = useDatasetStore((s) => s.addFilter);
+  const labelKey = spec.groupBy[0] ?? '';
+
+  const handleClick = useCallback(
+    (params: EChartsClickParams) => {
+      if (!labelKey || !params.name) return;
+      addFilter({
+        column: labelKey,
+        operator: 'eq',
+        value: params.name,
+        source: 'drilldown',
+      });
+    },
+    [labelKey, addFilter],
+  );
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
-    const labelKey = spec.groupBy[0] ?? '';
     const metricKey = spec.metrics[0]?.alias ?? '';
 
     return {
@@ -42,9 +57,9 @@ export function PieChartWidget({
         },
       ],
     };
-  }, [data, spec.groupBy, spec.metrics]);
+  }, [data, labelKey, spec.metrics]);
 
-  const { chartRef } = useEChartsInstance(option);
+  const { chartRef } = useEChartsInstance(option, handleClick);
 
   return (
     <WidgetContainer title={title} isLoading={isLoading} error={error}>

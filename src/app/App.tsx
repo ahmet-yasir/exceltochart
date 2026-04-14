@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
+import { FilterBar } from '@/features/filters/FilterBar';
 import { KpiCard } from '@/widgets/KpiCard';
 import { BarChartWidget } from '@/widgets/BarChart';
 import { LineChartWidget } from '@/widgets/LineChart';
@@ -9,16 +10,19 @@ import { DataTable } from '@/widgets/DataTable';
 import type { QuerySpec } from '@/types/query';
 
 /**
- * Phase 3 demo shell: upload a file, see widgets populated with
- * real aggregated data from the active dataset.
+ * Phase 4 dashboard shell: upload a file, see widgets populated with
+ * real aggregated data. Global filters (manual + drill-down) are
+ * injected into every widget's QuerySpec via the Zustand store.
  */
 export function App(): JSX.Element {
   const status = useDatasetStore((s) => s.status);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
+  const filters = useDatasetStore((s) => s.filters);
   const activeEntry = activeId ? datasets.get(activeId) : undefined;
 
-  // Build demo specs from the active dataset's columns
+  // Build demo specs from the active dataset's columns.
+  // Global filters are spread into every spec so all widgets react together.
   const specs = useMemo(() => {
     if (!activeEntry) return null;
     const cols = activeEntry.columns;
@@ -33,14 +37,14 @@ export function App(): JSX.Element {
 
     const kpiSpec: QuerySpec = {
       source,
-      filters: [],
+      filters,
       groupBy: [],
       metrics: [{ column: strCol.name, aggregation: 'count_distinct', alias: 'unique_groups' }],
     };
 
     const countSpec: QuerySpec = {
       source,
-      filters: [],
+      filters,
       groupBy: [],
       metrics: [{ column: countCol.name, aggregation: 'count', alias: 'count' }],
     };
@@ -48,7 +52,7 @@ export function App(): JSX.Element {
     const groupSpec: QuerySpec | null = strCol
       ? {
           source,
-          filters: [],
+          filters,
           groupBy: [strCol.name],
           metrics: [
             { column: countCol.name, aggregation: 'count', alias: 'count' },
@@ -59,14 +63,14 @@ export function App(): JSX.Element {
 
     const tableSpec: QuerySpec = {
       source,
-      filters: [],
+      filters,
       groupBy: [],
       metrics: [],
       limit: 500,
     };
 
     return { kpiSpec, countSpec, groupSpec, tableSpec };
-  }, [activeEntry]);
+  }, [activeEntry, filters]);
 
   return (
     <div className="min-h-screen p-6 max-w-7xl mx-auto">
@@ -100,6 +104,13 @@ export function App(): JSX.Element {
           </span>
         )}
       </section>
+
+      {/* Global filter bar — shown when a dataset is active */}
+      {activeEntry && (
+        <section className="mb-4">
+          <FilterBar />
+        </section>
+      )}
 
       {/* Widget dashboard — shown when data is loaded */}
       {specs ? (
