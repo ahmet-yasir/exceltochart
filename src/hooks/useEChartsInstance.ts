@@ -68,13 +68,21 @@ export function useEChartsInstance(
       onClickRef.current?.(p);
     });
 
-    // Resize observer for responsive charts
+    // Resize observer for responsive charts — rAF-throttled so that
+    // continuous resize events during react-grid-layout drags coalesce
+    // into at most one resize per frame.
+    let rafId = 0;
     const ro = new ResizeObserver(() => {
-      instance.resize();
+      if (rafId !== 0) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        instance.resize();
+      });
     });
     ro.observe(el);
 
     return () => {
+      if (rafId !== 0) cancelAnimationFrame(rafId);
       ro.disconnect();
       instance.dispose();
       instanceRef.current = null;
