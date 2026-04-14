@@ -20,3 +20,5 @@
 ## 2026-04-14
 
 - **D-009** Phase 6 scope extended (Plan A): add **column type override** (manual type reclassification with format picker) and **value grouping** (categorical synonym mapping + numeric bucketing via `QuerySpec.bins`). Rationale: requested to close filter-UX gap without opening a dedicated phase; both features sit naturally alongside existing Smart Features (profiling + Query Builder). Value grouping is query-time only — source data is never mutated.
+
+- **D-010** Phase 6 scope further extended: add **multi-select distinct-value filter** UI for VARCHAR columns (Excel-style per-column popover with search + scrollable checkbox list). Backend already supports `in` / `not_in` operators; new work is a worker-side distinct-values query (TOP-N with total cardinality + server-side search fallback for high cardinality) plus a new `ColumnFilterPopover` component that produces a single `{ operator: 'in', value: [...] }` chip. Natural fit with value grouping — the checkbox list shows consolidated labels after synonym mapping is applied.
