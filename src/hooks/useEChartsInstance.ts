@@ -8,6 +8,8 @@ import {
   LegendComponent,
   TitleComponent,
 } from 'echarts/components';
+import { useUiStore } from '@/store/ui-store';
+import { CHART_PALETTES } from '@/themes/theme-config';
 
 // Register only the parts we use — tree-shakes the rest.
 echarts.use([
@@ -40,6 +42,7 @@ type UseEChartsReturn = {
  * - Calls `setOption` whenever `option` changes.
  * - Auto-resizes via ResizeObserver.
  * - Optional `onClick` handler for drill-down.
+ * - Reacts to theme changes and updates chart color palette.
  */
 export function useEChartsInstance(
   option: echarts.EChartsCoreOption | null,
@@ -49,6 +52,7 @@ export function useEChartsInstance(
   const instanceRef = useRef<echarts.ECharts | null>(null);
   const onClickRef = useRef(onClick);
   onClickRef.current = onClick;
+  const theme = useUiStore((s) => s.theme);
 
   // Init / dispose lifecycle
   useEffect(() => {
@@ -77,12 +81,13 @@ export function useEChartsInstance(
     };
   }, []);
 
-  // Update option
+  // Update option — merge theme color palette
   useEffect(() => {
     const instance = instanceRef.current;
     if (!instance || !option) return;
-    instance.setOption(option, { notMerge: true });
-  }, [option]);
+    const palette = [...CHART_PALETTES[theme]];
+    instance.setOption({ ...option, color: palette }, { notMerge: true });
+  }, [option, theme]);
 
   return { chartRef };
 }
