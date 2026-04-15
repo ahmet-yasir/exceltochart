@@ -18,7 +18,7 @@ type DataTableProps = {
   spec: QuerySpec;
 };
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 25;
 const columnHelper = createColumnHelper<QueryResultRow>();
 
 const pad = (n: number): string => (n < 10 ? '0' + n : String(n));
