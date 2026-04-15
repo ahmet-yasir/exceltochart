@@ -3,6 +3,7 @@ import { useDatasetStore } from '@/store/dataset-store';
 import type { ColumnMeta } from '@/types/dataset';
 import type { FilterOperator } from '@/types/query';
 import { FilterChip } from './FilterChip';
+import { ByColumnFilter } from './ByColumnFilter';
 
 const TEXT_OPS: { value: FilterOperator; label: string }[] = [
   { value: 'eq', label: '=' },
@@ -170,6 +171,9 @@ export function FilterBar(): JSX.Element | null {
           No active filters — click a chart element to drill down, or add manually.
         </span>
       )}
+
+      {/* Multi-select distinct-value filter (text columns) */}
+      <ByColumnFilter />
 
       {/* Add filter button + popover */}
       <div className="relative">

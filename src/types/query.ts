@@ -70,3 +70,26 @@ export type QueryResult = {
   rowCount: number;
   durationMs: number;
 };
+
+/** Single distinct-value entry with its observed frequency. */
+export type DistinctValueEntry = {
+  value: string;
+  count: number;
+};
+
+/** Arguments for the `distinctValues` worker RPC. */
+export type DistinctValuesRequest = {
+  source: string;
+  column: string;
+  /** Substring match (ILIKE) applied to the value; empty = no filter. */
+  search?: string;
+  /** Maximum number of values to return. Defaults to 200 in the worker. */
+  limit?: number;
+};
+
+/** Result of the `distinctValues` worker RPC. */
+export type DistinctValuesResult = {
+  values: DistinctValueEntry[];
+  /** True when more values exist beyond `limit` (for "… and N more" hints). */
+  hasMore: boolean;
+};

@@ -5,11 +5,15 @@ type FilterChipProps = {
   onRemove: () => void;
 };
 
+/**
+ * Render a compact text fragment for the filter value part of the chip.
+ * Returns `null` when the chip renders the column + count inline instead
+ * (multi-select `in` filters — see `renderBody`).
+ */
 function formatValue(filter: FilterExpression): string {
   const { operator, value } = filter;
   if (operator === 'is_null') return 'is empty';
   if (operator === 'is_not_null') return 'is not empty';
-  if (operator === 'in') return `in [${(value as Array<string | number>).join(', ')}]`;
   if (operator === 'not_in') return `not in [${(value as Array<string | number>).join(', ')}]`;
   if (operator === 'between') {
     const [lo, hi] = value as [string | number, string | number];
@@ -24,6 +28,15 @@ function formatValue(filter: FilterExpression): string {
   return `${opLabels[operator] ?? operator} ${String(value)}`;
 }
 
+function renderBody(filter: FilterExpression): string {
+  // Numeric-only "Column: N" for multi-select chips (D-012).
+  if (filter.operator === 'in') {
+    const count = Array.isArray(filter.value) ? filter.value.length : 0;
+    return `${filter.column}: ${count}`;
+  }
+  return `${filter.column} ${formatValue(filter)}`;
+}
+
 export function FilterChip({ filter, onRemove }: FilterChipProps): JSX.Element {
   const isDrilldown = filter.source === 'drilldown';
 
@@ -36,9 +49,7 @@ export function FilterChip({ filter, onRemove }: FilterChipProps): JSX.Element {
         border: isDrilldown ? 'none' : '1px solid var(--color-border)',
       }}
     >
-      <span className="truncate">
-        {filter.column} {formatValue(filter)}
-      </span>
+      <span className="truncate">{renderBody(filter)}</span>
       <button
         type="button"
         onClick={onRemove}

@@ -20,9 +20,17 @@ import duckdbWasmEh from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import duckdbWorkerEh from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 
 import type { ColumnMeta, DatasetPreview } from '@/types/dataset';
-import type { QuerySpec, QueryResult, QueryResultRow, FilterExpression } from '@/types/query';
+import type {
+  QuerySpec,
+  QueryResult,
+  QueryResultRow,
+  FilterExpression,
+  DistinctValuesRequest,
+  DistinctValuesResult,
+} from '@/types/query';
 import { hashSpec } from '@/engine/spec-hash';
 import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
+import { buildDistinctValuesSql } from '@/engine/distinct-values';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -600,6 +608,7 @@ export type QueryWorkerApi = {
   invalidateCache(source: string): Promise<void>;
   profileDataset(datasetId: string): Promise<ColumnProfile[]>;
   invalidateProfile(datasetId: string): Promise<void>;
+  distinctValues(req: DistinctValuesRequest): Promise<DistinctValuesResult>;
 };
 
 const api: QueryWorkerApi = {
@@ -679,6 +688,25 @@ const api: QueryWorkerApi = {
 
   async invalidateProfile(datasetId) {
     profileInvalidate(datasetId);
+  },
+
+  async distinctValues({ source, column, search, limit }) {
+    const h = await ensureDuckDb();
+    const effectiveLimit = Math.max(1, Math.floor(limit ?? 200));
+    const sql = buildDistinctValuesSql({
+      source,
+      column,
+      ...(search ? { search } : {}),
+      limit: effectiveLimit,
+    });
+    const r = await h.conn.query(sql);
+    const rows = r.toArray().map((row) => row.toJSON() as Record<string, unknown>);
+    const hasMore = rows.length > effectiveLimit;
+    const values = rows.slice(0, effectiveLimit).map((row) => ({
+      value: String(row.v ?? ''),
+      count: typeof row.c === 'bigint' ? Number(row.c) : Number(row.c ?? 0),
+    }));
+    return { values, hasMore };
   },
 };
 
