@@ -1,14 +1,16 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { FilterBar } from '@/features/filters/FilterBar';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
+import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { DataTable } from '@/widgets/DataTable';
 import type { QuerySpec } from '@/types/query';
+import type { WidgetConfig } from '@/types/widget';
 
 /**
  * Dashboard shell: header, upload, filter bar, user-editable widget grid,
@@ -25,8 +27,11 @@ export function App(): JSX.Element {
   const widgets = useWidgetsStore((s) => s.widgets);
   const widgetsDatasetId = useWidgetsStore((s) => s.datasetId);
   const loadForDataset = useWidgetsStore((s) => s.loadForDataset);
+  const addWidget = useWidgetsStore((s) => s.addWidget);
   const removeWidget = useWidgetsStore((s) => s.removeWidget);
   const clearWidgets = useWidgetsStore((s) => s.clear);
+
+  const [builderOpen, setBuilderOpen] = useState(false);
 
   // Load / seed widgets when the active dataset changes.
   useEffect(() => {
@@ -55,6 +60,10 @@ export function App(): JSX.Element {
     void removeWidget(id);
   };
 
+  const handleAddWidget = (cfg: WidgetConfig): void => {
+    void addWidget(cfg);
+  };
+
   return (
     <div
       className="min-h-screen max-w-7xl mx-auto px-4 py-4 sm:px-6"
@@ -67,7 +76,7 @@ export function App(): JSX.Element {
             className="text-xl font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            exceltochats
+            exceltocharts
           </h1>
           <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
             Privacy-first BI — your data never leaves this browser.
@@ -82,6 +91,19 @@ export function App(): JSX.Element {
       {/* Upload + status */}
       <section className="mb-4 flex items-center gap-4">
         <UploadButton />
+        {activeEntry && (
+          <button
+            type="button"
+            onClick={() => setBuilderOpen(true)}
+            className="text-xs px-3 py-1 rounded hover:opacity-80"
+            style={{
+              color: 'var(--color-accent)',
+              border: '1px dashed var(--color-accent)',
+            }}
+          >
+            + Widget
+          </button>
+        )}
         {status.kind === 'loading' && (
           <div className="flex items-center gap-2">
             <div className="spinner" aria-hidden />
@@ -129,6 +151,17 @@ export function App(): JSX.Element {
 
       {/* Privacy detail modal */}
       <PrivacyModal />
+
+      {/* Query Builder modal */}
+      {activeEntry && (
+        <QueryBuilderModal
+          open={builderOpen}
+          onClose={() => setBuilderOpen(false)}
+          datasetId={activeEntry.id}
+          columns={activeEntry.columns}
+          onAdd={handleAddWidget}
+        />
+      )}
     </div>
   );
 }
