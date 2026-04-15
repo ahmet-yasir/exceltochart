@@ -23,6 +23,16 @@ export type Preference = {
   value: string;
 };
 
+/** Persisted pinned-filter column selection for a dataset. */
+export type PinnedFiltersEntry = {
+  /** Primary key: dataset id. */
+  datasetId: string;
+  /** Ordered list of column names the user has pinned as filter slots. */
+  columns: string[];
+  /** Timestamp of last update. */
+  updatedAt: number;
+};
+
 // ---------------------------------------------------------------------------
 // Database
 // ---------------------------------------------------------------------------
@@ -33,6 +43,7 @@ export type Preference = {
  *
  * v2: layouts split into `kpiLayouts` and `chartLayouts` per zone.
  * v3: adds `widgets` table (user-editable widget configs, Phase 6 Step 5).
+ * v4: adds `pinnedFilters` table (user-pinned filter columns, Phase 6).
  * The legacy `layouts` table was dropped in v2 — v1 data is discarded
  * on upgrade (acceptable: no production data yet; Phase 7 introduces
  * proper migration).
@@ -42,6 +53,7 @@ class ConfigDB extends Dexie {
   chartLayouts!: EntityTable<PersistedLayout, 'datasetId'>;
   preferences!: EntityTable<Preference, 'key'>;
   widgets!: EntityTable<WidgetConfig, 'id'>;
+  pinnedFilters!: EntityTable<PinnedFiltersEntry, 'datasetId'>;
 
   constructor() {
     super('ExcelToChatsConfigDB');
@@ -60,6 +72,13 @@ class ConfigDB extends Dexie {
       chartLayouts: 'datasetId',
       preferences: 'key',
       widgets: 'id, datasetId',
+    });
+    this.version(4).stores({
+      kpiLayouts: 'datasetId',
+      chartLayouts: 'datasetId',
+      preferences: 'key',
+      widgets: 'id, datasetId',
+      pinnedFilters: 'datasetId',
     });
   }
 }

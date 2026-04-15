@@ -1,7 +1,7 @@
 # Session State
 
 **Updated:** 2026-04-15
-**Current branch:** `phase/06-smart-features` (tip: date range filter shipped on top of `95cb1a0`)
+**Current branch:** `phase/06-smart-features` (tip: pinned filter slots shipped on top of date-range filter)
 **Master tip:** `826ee12` — `merge: phase 05 polish (zoned layout, pagination, rAF resize)`
 
 ## Phase status
@@ -57,16 +57,44 @@ from the column header / dashboard column list. User picks target type
 persists on `DatasetEntry.overrides`, invalidates that column's profile
 cache, and propagates into `opsForType` in `FilterBar`.
 
-### Just shipped — date range filter
+### Just shipped — pinned filter slots
 
-- `src/features/filters/ByDateFilter.tsx` — two-phase popover (column
-  picker → From/To inputs) for DATE/TIMESTAMP columns. Emits a single
-  `between` chip via `addFilter`; replaces the existing manual
-  `between` filter on the same column instead of stacking.
-- `FilterBar` gains the `+ By date` entry next to `+ By column`.
-- Renders nothing when the active dataset has no date columns.
-- No backend work — the worker already handles `between` on dates.
-- Gate: tsc 0, vitest 45/45, eslint 0, build ok.
+Replaces the transient `+ By column` / `+ By date` chip-popover flow
+with persistent per-column filter slots, matching the dashboard-style
+UX the user described (always-visible dropdowns + batched Apply).
+
+- **Dexie v4** — new `pinnedFilters` table keyed by `datasetId`.
+- **`usePinnedFiltersStore`** — holds the ordered pinned-column list
+  and a per-column `drafts` map. Drafts are written live by slot
+  components; nothing hits the global `filters[]` until Apply.
+- **Slot components** under `src/features/filters/pinned/`:
+  - `TextSlot` — inline multi-select dropdown using `distinctValues`
+    RPC, "Tümü" / "N seçili" button label.
+  - `DateSlot` — two `date` inputs emitting `between`.
+  - `NumericSlot` — operator selector + one/two value inputs, reuses
+    the existing numeric operators from `column-types.ts`.
+- **`PinnedFilterBar`** — renders one slot per pinned column plus a
+  batched **Uygula** / **Sıfırla** pair and a **Sütunları yönet**
+  button. Apply button shows a `(N)` badge with dirty slot count;
+  disabled while drafts match committed state.
+- **`ManagePinnedFiltersModal`** — column search, checkbox pin/unpin,
+  and up/down reordering. Saves through to Dexie.
+- **`FilterBar`** now stacks two rows: pinned bar on top, drill-down
+  chips + `+ Filtre` ad-hoc popover below. Strings translated to TR.
+- **Removed:** `ByColumnFilter.tsx`, `ByDateFilter.tsx`,
+  `ColumnFilterPopover.tsx` — superseded. Clean break, no BC shim.
+- **Extracted:** `column-types.ts` — `isDateType`, `isNumericType`,
+  `NUMERIC_OPS`, `DATE_OPS`, `TEXT_OPS`, `NULLARY_OPS`, `kindOf`,
+  `parseValue`, `opsForType`. Shared by `FilterBar` and all slots.
+- **Tests:** `pinned-filters-store.test.ts` (12 tests) covers
+  `isEmptyDraft`, `draftsEqual`, `draftFromFilter`, `initialDrafts`.
+- Gate: tsc 0, eslint 0, vitest 57/57, build ok.
+
+### Earlier in this branch
+
+- Date range filter (per-column From/To popover) — superseded and
+  removed in the pinned-slots refactor, but the `between` backend
+  path and the refactored type helpers came from that work.
 
 ## Open questions / blockers
 
