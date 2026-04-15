@@ -22,3 +22,9 @@
 - **D-009** Phase 6 scope extended (Plan A): add **column type override** (manual type reclassification with format picker) and **value grouping** (categorical synonym mapping + numeric bucketing via `QuerySpec.bins`). Rationale: requested to close filter-UX gap without opening a dedicated phase; both features sit naturally alongside existing Smart Features (profiling + Query Builder). Value grouping is query-time only — source data is never mutated.
 
 - **D-010** Phase 6 scope further extended: add **multi-select distinct-value filter** UI for VARCHAR columns (Excel-style per-column popover with search + scrollable checkbox list). Backend already supports `in` / `not_in` operators; new work is a worker-side distinct-values query (TOP-N with total cardinality + server-side search fallback for high cardinality) plus a new `ColumnFilterPopover` component that produces a single `{ operator: 'in', value: [...] }` chip. Natural fit with value grouping — the checkbox list shows consolidated labels after synonym mapping is applied.
+
+## 2026-04-15
+
+- **D-011** `DataTable` page size reduced from 100 → 25. Rationale: 100 rows overflow typical widget height on the default grid layout; 25 keeps every page visible without scrolling inside the widget and matches common BI conventions.
+- **D-012** Multi-select filter chip label format: **numeric-only** — `"Üretici: 3"`, not `"Üretici: 3 selected"`. Rationale: locale-independent, shorter chip.
+- **D-013** Multi-select filter popover: **show a count badge next to each value** (Excel pivot style). Rationale: gives the user at-a-glance frequency so they can prioritise high-cardinality values before applying. The count already ships in the `distinctValues` RPC response — no extra round trip.
