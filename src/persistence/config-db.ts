@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { WidgetConfig } from '@/types/widget';
 
 // ---------------------------------------------------------------------------
 // Schema types
@@ -27,17 +28,20 @@ export type Preference = {
 // ---------------------------------------------------------------------------
 
 /**
- * Dexie database for persisting user configs (layout, theme, etc.).
+ * Dexie database for persisting user configs (layout, theme, widgets).
  * Data never leaves the browser. Uses IndexedDB only — no localStorage.
  *
  * v2: layouts split into `kpiLayouts` and `chartLayouts` per zone.
- * The legacy `layouts` table is dropped — v1 data is discarded on upgrade
- * (acceptable: no production data yet; Phase 7 introduces proper migration).
+ * v3: adds `widgets` table (user-editable widget configs, Phase 6 Step 5).
+ * The legacy `layouts` table was dropped in v2 — v1 data is discarded
+ * on upgrade (acceptable: no production data yet; Phase 7 introduces
+ * proper migration).
  */
 class ConfigDB extends Dexie {
   kpiLayouts!: EntityTable<PersistedLayout, 'datasetId'>;
   chartLayouts!: EntityTable<PersistedLayout, 'datasetId'>;
   preferences!: EntityTable<Preference, 'key'>;
+  widgets!: EntityTable<WidgetConfig, 'id'>;
 
   constructor() {
     super('ExcelToChatsConfigDB');
@@ -50,6 +54,12 @@ class ConfigDB extends Dexie {
       kpiLayouts: 'datasetId',
       chartLayouts: 'datasetId',
       preferences: 'key',
+    });
+    this.version(3).stores({
+      kpiLayouts: 'datasetId',
+      chartLayouts: 'datasetId',
+      preferences: 'key',
+      widgets: 'id, datasetId',
     });
   }
 }
