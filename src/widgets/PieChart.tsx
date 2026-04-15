@@ -9,6 +9,7 @@ import { WidgetContainer } from './WidgetContainer';
 type PieChartWidgetProps = {
   title: string;
   spec: QuerySpec;
+  onRemove?: (() => void) | undefined;
 };
 
 /**
@@ -18,6 +19,7 @@ type PieChartWidgetProps = {
 export function PieChartWidget({
   title,
   spec,
+  onRemove,
 }: PieChartWidgetProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const addFilter = useDatasetStore((s) => s.addFilter);
@@ -62,7 +64,7 @@ export function PieChartWidget({
   const { chartRef } = useEChartsInstance(option, handleClick);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
+    <WidgetContainer title={title} isLoading={isLoading} error={error} onRemove={onRemove}>
       <div ref={chartRef} className="w-full h-full min-h-[200px]" />
     </WidgetContainer>
   );

@@ -9,6 +9,7 @@ import { WidgetContainer } from './WidgetContainer';
 type BarChartWidgetProps = {
   title: string;
   spec: QuerySpec;
+  onRemove?: (() => void) | undefined;
 };
 
 /**
@@ -18,6 +19,7 @@ type BarChartWidgetProps = {
 export function BarChartWidget({
   title,
   spec,
+  onRemove,
 }: BarChartWidgetProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const addFilter = useDatasetStore((s) => s.addFilter);
@@ -57,7 +59,7 @@ export function BarChartWidget({
   const { chartRef } = useEChartsInstance(option, handleClick);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
+    <WidgetContainer title={title} isLoading={isLoading} error={error} onRemove={onRemove}>
       <div ref={chartRef} className="w-full h-full min-h-[200px]" />
     </WidgetContainer>
   );

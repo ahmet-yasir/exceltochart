@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref } from 'react';
+import { type ReactNode, type Ref, useMemo } from 'react';
 import { ResponsiveGridLayout, useContainerWidth } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 
@@ -9,32 +9,44 @@ import {
   type GridBreakpoint,
 } from './default-layouts';
 import { usePersistedLayout } from './use-persisted-layout';
+import { Widget } from './Widget';
 import type { LayoutZone } from '@/persistence/config-db';
+import type { WidgetConfig, WidgetKind } from '@/types/widget';
+import type { FilterExpression } from '@/types/query';
 
 type DashboardGridProps = {
   datasetId: string | null;
-  kpi: ReactNode;
-  chart: ReactNode;
-  table: ReactNode;
+  widgets: WidgetConfig[];
+  filters: FilterExpression[];
+  onRemove: (id: string) => void;
+  /** Static children rendered below the grid zones (e.g. DataTable). */
+  footer?: ReactNode;
 };
 
+const KPI_KIND = new Set<WidgetKind>(['kpi']);
+const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
+
 /**
- * Hierarchical dashboard: filter (outside) → KPI zone → chart zone → table.
- *
- * - Each zone is an independent `ResponsiveGridLayout` so widgets can only
- *   move within their own tier (no chart dragged above KPIs, etc.).
- * - KPI zone: 4 cols on lg, fixed 1×2 widgets, resize off.
- * - Chart zone: 2 cols on lg, fixed 1×4 widgets, resize off.
- * - Table zone: static, full-width, not wrapped in RGL (cannot be moved).
- * - Horizontal-only drag emerges naturally when widgets fit on a single row;
- *   adding more widgets wraps and enables vertical drag.
+ * Dashboard shell: filter bar (outside) → KPI zone → chart zone → footer.
+ * Each zone is an independent `ResponsiveGridLayout` so widgets can only
+ * move within their own tier. Widgets are driven by the widgets store.
  */
 export function DashboardGrid({
   datasetId,
-  kpi,
-  chart,
-  table,
+  widgets,
+  filters,
+  onRemove,
+  footer,
 }: DashboardGridProps): JSX.Element {
+  const kpiWidgets = useMemo(
+    () => widgets.filter((w) => KPI_KIND.has(w.kind)),
+    [widgets],
+  );
+  const chartWidgets = useMemo(
+    () => widgets.filter((w) => CHART_KINDS.has(w.kind)),
+    [widgets],
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <GridZone
@@ -42,18 +54,20 @@ export function DashboardGrid({
         datasetId={datasetId}
         cols={KPI_COLS}
         rowHeight={60}
-      >
-        {kpi}
-      </GridZone>
+        widgets={kpiWidgets}
+        filters={filters}
+        onRemove={onRemove}
+      />
       <GridZone
         zone="chart"
         datasetId={datasetId}
         cols={CHART_COLS}
         rowHeight={80}
-      >
-        {chart}
-      </GridZone>
-      <div className="h-[420px]">{table}</div>
+        widgets={chartWidgets}
+        filters={filters}
+        onRemove={onRemove}
+      />
+      {footer}
     </div>
   );
 }
@@ -63,7 +77,9 @@ type GridZoneProps = {
   datasetId: string | null;
   cols: Record<GridBreakpoint, number>;
   rowHeight: number;
-  children: ReactNode;
+  widgets: WidgetConfig[];
+  filters: FilterExpression[];
+  onRemove: (id: string) => void;
 };
 
 function GridZone({
@@ -71,12 +87,23 @@ function GridZone({
   datasetId,
   cols,
   rowHeight,
-  children,
-}: GridZoneProps): JSX.Element {
+  widgets,
+  filters,
+  onRemove,
+}: GridZoneProps): JSX.Element | null {
+  const widgetIds = useMemo(() => widgets.map((w) => w.id), [widgets]);
   const { width, containerRef, mounted } = useContainerWidth({
     initialWidth: 1200,
   });
-  const { layouts, onLayoutChange, loaded } = usePersistedLayout(datasetId, zone);
+  const { layouts, onLayoutChange, loaded } = usePersistedLayout(
+    datasetId,
+    zone,
+    widgetIds,
+  );
+
+  if (widgets.length === 0) {
+    return <div ref={containerRef as Ref<HTMLDivElement>} />;
+  }
 
   return (
     <div ref={containerRef as Ref<HTMLDivElement>}>
@@ -99,7 +126,11 @@ function GridZone({
           resizeConfig={{ enabled: false, handles: [] }}
           autoSize
         >
-          {children}
+          {widgets.map((w) => (
+            <div key={w.id} className="h-full">
+              <Widget widget={w} filters={filters} onRemove={onRemove} />
+            </div>
+          ))}
         </ResponsiveGridLayout>
       )}
     </div>

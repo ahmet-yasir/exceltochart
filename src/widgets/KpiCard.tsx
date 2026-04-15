@@ -9,6 +9,8 @@ type KpiCardProps = {
   label?: string;
   /** Format function for the metric value. Defaults to toLocaleString. */
   format?: (value: number) => string;
+  /** When provided, a × button in the header calls this. */
+  onRemove?: (() => void) | undefined;
 };
 
 /**
@@ -20,6 +22,7 @@ export function KpiCard({
   spec,
   label,
   format = (v) => v.toLocaleString(),
+  onRemove,
 }: KpiCardProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
 
@@ -28,7 +31,7 @@ export function KpiCard({
   const value = typeof raw === 'number' ? raw : Number(raw);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
+    <WidgetContainer title={title} isLoading={isLoading} error={error} onRemove={onRemove}>
       <div className="flex flex-col items-center justify-center h-full gap-1 p-4">
         {data ? (
           <>

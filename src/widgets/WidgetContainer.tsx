@@ -60,6 +60,8 @@ type WidgetContainerProps = {
   className?: string;
   /** Show the drag handle in the title bar. Default: true. */
   draggable?: boolean;
+  /** When provided, renders a × button in the title bar. */
+  onRemove?: (() => void) | undefined;
 };
 
 /**
@@ -73,6 +75,7 @@ export function WidgetContainer({
   children,
   className = '',
   draggable = true,
+  onRemove,
 }: WidgetContainerProps): JSX.Element {
   return (
     <section
@@ -107,7 +110,25 @@ export function WidgetContainer({
             </svg>
           </span>
         )}
-        <span className="truncate">{title}</span>
+        <span className="truncate flex-1">{title}</span>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${title}`}
+            className="shrink-0 flex items-center justify-center w-5 h-5 rounded hover:opacity-80"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+              <path
+                d="M2 2 L10 10 M10 2 L2 10"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
       </header>
 
       {/* Body */}

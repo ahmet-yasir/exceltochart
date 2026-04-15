@@ -1,4 +1,5 @@
 import type { LayoutItem } from 'react-grid-layout';
+import type { LayoutZone } from '@/persistence/config-db';
 
 export type GridBreakpoint = 'lg' | 'md' | 'sm' | 'xs';
 
@@ -26,98 +27,84 @@ export const CHART_COLS: Record<GridBreakpoint, number> = {
   xs: 1,
 };
 
-/** Fixed widget IDs for the default dashboard. */
-export const WIDGET_IDS = {
-  kpiUnique: 'kpi-unique',
-  kpiCount: 'kpi-count',
-  barChart: 'bar-chart',
-  lineChart: 'line-chart',
-  pieChart: 'pie-chart',
-  dataTable: 'data-table',
-} as const;
-
-/** KPI card footprint — fixed 1×2. */
+/** Footprint of a KPI card. */
 const KPI_W = 1;
 const KPI_H = 2;
 
-/** Chart footprint — fixed 1×4 (one column per chart at lg, 4 rows tall). */
+/** Footprint of a chart widget. */
 const CHART_W = 1;
 const CHART_H = 4;
 
-/**
- * Default layout for the KPI zone.
- * Widgets are fixed-size (resize disabled). Drag reorders only.
- */
-export function buildDefaultKpiLayout(): readonly LayoutItem[] {
-  return [
-    {
-      i: WIDGET_IDS.kpiUnique,
-      x: 0,
-      y: 0,
-      w: KPI_W,
-      h: KPI_H,
-      minW: KPI_W,
-      maxW: KPI_W,
-      minH: KPI_H,
-      maxH: KPI_H,
-      isResizable: false,
-    },
-    {
-      i: WIDGET_IDS.kpiCount,
-      x: 1,
-      y: 0,
-      w: KPI_W,
-      h: KPI_H,
-      minW: KPI_W,
-      maxW: KPI_W,
-      minH: KPI_H,
-      maxH: KPI_H,
-      isResizable: false,
-    },
-  ];
+type ZoneDims = {
+  w: number;
+  h: number;
+  cols: number;
+};
+
+function zoneDims(zone: LayoutZone): ZoneDims {
+  return zone === 'kpi'
+    ? { w: KPI_W, h: KPI_H, cols: KPI_COLS.lg }
+    : { w: CHART_W, h: CHART_H, cols: CHART_COLS.lg };
+}
+
+/** Build a fixed-size, non-resizable layout item at the given position. */
+function makeItem(
+  id: string,
+  x: number,
+  y: number,
+  dims: ZoneDims,
+): LayoutItem {
+  return {
+    i: id,
+    x,
+    y,
+    w: dims.w,
+    h: dims.h,
+    minW: dims.w,
+    maxW: dims.w,
+    minH: dims.h,
+    maxH: dims.h,
+    isResizable: false,
+  };
 }
 
 /**
- * Default layout for the chart zone.
- * Widgets are fixed-size (resize disabled). Drag reorders only.
+ * Compute the effective layout for a zone given:
+ * - `widgetIds` — the current widget ids in the zone, in display order
+ * - `persisted` — optional persisted layout from IndexedDB
+ *
+ * Known widgets keep their persisted position; unknown (newly-added)
+ * widgets are appended below the persisted rows in a deterministic
+ * left-to-right, top-to-bottom pattern. Stale persisted items whose
+ * widget no longer exists are dropped.
  */
-export function buildDefaultChartLayout(): readonly LayoutItem[] {
-  return [
-    {
-      i: WIDGET_IDS.barChart,
-      x: 0,
-      y: 0,
-      w: CHART_W,
-      h: CHART_H,
-      minW: CHART_W,
-      maxW: CHART_W,
-      minH: CHART_H,
-      maxH: CHART_H,
-      isResizable: false,
-    },
-    {
-      i: WIDGET_IDS.lineChart,
-      x: 1,
-      y: 0,
-      w: CHART_W,
-      h: CHART_H,
-      minW: CHART_W,
-      maxW: CHART_W,
-      minH: CHART_H,
-      maxH: CHART_H,
-      isResizable: false,
-    },
-    {
-      i: WIDGET_IDS.pieChart,
-      x: 0,
-      y: CHART_H,
-      w: CHART_W,
-      h: CHART_H,
-      minW: CHART_W,
-      maxW: CHART_W,
-      minH: CHART_H,
-      maxH: CHART_H,
-      isResizable: false,
-    },
-  ];
+export function computeZoneLayout(
+  zone: LayoutZone,
+  widgetIds: readonly string[],
+  persisted: readonly LayoutItem[] | undefined,
+): LayoutItem[] {
+  const dims = zoneDims(zone);
+  const persistedMap = new Map(
+    (persisted ?? []).map((item) => [item.i, item] as const),
+  );
+
+  const kept: LayoutItem[] = [];
+  const missing: string[] = [];
+
+  for (const id of widgetIds) {
+    const p = persistedMap.get(id);
+    if (p) kept.push(p);
+    else missing.push(id);
+  }
+
+  // New widgets get appended below the existing rows.
+  const baseY = kept.reduce((max, item) => Math.max(max, item.y + item.h), 0);
+
+  const appended = missing.map((id, idx) => {
+    const row = Math.floor(idx / dims.cols);
+    const col = idx % dims.cols;
+    return makeItem(id, col, baseY + row * dims.h, dims);
+  });
+
+  return [...kept, ...appended];
 }
