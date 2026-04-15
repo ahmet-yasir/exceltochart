@@ -1,7 +1,7 @@
 # Session State
 
-**Updated:** 2026-04-14
-**Current branch:** `phase/06-smart-features` (rebased on master `826ee12`)
+**Updated:** 2026-04-15
+**Current branch:** `phase/06-smart-features` (tip `a01fb21` — Step 1 landed)
 **Master tip:** `826ee12` — `merge: phase 05 polish (zoned layout, pagination, rAF resize)`
 
 ## Phase status
@@ -11,7 +11,7 @@
 - **Phase 3 — Core Widgets:** ✅ merged
 - **Phase 4 — Filter System:** ✅ merged (`phase-04-complete`)
 - **Phase 5 — Layout & Theming:** ✅ merged (`phase-05-complete` at `7e47c4d`), polish shipped at `826ee12`
-- **Phase 6 — Smart Features:** 🚧 plan committed, implementation not started
+- **Phase 6 — Smart Features:** 🚧 Step 1 (profiling foundation) shipped at `a01fb21`; Steps 2–6 pending
 
 ## Phase 5 polish (merged post-release)
 
@@ -34,31 +34,46 @@ Gate checks at merge: `tsc --noEmit` 0 errors, `vitest run` 10/10 green,
 `eslint .` 0 errors, `npm run build` succeeds (pre-existing chunk-size
 warning only). Phase 6 branch rebased on new master without conflicts.
 
-## Phase 6 delivery order (unchanged)
+## Phase 6 delivery order
 
-1. Profiling foundation (worker-side `profileDataset`)
-2. **Multi-select distinct-value filter (D-010)** — user priority, ships early
+1. ✅ Profiling foundation (worker-side `profileDataset`) — `a01fb21`
+2. **Multi-select distinct-value filter (D-010)** — user priority, next up
 3. Column type override (D-009)
 4. Value grouping — synonym mapping + numeric bucketing (D-009)
 5. Query Builder UI — this also delivers the "add chart" UI the user asked about
 6. Show SQL toggle
 
+## Step 1 — shipped
+
+- `src/engine/profiler.ts` — `ColumnProfile` type, `inferSemanticHint`,
+  `buildProfileAggregateSql`, `buildSampleValuesSql`, `runProfileWithConnection`.
+  Sampling-based: single-scan aggregate via `USING SAMPLE 10000 ROWS`
+  collects null counts + `COUNT(DISTINCT)` per column; parallel top-20
+  distinct-value query per column. Semantic hints: `date` (from sqlType),
+  `id` (from name heuristic), `email` / `currency` / `country` via
+  value-regex + narrow ISO-2 list, ≥90% ratio threshold.
+- Worker RPC `profileDataset(datasetId)` with per-dataset cache and
+  `invalidateProfile(id)` for Step 3 type overrides.
+- `DatasetEntry.profile?: ColumnProfile[]` + `setDatasetProfile` action.
+- `UploadButton` fires profiling in the background after `addDataset`
+  (non-fatal on failure).
+- 12 new unit tests (`tests/unit/profiler.test.ts`) — 22/22 total green.
+- Gate: tsc 0, vitest 22/22, eslint 0, build ok.
+
 ## Next concrete action
 
-Start Phase 6 **Step 1** (profiling foundation) or jump straight to **Step 2**
-(multi-select filter) if the user wants the UX improvement first.
-
-Recommend Step 1 since distinct-values + UI surfaces depend on knowing column
-cardinality (TOP-N vs full list) and type-aware labelling.
-
-Awaiting user direction: "proceed from step 1" (sequential) or "skip to
-step 2" (ship filter first, profiling later).
+**Step 2 — multi-select distinct-value filter (D-010).** Per 06-plan.md §Step 2:
+worker RPC `distinctValues({ source, column, search?, limit })` +
+`ColumnFilterPopover` component + `FilterBar` "by column" entry.
+Profile data from Step 1 gives cardinality / sample values the popover can
+use for initial render without an extra round trip.
 
 ## Open questions / blockers
 
-1. Step sequencing — start at Step 1 (profiling → filter) or Step 2
-   (filter first, profiling after)?
-2. Multi-select filter chip label format — "Üretici: 3 selected" confirmed by
-   screenshot, but prefer localized or numeric-only?
-3. Checkbox list — show count badges next to each value (like Excel pivot), or
-   just the value?
+1. Multi-select filter chip label format — `"Üretici: 3 selected"` confirmed
+   by screenshot, but prefer localized or numeric-only?
+2. Checkbox list — show count badges next to each value (Excel-pivot style),
+   or just the value?
+3. Pre-existing uncommitted change: `src/widgets/DataTable.tsx` PAGE_SIZE
+   100 → 25 is still sitting in the working tree; not mine, not staged.
+   Ask the user whether to keep, revert, or land separately.
