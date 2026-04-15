@@ -1,7 +1,7 @@
 # Session State
 
 **Updated:** 2026-04-15
-**Current branch:** `phase/06-smart-features` (tip `a01fb21` — Step 1 landed)
+**Current branch:** `phase/06-smart-features` (tip `df82b87` — Step 2 landed)
 **Master tip:** `826ee12` — `merge: phase 05 polish (zoned layout, pagination, rAF resize)`
 
 ## Phase status
@@ -11,7 +11,7 @@
 - **Phase 3 — Core Widgets:** ✅ merged
 - **Phase 4 — Filter System:** ✅ merged (`phase-04-complete`)
 - **Phase 5 — Layout & Theming:** ✅ merged (`phase-05-complete` at `7e47c4d`), polish shipped at `826ee12`
-- **Phase 6 — Smart Features:** 🚧 Step 1 (profiling foundation) shipped at `a01fb21`; Steps 2–6 pending
+- **Phase 6 — Smart Features:** 🚧 Steps 1–2 shipped (`a01fb21`, `df82b87`); Steps 3–6 pending
 
 ## Phase 5 polish (merged post-release)
 
@@ -37,8 +37,8 @@ warning only). Phase 6 branch rebased on new master without conflicts.
 ## Phase 6 delivery order
 
 1. ✅ Profiling foundation (worker-side `profileDataset`) — `a01fb21`
-2. **Multi-select distinct-value filter (D-010)** — user priority, next up
-3. Column type override (D-009)
+2. ✅ Multi-select distinct-value filter (D-010) — `df82b87`
+3. Column type override (D-009) — **next**
 4. Value grouping — synonym mapping + numeric bucketing (D-009)
 5. Query Builder UI — this also delivers the "add chart" UI the user asked about
 6. Show SQL toggle
@@ -60,20 +60,35 @@ warning only). Phase 6 branch rebased on new master without conflicts.
 - 12 new unit tests (`tests/unit/profiler.test.ts`) — 22/22 total green.
 - Gate: tsc 0, vitest 22/22, eslint 0, build ok.
 
+## Step 2 — shipped
+
+- `src/engine/distinct-values.ts` — pure `buildDistinctValuesSql`; 8 unit
+  tests cover ordering, limit + 1, ILIKE, quote escaping, limit clamp.
+- Worker RPC `distinctValues({source,column,search,limit})` returns
+  `{values:[{value,count}],hasMore}`; `hasMore` detected via limit + 1.
+- `ColumnFilterPopover` — 200 ms debounced search, scrollable checkbox
+  list with count badges (D-013), select-all / clear, `and more` hint.
+- `ByColumnFilter` — "+ By column" button → VARCHAR column picker →
+  popover. Replace-in-place semantics so re-opening edits the existing
+  chip rather than duplicating.
+- `FilterChip` — compact numeric-only `"Column: N"` label for `in`
+  (D-012). Non-`in` operators unchanged.
+- Gate: tsc 0, vitest 30/30, eslint 0, build ok.
+
 ## Next concrete action
 
-**Step 2 — multi-select distinct-value filter (D-010).** Per 06-plan.md §Step 2:
-worker RPC `distinctValues({ source, column, search?, limit })` +
-`ColumnFilterPopover` component + `FilterBar` "by column" entry.
-Profile data from Step 1 gives cardinality / sample values the popover can
-use for initial render without an extra round trip.
+**Step 3 — column type override (D-009).** Per 06-plan.md §Step 3: per-column
+settings popover (text / numeric / date + format); `DatasetEntry.overrides`
+in the store; worker rebuilds typed view via `CREATE OR REPLACE VIEW`
+with `TRY_CAST`; invalid values → NULL; invalidates profile + query cache.
+Filter type-awareness in `FilterBar.opsForType` reads the overridden type.
 
 ## Open questions / blockers
 
-1. Multi-select filter chip label format — `"Üretici: 3 selected"` confirmed
-   by screenshot, but prefer localized or numeric-only?
-2. Checkbox list — show count badges next to each value (Excel-pivot style),
-   or just the value?
-3. Pre-existing uncommitted change: `src/widgets/DataTable.tsx` PAGE_SIZE
-   100 → 25 is still sitting in the working tree; not mine, not staged.
-   Ask the user whether to keep, revert, or land separately.
+1. Override entry point — per-column settings popover reachable from
+   the `DataTable` column header, or from a new "Columns" panel in the
+   dashboard header? (Plan says "column header / dashboard column list";
+   pick one for the first pass.)
+2. Date format picker — fixed menu (`ISO`, `DD.MM.YYYY`, `DD/MM/YYYY`,
+   `DD-MM-YYYY`) matching `DATE_FORMATS` in the worker, or free-form
+   `strptime` string? Fixed menu is safer; free-form is more powerful.
