@@ -10,6 +10,7 @@ export function UploadButton(): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
   const setStatus = useDatasetStore((s) => s.setStatus);
   const addDataset = useDatasetStore((s) => s.addDataset);
+  const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
   const [busy, setBusy] = useState(false);
 
   async function handleFiles(list: FileList | null): Promise<void> {
@@ -24,6 +25,15 @@ export function UploadButton(): JSX.Element {
       const api = getQueryWorker();
       const preview = await api.loadFile(file);
       addDataset(preview, file.name);
+
+      // Profile runs in the background — UI stays responsive while it
+      // populates. Failure is non-fatal (UI falls back to raw types).
+      api
+        .profileDataset(preview.datasetId)
+        .then((profile) => setDatasetProfile(preview.datasetId, profile))
+        .catch((err: unknown) => {
+          console.warn('profileDataset failed', err);
+        });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setStatus({ kind: 'error', message });

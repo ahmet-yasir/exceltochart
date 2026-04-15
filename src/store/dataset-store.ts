@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ColumnMeta, DatasetPreview, DatasetStatus } from '@/types/dataset';
 import type { FilterExpression } from '@/types/query';
+import type { ColumnProfile } from '@/engine/profiler';
 
 /**
  * Per-dataset entry in the registry.
@@ -11,6 +12,8 @@ export type DatasetEntry = {
   rowCount: number;
   columns: ColumnMeta[];
   preview: DatasetPreview;
+  /** Result of `profileDataset` — populated asynchronously after upload. */
+  profile?: ColumnProfile[];
 };
 
 type DatasetState = {
@@ -34,6 +37,8 @@ type DatasetState = {
   setActiveDataset: (id: string) => void;
   /** Remove a dataset from the registry. */
   removeDataset: (id: string) => void;
+  /** Attach (or update) a column profile on an existing dataset. */
+  setDatasetProfile: (id: string, profile: ColumnProfile[]) => void;
   /** Update lifecycle status (loading/error). */
   setStatus: (next: DatasetStatus) => void;
 
@@ -106,6 +111,15 @@ export const useDatasetStore = create<DatasetState>((set) => ({
           ? { filters: [], drilldownHistory: [] }
           : {}),
       };
+    }),
+
+  setDatasetProfile: (id, profile) =>
+    set((state) => {
+      const existing = state.datasets.get(id);
+      if (!existing) return state;
+      const next = new Map(state.datasets);
+      next.set(id, { ...existing, profile });
+      return { datasets: next };
     }),
 
   setStatus: (next) => set({ status: next }),

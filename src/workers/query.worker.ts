@@ -22,6 +22,7 @@ import duckdbWorkerEh from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js
 import type { ColumnMeta, DatasetPreview } from '@/types/dataset';
 import type { QuerySpec, QueryResult, QueryResultRow, FilterExpression } from '@/types/query';
 import { hashSpec } from '@/engine/spec-hash';
+import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -441,6 +442,15 @@ function lruInvalidate(source: string): void {
 }
 
 // ---------------------------------------------------------------------------
+// Profile cache (per dataset id)
+// ---------------------------------------------------------------------------
+const profileCache = new Map<string, ColumnProfile[]>();
+
+function profileInvalidate(datasetId: string): void {
+  profileCache.delete(datasetId);
+}
+
+// ---------------------------------------------------------------------------
 // QuerySpec → SQL
 // ---------------------------------------------------------------------------
 
@@ -588,6 +598,8 @@ export type QueryWorkerApi = {
   getPreview(datasetId: string, limit?: number): Promise<DatasetPreview>;
   executeQuery(spec: QuerySpec): Promise<QueryResult>;
   invalidateCache(source: string): Promise<void>;
+  profileDataset(datasetId: string): Promise<ColumnProfile[]>;
+  invalidateProfile(datasetId: string): Promise<void>;
 };
 
 const api: QueryWorkerApi = {
@@ -645,6 +657,28 @@ const api: QueryWorkerApi = {
 
   async invalidateCache(source) {
     lruInvalidate(source);
+  },
+
+  async profileDataset(datasetId) {
+    const cached = profileCache.get(datasetId);
+    if (cached) return cached;
+
+    const h = await ensureDuckDb();
+    const schemaResult = await h.conn.query(`DESCRIBE "${datasetId}"`);
+    const columns: ColumnMeta[] = schemaResult.toArray().map((row) => {
+      const json = row.toJSON() as Record<string, unknown>;
+      return {
+        name: String(json.column_name ?? ''),
+        sqlType: String(json.column_type ?? ''),
+      };
+    });
+    const profile = await runProfileWithConnection(h.conn, datasetId, columns);
+    profileCache.set(datasetId, profile);
+    return profile;
+  },
+
+  async invalidateProfile(datasetId) {
+    profileInvalidate(datasetId);
   },
 };
 
