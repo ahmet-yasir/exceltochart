@@ -104,6 +104,17 @@ export function App(): JSX.Element {
             + Widget
           </button>
         )}
+        {activeEntry && (
+          <span
+            className="text-xs px-2 py-1 rounded tabular-nums"
+            style={{
+              background: 'var(--color-accent-subtle)',
+              color: 'var(--color-accent)',
+            }}
+          >
+            {activeEntry.rowCount.toLocaleString()} satır
+          </span>
+        )}
         {status.kind === 'loading' && (
           <div className="flex items-center gap-2">
             <div className="spinner" aria-hidden />

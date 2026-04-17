@@ -22,9 +22,13 @@ describe('isEmptyDraft', () => {
     expect(isEmptyDraft({ operator: 'in', value: ['a'] })).toBe(false);
   });
 
-  it('treats partial between ranges as empty', () => {
-    expect(isEmptyDraft({ operator: 'between', value: ['', '2026'] })).toBe(true);
-    expect(isEmptyDraft({ operator: 'between', value: ['2026', ''] })).toBe(true);
+  it('treats between ranges as empty only when both sides are blank', () => {
+    // DateSlot now uses gte/lte for single-sided ranges (D-017),
+    // so partial between drafts shouldn't occur — but if they do,
+    // only both-empty counts as empty.
+    expect(isEmptyDraft({ operator: 'between', value: ['', '2026'] })).toBe(false);
+    expect(isEmptyDraft({ operator: 'between', value: ['2026', ''] })).toBe(false);
+    expect(isEmptyDraft({ operator: 'between', value: ['', ''] })).toBe(true);
     expect(isEmptyDraft({ operator: 'between', value: ['a', 'b'] })).toBe(false);
   });
 

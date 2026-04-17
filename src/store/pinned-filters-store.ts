@@ -131,7 +131,7 @@ export function isEmptyDraft(draft: SlotDraft | null): boolean {
   if (operator === 'between') {
     if (!Array.isArray(value) || value.length < 2) return true;
     const [a, b] = value;
-    return a === '' || b === '' || a === null || b === null;
+    return (a === '' || a === null) && (b === '' || b === null);
   }
   return value === '' || value === null || value === undefined;
 }

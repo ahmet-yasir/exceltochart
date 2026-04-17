@@ -30,3 +30,10 @@
 - **D-013** Multi-select filter popover: **show a count badge next to each value** (Excel pivot style). Rationale: gives the user at-a-glance frequency so they can prioritise high-cardinality values before applying. The count already ships in the `distinctValues` RPC response — no extra round trip.
 - **D-014** Query Builder widgets use a **fixed metric alias `'metric'`** rather than deriving one from the column + aggregation. Rationale: every widget reads `spec.metrics[0].alias` already, a constant alias keeps the cache key stable across cosmetic retitling, and avoids needing to rewrite consumers when a column is renamed.
 - **D-015** Chart widgets built via the Query Builder auto-append `ORDER BY metric DESC`. Rationale: without an explicit sort, `LIMIT N` in DuckDB returns a non-deterministic top-N, which makes identical user selections render differently across reloads. KPIs are single-row so the sort is skipped there.
+
+## 2026-04-17
+
+- **D-016** Drill-down temporarily disabled. Chart click handlers removed from widget components; `useEChartsInstance` hook and `addFilter` with `source:'drilldown'` preserved in codebase. FilterBar hides drilldown chips and undo button. Rationale: user request to disable while UX is revised; code preserved for future re-enable.
+- **D-017** DateSlot open-ended range semantics: if only start date is set, emit `gte` filter; if only end date, emit `lte`; if both, emit `between`. Previously both were required. Rationale: user-requested flexible date filtering.
+- **D-018** Chart axis styling: shared `chart-axis-config.ts` provides theme-aware axis text colors (high-contrast for dark mode), `interval:0` + auto-45° rotation for x-axis labels, and ISO→DD.MM.YYYY date format on axes. Applied to BarChart, LineChart, PieChart.
+- **D-019** Brief scope extension approved: collapsible sidebar, per-chart settings, new chart types (grouped bar, multi-line), pie customization, per-chart notes, row count indicator. To be implemented in a later batch after (A) polish package.

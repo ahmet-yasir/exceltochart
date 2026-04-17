@@ -18,49 +18,69 @@ export function DateSlot({ column }: Props): JSX.Element {
   const [from, to] = readRange(draft);
 
   function emit(nextFrom: string, nextTo: string): void {
-    if (!nextFrom || !nextTo) {
+    if (!nextFrom && !nextTo) {
       setDraft(column, null);
       return;
     }
-    const next: SlotDraft = {
-      operator: 'between',
-      value: [nextFrom, nextTo],
-    };
+    let next: SlotDraft;
+    if (nextFrom && nextTo) {
+      next = { operator: 'between', value: [nextFrom, nextTo] };
+    } else if (nextFrom) {
+      next = { operator: 'gte', value: nextFrom };
+    } else {
+      next = { operator: 'lte', value: nextTo };
+    }
     setDraft(column, next);
   }
 
   return (
     <div className="flex gap-1 items-stretch">
-      <input
-        type="date"
-        value={from}
-        onChange={(e) => emit(e.target.value, to)}
-        aria-label={`${column} başlangıç`}
-        className="flex-1 min-w-0 text-xs p-1 rounded"
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--color-fg)',
-        }}
-      />
-      <input
-        type="date"
-        value={to}
-        onChange={(e) => emit(from, e.target.value)}
-        aria-label={`${column} bitiş`}
-        className="flex-1 min-w-0 text-xs p-1 rounded"
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--color-fg)',
-        }}
-      />
+      <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+        <label
+          className="text-[10px]"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          Başlangıç Tarihi
+        </label>
+        <input
+          type="date"
+          value={from}
+          onChange={(e) => emit(e.target.value, to)}
+          aria-label={`${column} başlangıç`}
+          className="w-full text-xs p-1 rounded"
+          style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            color: 'var(--color-fg)',
+          }}
+        />
+      </div>
+      <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+        <label
+          className="text-[10px]"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          Bitiş Tarihi
+        </label>
+        <input
+          type="date"
+          value={to}
+          onChange={(e) => emit(from, e.target.value)}
+          aria-label={`${column} bitiş`}
+          className="w-full text-xs p-1 rounded"
+          style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            color: 'var(--color-fg)',
+          }}
+        />
+      </div>
       <button
         type="button"
         onClick={() => setDraft(column, null)}
         disabled={!from && !to}
         aria-label={`${column} tarihi sıfırla`}
-        className="text-xs px-1.5 rounded disabled:opacity-40"
+        className="text-xs px-1.5 rounded disabled:opacity-40 self-end mb-0.5"
         style={{
           border: '1px solid var(--color-border)',
           color: 'var(--color-muted)',
@@ -73,9 +93,16 @@ export function DateSlot({ column }: Props): JSX.Element {
 }
 
 function readRange(draft: SlotDraft | null | undefined): [string, string] {
-  if (!draft || draft.operator !== 'between' || !Array.isArray(draft.value)) {
-    return ['', ''];
+  if (!draft) return ['', ''];
+  if (draft.operator === 'between' && Array.isArray(draft.value)) {
+    const [a, b] = draft.value as Array<string | number>;
+    return [a == null ? '' : String(a), b == null ? '' : String(b)];
   }
-  const [a, b] = draft.value as Array<string | number>;
-  return [a == null ? '' : String(a), b == null ? '' : String(b)];
+  if (draft.operator === 'gte') {
+    return [draft.value == null ? '' : String(draft.value), ''];
+  }
+  if (draft.operator === 'lte') {
+    return ['', draft.value == null ? '' : String(draft.value)];
+  }
+  return ['', ''];
 }
