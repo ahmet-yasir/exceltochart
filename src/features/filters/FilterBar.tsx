@@ -14,11 +14,10 @@ import { PinnedFilterBar } from './pinned/PinnedFilterBar';
 
 export function FilterBar(): JSX.Element | null {
   const filters = useDatasetStore((s) => s.filters);
-  const drilldownHistory = useDatasetStore((s) => s.drilldownHistory);
+  // drilldownHistory / undoDrilldown selectors removed while D-016 active.
   const addFilter = useDatasetStore((s) => s.addFilter);
   const removeFilter = useDatasetStore((s) => s.removeFilter);
   const clearFilters = useDatasetStore((s) => s.clearFilters);
-  const undoDrilldown = useDatasetStore((s) => s.undoDrilldown);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const columns: ColumnMeta[] = activeId
@@ -101,7 +100,8 @@ export function FilterBar(): JSX.Element | null {
 
   if (!activeId) return null;
 
-  const hasDrilldowns = filters.some((f) => f.source === 'drilldown');
+  // D-016: drill-down disabled, but we still show non-drilldown chips.
+  const manualFilters = filters.filter((f) => f.source !== 'drilldown');
 
   return (
     <div className="flex flex-col gap-2">
@@ -116,20 +116,10 @@ export function FilterBar(): JSX.Element | null {
           border: '1px solid var(--color-border)',
         }}
       >
-        {/* Breadcrumb / undo for drill-down */}
-        {drilldownHistory.length > 0 && (
-          <button
-            type="button"
-            onClick={undoDrilldown}
-            className="text-xs px-2 py-0.5 rounded hover:opacity-80"
-            style={{ color: 'var(--color-accent)' }}
-          >
-            &larr; Undo drill-down
-          </button>
-        )}
+        {/* Breadcrumb / undo for drill-down — hidden while D-016 active */}
 
-        {/* Filter chips */}
-        {filters.map((f, i) => (
+        {/* Filter chips (only manual; drill-down hidden per D-016) */}
+        {manualFilters.map((f, i) => (
           <FilterChip
             key={`${f.column}-${JSON.stringify(f.value)}-${i}`}
             filter={f}
@@ -138,13 +128,12 @@ export function FilterBar(): JSX.Element | null {
         ))}
 
         {/* Empty state */}
-        {filters.length === 0 && (
+        {manualFilters.length === 0 && (
           <span
             className="text-xs"
             style={{ color: 'var(--color-muted)' }}
           >
-            Aktif filtre yok — grafik öğesine tıklayarak inceleyin ya da
-            manuel ekleyin.
+            Aktif filtre yok — aşağıdan manuel filtre ekleyebilirsiniz.
           </span>
         )}
 
@@ -257,7 +246,7 @@ export function FilterBar(): JSX.Element | null {
         </div>
 
         {/* Clear all */}
-        {(filters.length > 0 || hasDrilldowns) && (
+        {manualFilters.length > 0 && (
           <button
             type="button"
             onClick={clearFilters}
