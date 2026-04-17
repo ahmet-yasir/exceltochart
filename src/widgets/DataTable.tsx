@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useRef, useEffect, type ReactNode } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,6 +7,7 @@ import {
   flexRender,
   createColumnHelper,
   type SortingState,
+  type VisibilityState,
 } from '@tanstack/react-table';
 import type { QuerySpec, QueryResultRow } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
@@ -50,14 +51,13 @@ function isDateType(sqlType: string): boolean {
 
 /**
  * Paginated data table powered by TanStack Table.
- * 100 rows per page, no page-size selector.
+ * Supports column visibility toggle — all columns visible by default.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
-  // DATE/TIMESTAMP columns come back from DuckDB as epoch-ms numbers;
-  // look up SQL types so we can format them as dates instead of big numbers.
   const datasetColumns = useDatasetStore(
     (s) => s.datasets.get(spec.source)?.columns,
   );
@@ -92,8 +92,9 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const table = useReactTable({
     data: data?.rows ?? [],
     columns,
-    state: { sorting },
+    state: { sorting, columnVisibility },
     onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -110,6 +111,9 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   return (
     <WidgetContainer title={title} isLoading={isLoading} error={error} draggable={false}>
       <div className="flex flex-col h-full">
+        {/* Column visibility toolbar */}
+        <ColumnVisibilityDropdown table={table} />
+
         <div className="flex-1 min-h-0 overflow-auto">
           <table
             className="w-full text-sm border-collapse"
@@ -181,38 +185,40 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
             aria-label="Pagination"
           >
             <span>
-              {firstRow.toLocaleString()}–{lastRow.toLocaleString()} of{' '}
-              {total.toLocaleString()}
+              {firstRow.toLocaleString()}–{lastRow.toLocaleString()} / {total.toLocaleString()}
             </span>
             <div className="flex items-center gap-1">
               <PagerButton
                 onClick={() => table.setPageIndex(0)}
                 disabled={!table.getCanPreviousPage()}
-                label="First page"
+                label="İlk sayfa"
               >
                 «
               </PagerButton>
               <PagerButton
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                label="Previous page"
+                label="Önceki sayfa"
               >
-                ‹
+                ‹ Önceki
               </PagerButton>
-              <span className="px-2" style={{ color: 'var(--color-fg)' }}>
+              <span
+                className="px-3 py-1 text-sm font-medium"
+                style={{ color: 'var(--color-fg)' }}
+              >
                 {pageIndex + 1} / {Math.max(1, pageCount)}
               </span>
               <PagerButton
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                label="Next page"
+                label="Sonraki sayfa"
               >
-                ›
+                Sonraki ›
               </PagerButton>
               <PagerButton
                 onClick={() => table.setPageIndex(pageCount - 1)}
                 disabled={!table.getCanNextPage()}
-                label="Last page"
+                label="Son sayfa"
               >
                 »
               </PagerButton>
@@ -223,6 +229,103 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
     </WidgetContainer>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Column visibility dropdown
+// ---------------------------------------------------------------------------
+
+type ColumnVisibilityDropdownProps = {
+  table: ReturnType<typeof useReactTable<QueryResultRow>>;
+};
+
+function ColumnVisibilityDropdown({
+  table,
+}: ColumnVisibilityDropdownProps): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClickOutside(e: MouseEvent): void {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  const allColumns = table.getAllLeafColumns();
+  const visibleCount = allColumns.filter((c) => c.getIsVisible()).length;
+
+  return (
+    <div
+      ref={ref}
+      className="relative px-3 py-1.5 border-b shrink-0"
+      style={{
+        background: 'var(--color-surface)',
+        borderColor: 'var(--color-border)',
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="text-xs px-2 py-1 rounded hover:opacity-80"
+        style={{
+          color: 'var(--color-accent)',
+          border: '1px solid var(--color-border)',
+          background: 'var(--color-bg)',
+        }}
+      >
+        Sütunlar ({visibleCount}/{allColumns.length})
+      </button>
+
+      {open && (
+        <div
+          className="absolute left-3 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[200px] p-2"
+          style={{
+            background: 'var(--color-bg)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
+          {/* Toggle all */}
+          <label
+            className="flex items-center gap-2 px-2 py-1 text-xs font-medium cursor-pointer border-b mb-1"
+            style={{
+              color: 'var(--color-fg)',
+              borderColor: 'var(--color-border)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={table.getIsAllColumnsVisible()}
+              onChange={table.getToggleAllColumnsVisibilityHandler()}
+            />
+            Tümünü seç
+          </label>
+          {allColumns.map((column) => (
+            <label
+              key={column.id}
+              className="flex items-center gap-2 px-2 py-0.5 text-xs cursor-pointer rounded hover:opacity-80"
+              style={{ color: 'var(--color-fg)' }}
+            >
+              <input
+                type="checkbox"
+                checked={column.getIsVisible()}
+                onChange={column.getToggleVisibilityHandler()}
+              />
+              {column.id}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pager button
+// ---------------------------------------------------------------------------
 
 type PagerButtonProps = {
   onClick: () => void;
@@ -243,7 +346,7 @@ function PagerButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="px-2 py-0.5 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+      className="px-3 py-1.5 text-sm rounded disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-80"
       style={{
         border: '1px solid var(--color-border)',
         background: 'var(--color-bg)',
