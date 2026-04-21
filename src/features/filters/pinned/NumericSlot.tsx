@@ -33,21 +33,19 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
       return;
     }
     if (op === 'between') {
-      if (!v1 || !v2) {
-        setDraft(column, null);
-        return;
-      }
       setDraft(column, {
         operator: 'between',
-        value: [parseValue(v1, sqlType), parseValue(v2, sqlType)],
+        value: [
+          v1 ? parseValue(v1, sqlType) : '',
+          v2 ? parseValue(v2, sqlType) : '',
+        ],
       });
       return;
     }
-    if (!v1) {
-      setDraft(column, null);
-      return;
-    }
-    setDraft(column, { operator: op, value: parseValue(v1, sqlType) });
+    setDraft(column, {
+      operator: op,
+      value: v1 ? parseValue(v1, sqlType) : '',
+    });
   }
 
   function clear(): void {
@@ -56,61 +54,85 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
 
   return (
     <div className="flex gap-1 items-stretch">
-      <select
-        value={operator}
-        onChange={(e) =>
-          emit(e.target.value as FilterOperator, primary, secondary)
-        }
-        aria-label={`${column} operatörü`}
-        className="text-xs p-1 rounded"
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--color-fg)',
-        }}
-      >
-        {NUMERIC_OPS.map((op) => (
-          <option key={op.value} value={op.value}>
-            {op.label}
-          </option>
-        ))}
-      </select>
-      {!isNullary && (
-        <input
-          type="number"
-          value={primary}
-          onChange={(e) => emit(operator, e.target.value, secondary)}
-          placeholder={isBetween ? 'Min' : 'Değer'}
-          aria-label={`${column} değer`}
-          className="flex-1 min-w-0 text-xs p-1 rounded"
+      <div className="flex flex-col gap-0.5 shrink-0">
+        <label
+          className="text-[10px]"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          Koşul
+        </label>
+        <select
+          value={operator}
+          onChange={(e) =>
+            emit(e.target.value as FilterOperator, primary, secondary)
+          }
+          aria-label={`${column} operatörü`}
+          className="w-full text-xs p-1 rounded"
           style={{
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
             color: 'var(--color-fg)',
           }}
-        />
+        >
+          {NUMERIC_OPS.map((op) => (
+            <option key={op.value} value={op.value}>
+              {op.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!isNullary && (
+        <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+          <label
+            className="text-[10px]"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            {isBetween ? 'Min Değer' : 'Değer'}
+          </label>
+          <input
+            type="number"
+            value={primary}
+            onChange={(e) => emit(operator, e.target.value, secondary)}
+            placeholder={isBetween ? 'Min' : 'Değer'}
+            aria-label={`${column} değer`}
+            className="w-full text-xs p-1 rounded"
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              color: 'var(--color-fg)',
+            }}
+          />
+        </div>
       )}
       {isBetween && (
-        <input
-          type="number"
-          value={secondary}
-          onChange={(e) => emit(operator, primary, e.target.value)}
-          placeholder="Max"
-          aria-label={`${column} üst değer`}
-          className="flex-1 min-w-0 text-xs p-1 rounded"
-          style={{
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            color: 'var(--color-fg)',
-          }}
-        />
+        <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+          <label
+            className="text-[10px]"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            Max Değer
+          </label>
+          <input
+            type="number"
+            value={secondary}
+            onChange={(e) => emit(operator, primary, e.target.value)}
+            placeholder="Max"
+            aria-label={`${column} üst değer`}
+            className="w-full text-xs p-1 rounded"
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              color: 'var(--color-fg)',
+            }}
+          />
+        </div>
       )}
       <button
         type="button"
         onClick={clear}
         disabled={!draft}
         aria-label={`${column} sıfırla`}
-        className="text-xs px-1.5 rounded disabled:opacity-40"
+        className="text-xs px-1.5 rounded disabled:opacity-40 self-end mb-0.5"
         style={{
           border: '1px solid var(--color-border)',
           color: 'var(--color-muted)',

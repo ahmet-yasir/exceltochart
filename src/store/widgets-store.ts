@@ -18,6 +18,7 @@ type WidgetsState = {
    */
   loadForDataset: (id: string, columns: ColumnMeta[]) => Promise<void>;
   addWidget: (cfg: WidgetConfig) => Promise<void>;
+  updateWidget: (id: string, patch: Partial<WidgetConfig>) => Promise<void>;
   removeWidget: (id: string) => Promise<void>;
   /** Reset state (e.g. when no dataset is active). */
   clear: () => void;
@@ -25,6 +26,32 @@ type WidgetsState = {
 
 function genId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
+}
+
+/**
+ * Fold legacy multi-series kinds (`grouped-bar`, `multi-line`) into the
+ * unified `bar` / `line` kinds. Returns both the normalised list and the
+ * subset that actually changed, so callers can persist only the diff.
+ */
+function migrateLegacyKinds(
+  widgets: WidgetConfig[],
+): { all: WidgetConfig[]; changed: WidgetConfig[] } {
+  const changed: WidgetConfig[] = [];
+  const all = widgets.map((w) => {
+    const raw: string = w.kind;
+    if (raw === 'grouped-bar') {
+      const next = { ...w, kind: 'bar' as const };
+      changed.push(next);
+      return next;
+    }
+    if (raw === 'multi-line') {
+      const next = { ...w, kind: 'line' as const };
+      changed.push(next);
+      return next;
+    }
+    return w;
+  });
+  return { all, changed };
 }
 
 /**
@@ -50,13 +77,6 @@ export function buildDefaultWidgets(
       kind: 'kpi',
       title: `Unique ${groupCol}`,
       metric: { column: groupCol, aggregation: 'count_distinct' },
-    },
-    {
-      id: genId('kpi'),
-      datasetId,
-      kind: 'kpi',
-      title: 'Row Count',
-      metric: { column: countCol, aggregation: 'count' },
     },
     {
       id: genId('bar'),
@@ -103,9 +123,17 @@ export const useWidgetsStore = create<WidgetsState>((set, get) => ({
     }
 
     if (existing.length > 0) {
+      const migrated = migrateLegacyKinds(existing);
+      if (migrated.changed.length > 0) {
+        try {
+          await configDb.widgets.bulkPut(migrated.changed);
+        } catch {
+          // Non-fatal: in-memory migration is still applied.
+        }
+      }
       // Guard against switching datasets mid-await.
       if (get().datasetId !== id) return;
-      set({ widgets: existing, loaded: true });
+      set({ widgets: migrated.all, loaded: true });
       return;
     }
 
@@ -128,6 +156,21 @@ export const useWidgetsStore = create<WidgetsState>((set, get) => ({
       // In-memory add still succeeds; persistence will retry on next change.
     }
     set({ widgets: [...get().widgets, cfg] });
+  },
+
+  updateWidget: async (id, patch) => {
+    const widgets = get().widgets;
+    const idx = widgets.findIndex((w) => w.id === id);
+    if (idx === -1) return;
+    const updated = { ...widgets[idx]!, ...patch, id };
+    try {
+      await configDb.widgets.put(updated);
+    } catch {
+      // Non-fatal.
+    }
+    const next = [...widgets];
+    next[idx] = updated;
+    set({ widgets: next });
   },
 
   removeWidget: async (id) => {

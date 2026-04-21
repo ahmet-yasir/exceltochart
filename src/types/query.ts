@@ -52,6 +52,9 @@ export type FilterExpression = {
   source?: FilterSource;
 };
 
+/** Truncation granularity for DATE/TIMESTAMP group-by columns. */
+export type DateBucket = 'day' | 'month' | 'year';
+
 export type QuerySpec = {
   source: string;
   filters: FilterExpression[];
@@ -59,6 +62,12 @@ export type QuerySpec = {
   metrics: MetricSpec[];
   sort?: SortSpec[];
   limit?: number;
+  /**
+   * Optional date-bucket per groupBy column. When set, the worker emits
+   * `DATE_TRUNC(<bucket>, col) AS col` for that column so daily rows are
+   * collapsed into months/years before aggregation. Alias stays unchanged.
+   */
+  groupByBuckets?: Record<string, DateBucket>;
 };
 
 /** Row shape returned by a query — always string-keyed. */

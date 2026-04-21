@@ -1,16 +1,35 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
-import type { QuerySpec } from '@/types/query';
+import type { QuerySpec, DateBucket } from '@/types/query';
+import type { ChartOptions } from '@/types/widget';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { useEChartsInstance } from '@/hooks/useEChartsInstance';
 import { useUiStore } from '@/store/ui-store';
-import { categoryXAxis, valueYAxis } from './chart-axis-config';
+import {
+  DEFAULT_AXIS_FONT_SIZE,
+  axisLabelColor,
+  categoryXAxis,
+  computeRotation,
+  formatAxisLabel,
+  formatBucketedDate,
+  formatNumber,
+  paletteColors,
+  valueYAxis,
+  getXNameGap,
+  getYNameGap,
+} from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
 
 type LineChartWidgetProps = {
   title: string;
   spec: QuerySpec;
   onRemove?: (() => void) | undefined;
+  onSettings?: (() => void) | undefined;
+  options?: ChartOptions | undefined;
+  note?: string | undefined;
+  seriesNames?: Record<string, string>;
+  /** When the X axis is a bucketed date column, this is the bucket. */
+  dateBucket?: DateBucket | undefined;
 };
 
 /**
@@ -21,36 +40,96 @@ export function LineChartWidget({
   title,
   spec,
   onRemove,
+  onSettings,
+  options,
+  note,
+  seriesNames,
+  dateBucket,
 }: LineChartWidgetProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const theme = useUiStore((s) => s.theme);
   const categoryKey = spec.groupBy[0] ?? '';
-  // Drill-down click disabled (D-016) — re-enable by passing onClick to useEChartsInstance.
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
-    const categories = data.rows.map((r) => String(r[categoryKey] ?? ''));
+    const rawCategories = data.rows.map((r) => r[categoryKey] ?? '');
+    const formattedCategories = dateBucket
+      ? rawCategories.map((v) => formatBucketedDate(v, dateBucket))
+      : rawCategories.map(formatAxisLabel);
+    const showLegend = options?.showLegend !== false;
+    const showXAxisLabels = options?.showXAxisLabels !== false;
+    const showYAxisLabels = options?.showYAxisLabels !== false;
+    const smooth = options?.smooth !== false;
+    const rotate = computeRotation(rawCategories.length, options?.xAxisRotation);
+    const titleFontSize = options?.axisTitleFontSize ?? DEFAULT_AXIS_FONT_SIZE;
+    const colors = [...paletteColors(options?.colorPalette)];
+    const tickColor = axisLabelColor(theme);
+
+    const xTitle = options?.xAxisTitle;
+    const yTitle = options?.yAxisTitle;
+
+    // only needs to cover what extends past them: the axis title (at nameGap
+    // below the axis line) and the legend at bottom:0.
+    const xLabelH = showXAxisLabels ? (rotate > 0 ? 52 : 18) : 0;
+    const xNameGap = getXNameGap(rotate, titleFontSize, showXAxisLabels);
+    const LEGEND_H = 24;
+    const TITLE_H = Math.max(14, titleFontSize * 1.2);
+    const GAP = 8;
+    const bottom = xTitle
+      ? Math.max(
+          GAP,
+          xNameGap + TITLE_H + (showLegend ? LEGEND_H + GAP * 2 : GAP) - xLabelH + 18,
+        )
+      : showLegend
+        ? LEGEND_H + GAP
+        : GAP;
+
+    // We no longer need a massive static left margin. Just enough so the
+    // title (which is `getYNameGap` from the axis line) isn't cut off when
+    // tick labels are very short.
+    const left = yTitle ? getYNameGap(titleFontSize, showYAxisLabels) - 22 : 8;
 
     return {
-      tooltip: { trigger: 'axis' },
-      legend: { bottom: 0 },
-      grid: { left: 48, right: 16, top: 16, bottom: 56, containLabel: true },
-      xAxis: categoryXAxis(theme, categories),
-      yAxis: valueYAxis(theme),
+      color: colors,
+      tooltip: { trigger: 'axis', valueFormatter: formatNumber },
+      legend: {
+        bottom: 0,
+        show: showLegend,
+        textStyle: { color: tickColor, fontSize: DEFAULT_AXIS_FONT_SIZE },
+      },
+      grid: { left, right: 16, top: 16, bottom, containLabel: true },
+      xAxis: categoryXAxis(theme, rawCategories, {
+        rotation: rotate,
+        showLabels: showXAxisLabels,
+        name: xTitle,
+        titleFontSize,
+        formattedCategories,
+      }),
+      yAxis: valueYAxis(theme, {
+        showLabels: showYAxisLabels,
+        name: yTitle,
+        titleFontSize,
+      }),
       series: spec.metrics.map((m) => ({
-        name: m.alias,
+        name: seriesNames?.[m.alias] ?? m.alias,
         type: 'line' as const,
         data: data.rows.map((r) => r[m.alias] ?? 0),
-        smooth: true,
+        smooth,
       })),
     };
-  }, [data, categoryKey, spec.metrics, theme]);
+  }, [data, categoryKey, spec.metrics, theme, options, seriesNames, dateBucket]);
 
-  // Drill-down temporarily disabled (D-016). Pass `handleClick` to re-enable.
   const { chartRef } = useEChartsInstance(option);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error} onRemove={onRemove} expandable>
+    <WidgetContainer
+      title={title}
+      isLoading={isLoading}
+      error={error}
+      onRemove={onRemove}
+      onSettings={onSettings}
+      note={note}
+    >
       <div ref={chartRef} className="w-full h-full min-h-[200px]" />
     </WidgetContainer>
   );

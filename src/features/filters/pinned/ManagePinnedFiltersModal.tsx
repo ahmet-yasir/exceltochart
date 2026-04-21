@@ -56,9 +56,6 @@ export function ManagePinnedFiltersModal({
       aria-modal="true"
       className="fixed inset-0 z-[60] flex items-center justify-center"
       style={{ background: 'rgba(0,0,0,0.45)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div
         className="w-[420px] max-h-[80vh] flex flex-col gap-3 p-4 rounded-lg shadow-xl"
@@ -78,7 +75,7 @@ export function ManagePinnedFiltersModal({
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="text-sm px-2 rounded hover:opacity-80"
+            className="text-lg px-2 rounded hover:opacity-80"
             style={{ color: 'var(--color-muted)' }}
           >
             ×

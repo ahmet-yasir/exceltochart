@@ -51,7 +51,7 @@ function isDateType(sqlType: string): boolean {
 
 /**
  * Paginated data table powered by TanStack Table.
- * Supports column visibility toggle — all columns visible by default.
+ * Column visibility toggle integrated into the title bar.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
@@ -108,13 +108,18 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const firstRow = total === 0 ? 0 : pageIndex * PAGE_SIZE + 1;
   const lastRow = Math.min(total, (pageIndex + 1) * PAGE_SIZE);
 
-  return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error} draggable={false}>
-      <div className="flex flex-col h-full">
-        {/* Column visibility toolbar */}
-        <ColumnVisibilityDropdown table={table} />
+  const titleBarExtra = <ColumnVisibilityDropdown table={table} />;
 
-        <div className="flex-1 min-h-0 overflow-auto">
+  return (
+    <WidgetContainer
+      title={title}
+      isLoading={isLoading}
+      error={error}
+      draggable={false}
+      titleBarExtra={titleBarExtra}
+    >
+      <div className="flex flex-col">
+        <div className="w-full overflow-x-auto">
           <table
             className="w-full text-sm border-collapse"
             style={{ color: 'var(--color-fg)' }}
@@ -231,7 +236,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
-// Column visibility dropdown
+// Column visibility dropdown — rendered in the title bar
 // ---------------------------------------------------------------------------
 
 type ColumnVisibilityDropdownProps = {
@@ -259,30 +264,27 @@ function ColumnVisibilityDropdown({
   const visibleCount = allColumns.filter((c) => c.getIsVisible()).length;
 
   return (
-    <div
-      ref={ref}
-      className="relative px-3 py-1.5 border-b shrink-0"
-      style={{
-        background: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
-      }}
-    >
+    <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="text-xs px-2 py-1 rounded hover:opacity-80"
+        className="text-xs px-2 py-0.5 rounded hover:opacity-80 flex items-center gap-1"
         style={{
-          color: 'var(--color-accent)',
+          color: 'var(--color-muted)',
           border: '1px solid var(--color-border)',
           background: 'var(--color-bg)',
         }}
+        title="Sütun görünürlüğü"
       >
-        Sütunlar ({visibleCount}/{allColumns.length})
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+          <path d="M1.5 3h9M1.5 6h9M1.5 9h9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+        {visibleCount}/{allColumns.length}
       </button>
 
       {open && (
         <div
-          className="absolute left-3 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[200px] p-2"
+          className="absolute right-0 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[200px] p-2"
           style={{
             background: 'var(--color-bg)',
             border: '1px solid var(--color-border)',

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { WidgetConfig } from '@/types/widget';
 import type { FilterExpression } from '@/types/query';
 import { buildSpec } from '@/engine/widget-spec';
@@ -7,6 +7,11 @@ import { BarChartWidget } from '@/widgets/BarChart';
 import { LineChartWidget } from '@/widgets/LineChart';
 import { PieChartWidget } from '@/widgets/PieChart';
 import { AGGREGATION_LABELS } from '@/engine/widget-spec';
+import { WidgetSettingsModal } from '@/features/query-builder/WidgetSettingsModal';
+import { useWidgetsStore } from '@/store/widgets-store';
+import { useDatasetStore } from '@/store/dataset-store';
+import { isDateType } from '@/features/filters/column-types';
+import { DEFAULT_DATE_BUCKET } from '@/engine/widget-spec';
 
 type WidgetProps = {
   widget: WidgetConfig;
@@ -16,30 +21,113 @@ type WidgetProps = {
 
 /**
  * Dispatch component: renders the right widget implementation for
- * a `WidgetConfig` and wires a remove handler into its title bar.
+ * a `WidgetConfig` and wires remove + settings handlers into its title bar.
  */
 export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element {
-  const spec = useMemo(() => buildSpec(widget, filters), [widget, filters]);
+  const groupByColumnSqlType = useDatasetStore((s) => {
+    if (!widget.groupBy) return undefined;
+    const cols = s.datasets.get(widget.datasetId)?.columns;
+    return cols?.find((c) => c.name === widget.groupBy)?.sqlType;
+  });
+  const spec = useMemo(
+    () => buildSpec(widget, filters, groupByColumnSqlType),
+    [widget, filters, groupByColumnSqlType],
+  );
+  const updateWidget = useWidgetsStore((s) => s.updateWidget);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const handleRemove = useMemo(
     () => (): void => onRemove(widget.id),
     [widget.id, onRemove],
   );
+  const handleSettings = (): void => setSettingsOpen(true);
+  const handleSave = (patch: Partial<WidgetConfig>): void => {
+    void updateWidget(widget.id, patch);
+  };
 
-  if (widget.kind === 'kpi') {
+  // Build series name map from metric aliases → column labels. Prefers the
+  // user-edited `label` when present, otherwise falls back to `${agg} ${col}`.
+  const seriesNames = useMemo(() => {
+    const defaultLabel = (m: { aggregation: keyof typeof AGGREGATION_LABELS; column: string; label?: string }): string =>
+      m.label?.trim() || `${AGGREGATION_LABELS[m.aggregation]} ${m.column}`;
+    const map: Record<string, string> = { metric: defaultLabel(widget.metric) };
+    widget.extraMetrics?.forEach((em, i) => {
+      map[`metric_${i + 1}`] = defaultLabel(em);
+    });
+    return map;
+  }, [widget.metric, widget.extraMetrics]);
+
+  // Effective date bucket — only relevant when the X axis is a DATE column.
+  const effectiveBucket =
+    groupByColumnSqlType && isDateType(groupByColumnSqlType)
+      ? (widget.dateBucket ?? DEFAULT_DATE_BUCKET)
+      : undefined;
+
+  const inner = ((): JSX.Element => {
+    const options = widget.chartOptions;
+    const note = widget.note;
+
+    if (widget.kind === 'kpi') {
+      return (
+        <KpiCard
+          title={widget.title}
+          spec={spec}
+          onRemove={handleRemove}
+          onSettings={handleSettings}
+          note={note}
+        />
+      );
+    }
+    if (widget.kind === 'bar') {
+      return (
+        <BarChartWidget
+          title={widget.title}
+          spec={spec}
+          onRemove={handleRemove}
+          onSettings={handleSettings}
+          options={options}
+          note={note}
+          seriesNames={seriesNames}
+          dateBucket={effectiveBucket}
+        />
+      );
+    }
+    if (widget.kind === 'line') {
+      return (
+        <LineChartWidget
+          title={widget.title}
+          spec={spec}
+          onRemove={handleRemove}
+          onSettings={handleSettings}
+          options={options}
+          note={note}
+          seriesNames={seriesNames}
+          dateBucket={effectiveBucket}
+        />
+      );
+    }
     return (
-      <KpiCard
+      <PieChartWidget
         title={widget.title}
         spec={spec}
-        label={`${AGGREGATION_LABELS[widget.metric.aggregation]} of ${widget.metric.column}`}
         onRemove={handleRemove}
+        onSettings={handleSettings}
+        options={options}
+        note={note}
       />
     );
-  }
-  if (widget.kind === 'bar') {
-    return <BarChartWidget title={widget.title} spec={spec} onRemove={handleRemove} />;
-  }
-  if (widget.kind === 'line') {
-    return <LineChartWidget title={widget.title} spec={spec} onRemove={handleRemove} />;
-  }
-  return <PieChartWidget title={widget.title} spec={spec} onRemove={handleRemove} />;
+  })();
+
+  return (
+    <>
+      {inner}
+      {settingsOpen && (
+        <WidgetSettingsModal
+          widget={widget}
+          onSave={handleSave}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+    </>
+  );
 }

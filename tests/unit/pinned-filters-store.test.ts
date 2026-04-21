@@ -22,12 +22,13 @@ describe('isEmptyDraft', () => {
     expect(isEmptyDraft({ operator: 'in', value: ['a'] })).toBe(false);
   });
 
-  it('treats between ranges as empty only when both sides are blank', () => {
-    // DateSlot now uses gte/lte for single-sided ranges (D-017),
-    // so partial between drafts shouldn't occur — but if they do,
-    // only both-empty counts as empty.
-    expect(isEmptyDraft({ operator: 'between', value: ['', '2026'] })).toBe(false);
-    expect(isEmptyDraft({ operator: 'between', value: ['2026', ''] })).toBe(false);
+  it('treats between ranges as empty unless BOTH bounds are filled', () => {
+    // NumericSlot lets the user type either bound freely. Emitting a
+    // partial between draft would produce `BETWEEN '' AND x` in SQL,
+    // so we treat any side-blank as empty. DateSlot sidesteps this by
+    // converting single-sided input to gte/lte (D-017).
+    expect(isEmptyDraft({ operator: 'between', value: ['', '2026'] })).toBe(true);
+    expect(isEmptyDraft({ operator: 'between', value: ['2026', ''] })).toBe(true);
     expect(isEmptyDraft({ operator: 'between', value: ['', ''] })).toBe(true);
     expect(isEmptyDraft({ operator: 'between', value: ['a', 'b'] })).toBe(false);
   });

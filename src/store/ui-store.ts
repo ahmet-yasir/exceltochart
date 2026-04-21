@@ -7,16 +7,22 @@ type UiState = {
   theme: ThemeName;
   /** Whether the privacy detail modal is open. */
   privacyModalOpen: boolean;
+  /** Whether the management sidebar is open. */
+  sidebarOpen: boolean;
 
   /** Switch theme — applies CSS + persists to IndexedDB. */
   setTheme: (name: ThemeName) => void;
   /** Toggle privacy detail modal. */
   setPrivacyModalOpen: (open: boolean) => void;
+  /** Toggle sidebar. */
+  setSidebarOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
 };
 
 export const useUiStore = create<UiState>((set) => ({
   theme: 'light',
   privacyModalOpen: false,
+  sidebarOpen: false,
 
   setTheme: (name) => {
     applyTheme(name);
@@ -26,6 +32,8 @@ export const useUiStore = create<UiState>((set) => ({
   },
 
   setPrivacyModalOpen: (open) => set({ privacyModalOpen: open }),
+  setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 }));
 
 /**

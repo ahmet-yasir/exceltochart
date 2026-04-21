@@ -27,6 +27,17 @@ const KPI_KIND = new Set<WidgetKind>(['kpi']);
 const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
 
 /**
+ * Estimate how many extra grid rows a widget needs to host its note without
+ * crowding out the chart area. Counts explicit line breaks — about one extra
+ * row per two note lines after the first.
+ */
+function noteExtraRows(note?: string): number {
+  if (!note) return 0;
+  const lineCount = note.split('\n').length;
+  return Math.max(0, Math.ceil((lineCount - 1) / 2));
+}
+
+/**
  * Dashboard shell: filter bar (outside) → KPI zone → chart zone → footer.
  * Each zone is an independent `ResponsiveGridLayout` so widgets can only
  * move within their own tier. Widgets are driven by the widgets store.
@@ -47,25 +58,37 @@ export function DashboardGrid({
     [widgets],
   );
 
+  const extraRowsById = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const w of widgets) {
+      map[w.id] = noteExtraRows(w.note);
+    }
+    return map;
+  }, [widgets]);
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-10">
       <GridZone
         zone="kpi"
         datasetId={datasetId}
         cols={KPI_COLS}
         rowHeight={60}
+        margin={[12, 8]}
         widgets={kpiWidgets}
         filters={filters}
         onRemove={onRemove}
+        extraRowsById={extraRowsById}
       />
       <GridZone
         zone="chart"
         datasetId={datasetId}
         cols={CHART_COLS}
         rowHeight={80}
+        margin={[6, 6]}
         widgets={chartWidgets}
         filters={filters}
         onRemove={onRemove}
+        extraRowsById={extraRowsById}
       />
       {footer}
     </div>
@@ -77,9 +100,11 @@ type GridZoneProps = {
   datasetId: string | null;
   cols: Record<GridBreakpoint, number>;
   rowHeight: number;
+  margin: readonly [number, number];
   widgets: WidgetConfig[];
   filters: FilterExpression[];
   onRemove: (id: string) => void;
+  extraRowsById: Readonly<Record<string, number>>;
 };
 
 function GridZone({
@@ -87,9 +112,11 @@ function GridZone({
   datasetId,
   cols,
   rowHeight,
+  margin,
   widgets,
   filters,
   onRemove,
+  extraRowsById,
 }: GridZoneProps): JSX.Element | null {
   const widgetIds = useMemo(() => widgets.map((w) => w.id), [widgets]);
   const { width, containerRef, mounted } = useContainerWidth({
@@ -99,6 +126,7 @@ function GridZone({
     datasetId,
     zone,
     widgetIds,
+    extraRowsById,
   );
 
   if (widgets.length === 0) {
@@ -114,7 +142,7 @@ function GridZone({
           breakpoints={GRID_BREAKPOINTS}
           cols={cols}
           rowHeight={rowHeight}
-          margin={[16, 16] as const}
+          margin={margin}
           containerPadding={[0, 0] as const}
           onLayoutChange={onLayoutChange}
           dragConfig={{

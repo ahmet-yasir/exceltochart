@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import type { ColumnMeta, DatasetPreview, DatasetStatus } from '@/types/dataset';
+import type {
+  ColumnMeta,
+  ColumnOverrides,
+  DatasetPreview,
+  DatasetStatus,
+} from '@/types/dataset';
 import type { FilterExpression } from '@/types/query';
 import type { ColumnProfile } from '@/engine/profiler';
 
@@ -14,6 +19,8 @@ export type DatasetEntry = {
   preview: DatasetPreview;
   /** Result of `profileDataset` — populated asynchronously after upload. */
   profile?: ColumnProfile[];
+  /** Manual column-type overrides applied on top of auto-detection. */
+  overrides?: ColumnOverrides;
 };
 
 type DatasetState = {
@@ -39,6 +46,16 @@ type DatasetState = {
   removeDataset: (id: string) => void;
   /** Attach (or update) a column profile on an existing dataset. */
   setDatasetProfile: (id: string, profile: ColumnProfile[]) => void;
+  /**
+   * Replace dataset metadata after a typed-view rebuild. Updates columns,
+   * preview, and overrides in one pass; clears stale profile so the UI
+   * re-requests it.
+   */
+  applyOverrides: (
+    id: string,
+    preview: DatasetPreview,
+    overrides: ColumnOverrides,
+  ) => void;
   /** Update lifecycle status (loading/error). */
   setStatus: (next: DatasetStatus) => void;
 
@@ -120,6 +137,31 @@ export const useDatasetStore = create<DatasetState>((set) => ({
       const next = new Map(state.datasets);
       next.set(id, { ...existing, profile });
       return { datasets: next };
+    }),
+
+  applyOverrides: (id, preview, overrides) =>
+    set((state) => {
+      const existing = state.datasets.get(id);
+      if (!existing) return state;
+      const next = new Map(state.datasets);
+      const hasOverrides = Object.keys(overrides).length > 0;
+      const updated: DatasetEntry = {
+        id: existing.id,
+        fileName: existing.fileName,
+        columns: preview.columns,
+        rowCount: preview.rowCount,
+        preview,
+        ...(hasOverrides ? { overrides } : {}),
+      };
+      next.set(id, updated);
+      // Column types may have changed — previously-valid drill-down chips
+      // could now reference a re-typed column. Clear filters to stay safe.
+      return {
+        datasets: next,
+        status: { kind: 'ready', preview },
+        filters: [],
+        drilldownHistory: [],
+      };
     }),
 
   setStatus: (next) => set({ status: next }),

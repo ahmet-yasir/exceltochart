@@ -116,7 +116,13 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
   const buttonLabel = selected.size === 0 ? 'Tümü' : `${selected.size} seçili`;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative flex flex-col gap-0.5">
+      <label
+        className="text-[10px]"
+        style={{ color: 'var(--color-muted)' }}
+      >
+        Seçim
+      </label>
       <div className="flex gap-1 items-stretch">
         <button
           type="button"

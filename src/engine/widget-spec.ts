@@ -1,6 +1,12 @@
 import type { WidgetConfig } from '@/types/widget';
-import type { QuerySpec, FilterExpression, Aggregation } from '@/types/query';
+import type {
+  QuerySpec,
+  FilterExpression,
+  Aggregation,
+  DateBucket,
+} from '@/types/query';
 import type { ColumnMeta } from '@/types/dataset';
+import { isDateType } from '@/features/filters/column-types';
 
 /** Fixed alias used for the single metric on every widget. */
 export const WIDGET_METRIC_ALIAS = 'metric';
@@ -8,17 +14,32 @@ export const WIDGET_METRIC_ALIAS = 'metric';
 /** Default row limit for chart widgets when the user hasn't set one. */
 export const DEFAULT_CHART_LIMIT = 10;
 
+/** Default date bucket when the groupBy column is DATE/TIMESTAMP. */
+export const DEFAULT_DATE_BUCKET: DateBucket = 'month';
+
 /**
  * Translate a user-editable `WidgetConfig` + the current global filter
  * list into a `QuerySpec` that the engine can execute.
  *
  * KPI widgets have no groupBy and no limit.
- * Chart widgets (bar / line / pie) group by their `groupBy` column
- * and are sorted by the metric descending so the top-N is deterministic.
+ * Chart widgets group by their `groupBy` column and are sorted by the
+ * primary metric descending so the top-N is deterministic — except when
+ * the groupBy is a DATE/TIMESTAMP, in which case the sort is by the
+ * groupBy column ascending (chronological order) and the worker is
+ * told to bucket the column via DATE_TRUNC.
+ *
+ * Bar and line widgets may include extra metrics for multi-series.
+ *
+ * `groupByColumnSqlType` is the DuckDB sqlType of `widget.groupBy`,
+ * looked up by the caller (typically the `Widget` dispatcher) from the
+ * dataset registry. Pass `undefined` for KPI widgets or when the column
+ * type isn't known yet — bucketing/chronological sort are simply
+ * skipped in that case.
  */
 export function buildSpec(
   widget: WidgetConfig,
   filters: FilterExpression[],
+  groupByColumnSqlType?: string,
 ): QuerySpec {
   const metric = {
     column: widget.metric.column,
@@ -35,15 +56,44 @@ export function buildSpec(
     };
   }
 
+  const metrics = [metric];
+
+  // Multi-series: append extra metrics with unique aliases.
+  if (widget.extraMetrics) {
+    for (let i = 0; i < widget.extraMetrics.length; i++) {
+      const em = widget.extraMetrics[i]!;
+      metrics.push({
+        column: em.column,
+        aggregation: em.aggregation,
+        alias: `metric_${i + 1}`,
+      });
+    }
+  }
+
   const groupBy = widget.groupBy ? [widget.groupBy] : [];
-  return {
+  const isTimeAxis =
+    !!widget.groupBy &&
+    !!groupByColumnSqlType &&
+    isDateType(groupByColumnSqlType);
+
+  const spec: QuerySpec = {
     source: widget.datasetId,
     filters,
     groupBy,
-    metrics: [metric],
-    sort: [{ column: WIDGET_METRIC_ALIAS, direction: 'desc' }],
+    metrics,
+    sort: isTimeAxis
+      ? [{ column: widget.groupBy!, direction: 'asc' }]
+      : [{ column: WIDGET_METRIC_ALIAS, direction: 'desc' }],
     limit: widget.limit ?? DEFAULT_CHART_LIMIT,
   };
+
+  if (isTimeAxis) {
+    spec.groupByBuckets = {
+      [widget.groupBy!]: widget.dateBucket ?? DEFAULT_DATE_BUCKET,
+    };
+  }
+
+  return spec;
 }
 
 // ---------------------------------------------------------------------------

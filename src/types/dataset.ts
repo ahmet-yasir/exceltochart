@@ -35,3 +35,25 @@ export type DatasetStatus =
   | { kind: 'loading'; fileName: string }
   | { kind: 'ready'; preview: DatasetPreview }
   | { kind: 'error'; message: string };
+
+/** Target type for a user-supplied column override. */
+export type ColumnOverrideType = 'text' | 'numeric' | 'date';
+
+/**
+ * Supported date parse formats. Keys mirror the worker's
+ * DATE_FORMATS suffixes (`date_<key>`).
+ */
+export type ColumnDateFormat = 'iso' | 'tr_dot' | 'tr_slash' | 'tr_dash';
+
+/**
+ * Manual override of a single column's inferred type.
+ * Applied at typed-view build time (`CASE` / `TRY_CAST`).
+ * Values that fail the target cast become NULL.
+ */
+export type ColumnOverride =
+  | { type: 'text' }
+  | { type: 'numeric'; trNumeric?: boolean }
+  | { type: 'date'; dateFormat: ColumnDateFormat };
+
+/** Per-dataset override map: column name → override. */
+export type ColumnOverrides = Record<string, ColumnOverride>;

@@ -33,6 +33,8 @@ export type EChartsClickParams = {
 type UseEChartsReturn = {
   /** Attach this ref to the chart container div. */
   chartRef: RefObject<HTMLDivElement>;
+  /** Retrieve the underlying ECharts instance safely. */
+  getInstance: () => echarts.ECharts | null;
 };
 
 /**
@@ -89,13 +91,18 @@ export function useEChartsInstance(
     };
   }, []);
 
-  // Update option — merge theme color palette
+  // Update option — honour a widget-supplied `color` palette; fall back to
+  // the theme palette only when the widget hasn't picked one.
   useEffect(() => {
     const instance = instanceRef.current;
     if (!instance || !option) return;
-    const palette = [...CHART_PALETTES[theme]];
-    instance.setOption({ ...option, color: palette }, { notMerge: true });
+    const widgetColor = (option as { color?: readonly string[] }).color;
+    const color =
+      widgetColor && widgetColor.length > 0
+        ? [...widgetColor]
+        : [...CHART_PALETTES[theme]];
+    instance.setOption({ ...option, color }, { notMerge: true });
   }, [option, theme]);
 
-  return { chartRef };
+  return { chartRef, getInstance: () => instanceRef.current };
 }

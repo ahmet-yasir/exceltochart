@@ -19,7 +19,11 @@ import * as XLSX from 'xlsx';
 import duckdbWasmEh from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import duckdbWorkerEh from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 
-import type { ColumnMeta, DatasetPreview } from '@/types/dataset';
+import type {
+  ColumnMeta,
+  ColumnOverrides,
+  DatasetPreview,
+} from '@/types/dataset';
 import type {
   QuerySpec,
   QueryResult,
@@ -31,6 +35,7 @@ import type {
 import { hashSpec } from '@/engine/spec-hash';
 import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
 import { buildDistinctValuesSql } from '@/engine/distinct-values';
+import { buildOverrideExpr } from '@/engine/column-overrides';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -41,6 +46,8 @@ let initPromise: Promise<DuckDbHandles> | null = null;
 let datasetCounter = 0;
 /** Per-table metadata: which columns (by name) are percentage-formatted. */
 const percentColumnsMap = new Map<string, Set<string>>();
+/** Per-view raw table name (datasetId == view name → raw all_varchar table). */
+const rawTableMap = new Map<string, string>();
 
 /**
  * Lazily boot DuckDB-WASM. Uses a singleton promise so that
@@ -187,13 +194,15 @@ function buildTypeProbes(col: string): string {
 /**
  * After creating an all_varchar table, build a typed VIEW on top.
  * Detects standard numeric, Turkish-formatted numeric, and date columns.
- * The raw table is kept intact; the view is zero-copy in DuckDB.
+ * When `overrides` contains an entry for a column, the override wins over
+ * auto-detection. The raw table is kept intact; the view is zero-copy.
  *
  * Returns the view name (used as the dataset id going forward).
  */
 async function createTypedView(
   h: DuckDbHandles,
   rawTable: string,
+  overrides?: ColumnOverrides,
 ): Promise<string> {
   const viewName = `${rawTable}_v`;
   const schema = await h.conn.query(`DESCRIBE "${rawTable}"`);
@@ -204,14 +213,26 @@ async function createTypedView(
 
   await h.conn.query(`DROP VIEW IF EXISTS "${viewName}"`);
 
-  const probeResults = await h.conn.query(
-    `SELECT ${cols.map(buildTypeProbes).join(', ')} FROM "${rawTable}"`,
-  );
-  const probeRow = probeResults.toArray()[0]?.toJSON() as Record<string, unknown> | undefined;
+  // Only run type probes for columns that don't have a manual override —
+  // cheaper, and avoids a probe query when every column is overridden.
+  const probeCols = cols.filter((c) => !overrides?.[c]);
+  const probeRow = probeCols.length === 0
+    ? undefined
+    : (await (async () => {
+        const probeResults = await h.conn.query(
+          `SELECT ${probeCols.map(buildTypeProbes).join(', ')} FROM "${rawTable}"`,
+        );
+        return probeResults.toArray()[0]?.toJSON() as
+          | Record<string, unknown>
+          | undefined;
+      })());
 
   const toBool = (v: unknown): boolean => v === true || v === 'true';
 
   const finalCols = cols.map((col) => {
+    const override = overrides?.[col];
+    if (override) return buildOverrideExpr(col, override);
+
     const esc = escId(col);
     const canon = `NULLIF(TRIM(${esc}), '')`;
     if (toBool(probeRow?.[`${col}__std_num`])) {
@@ -469,11 +490,23 @@ function escId(name: string): string {
 
 function buildSql(spec: QuerySpec): string {
   const parts: string[] = ['SELECT'];
+  const buckets = spec.groupByBuckets;
+
+  // For a bucketed column, both SELECT and GROUP BY must reference the
+  // same DATE_TRUNC expression. The output column keeps the original
+  // name via alias so downstream consumers (sort, hash, render) don't
+  // need to know whether bucketing was applied.
+  const groupExpr = (col: string): string => {
+    const b = buckets?.[col];
+    if (!b) return escId(col);
+    return `DATE_TRUNC('${b}', ${escId(col)})`;
+  };
 
   // SELECT clause
   const selectCols: string[] = [];
   for (const col of spec.groupBy) {
-    selectCols.push(escId(col));
+    const expr = groupExpr(col);
+    selectCols.push(expr === escId(col) ? expr : `${expr} AS ${escId(col)}`);
   }
   for (const m of spec.metrics) {
     const agg = m.aggregation.toUpperCase();
@@ -498,9 +531,9 @@ function buildSql(spec: QuerySpec): string {
     parts.push('WHERE ' + conditions.join(' AND '));
   }
 
-  // GROUP BY
+  // GROUP BY — must repeat the bucket expression (DuckDB rejects alias here)
   if (spec.groupBy.length > 0) {
-    parts.push('GROUP BY ' + spec.groupBy.map(escId).join(', '));
+    parts.push('GROUP BY ' + spec.groupBy.map(groupExpr).join(', '));
   }
 
   // ORDER BY
@@ -609,6 +642,16 @@ export type QueryWorkerApi = {
   profileDataset(datasetId: string): Promise<ColumnProfile[]>;
   invalidateProfile(datasetId: string): Promise<void>;
   distinctValues(req: DistinctValuesRequest): Promise<DistinctValuesResult>;
+  /**
+   * Rebuild the typed view for `datasetId` using the supplied overrides.
+   * Pass an empty object to clear all overrides and fall back to auto-detect.
+   * Invalidates the query and profile caches for this dataset and returns a
+   * fresh preview with updated column types.
+   */
+  applyColumnOverrides(
+    datasetId: string,
+    overrides: ColumnOverrides,
+  ): Promise<DatasetPreview>;
 };
 
 const api: QueryWorkerApi = {
@@ -647,6 +690,7 @@ const api: QueryWorkerApi = {
     // Numeric columns get TRY_CAST(→ DOUBLE), strings stay VARCHAR.
     // All queries and previews use the view, not the raw table.
     const viewName = await createTypedView(h, tableName);
+    rawTableMap.set(viewName, tableName);
     // Carry percent metadata over to the view name
     const pctNames = percentColumnsMap.get(tableName);
     if (pctNames) percentColumnsMap.set(viewName, pctNames);
@@ -688,6 +732,20 @@ const api: QueryWorkerApi = {
 
   async invalidateProfile(datasetId) {
     profileInvalidate(datasetId);
+  },
+
+  async applyColumnOverrides(datasetId, overrides) {
+    const h = await ensureDuckDb();
+    const rawTable = rawTableMap.get(datasetId);
+    if (!rawTable) {
+      throw new Error(`Unknown dataset: ${datasetId}`);
+    }
+    // createTypedView drops the existing view and rebuilds it under the
+    // same name (<rawTable>_v), so the datasetId stays stable.
+    await createTypedView(h, rawTable, overrides);
+    lruInvalidate(datasetId);
+    profileInvalidate(datasetId);
+    return buildPreview(h, datasetId, 1000);
   },
 
   async distinctValues({ source, column, search, limit }) {

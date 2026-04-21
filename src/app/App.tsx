@@ -2,20 +2,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
+import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
+import { ManagePinnedFiltersButton } from '@/features/filters/pinned/ManagePinnedFiltersButton';
+import { ColumnSettingsButton } from '@/features/column-settings/ColumnSettingsButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
 import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
+import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { DataTable } from '@/widgets/DataTable';
 import type { QuerySpec } from '@/types/query';
 import type { WidgetConfig } from '@/types/widget';
 
 /**
- * Dashboard shell: header, upload, filter bar, user-editable widget grid,
- * and a static preview table. Widgets come from the widgets store
- * (seeded on first dataset load, edited via the Query Builder).
+ * Dashboard shell: collapsible sidebar for management tools,
+ * main area with filter bar + widget grid + data table.
  */
 export function App(): JSX.Element {
   const status = useDatasetStore((s) => s.status);
@@ -30,6 +33,8 @@ export function App(): JSX.Element {
   const addWidget = useWidgetsStore((s) => s.addWidget);
   const removeWidget = useWidgetsStore((s) => s.removeWidget);
   const clearWidgets = useWidgetsStore((s) => s.clear);
+
+  const sidebarOpen = useUiStore((s) => s.sidebarOpen);
 
   const [builderOpen, setBuilderOpen] = useState(false);
 
@@ -65,100 +70,141 @@ export function App(): JSX.Element {
   };
 
   return (
-    <div
-      className="min-h-screen max-w-7xl mx-auto px-4 py-4 sm:px-6"
-      style={{ transition: 'var(--transition-colors)' }}
-    >
-      {/* Header bar */}
-      <header className="flex items-center justify-between mb-5">
-        <div>
+    <div className="min-h-screen flex flex-col">
+      {/* Sidebar with all management tools */}
+      <Sidebar>
+        <SidebarSection title="Veri">
+          <UploadButton />
+          {status.kind === 'loading' && (
+            <div className="flex items-center gap-2 px-1">
+              <div className="spinner" aria-hidden />
+              <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                {status.fileName} yükleniyor…
+              </span>
+            </div>
+          )}
+          {status.kind === 'error' && (
+            <span
+              className="text-xs px-1"
+              style={{ color: 'var(--color-danger)' }}
+              role="alert"
+            >
+              {status.message}
+            </span>
+          )}
+        </SidebarSection>
+
+        {activeEntry && (
+          <>
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Widget">
+              <button
+                type="button"
+                onClick={() => setBuilderOpen(true)}
+                className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
+                style={{
+                  color: 'var(--color-accent)',
+                  border: '1px dashed var(--color-accent)',
+                }}
+              >
+                Widget Ekle
+              </button>
+            </SidebarSection>
+
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Filtre ayarları">
+              <ManagePinnedFiltersButton />
+            </SidebarSection>
+
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Veri ayarları">
+              <ColumnSettingsButton />
+            </SidebarSection>
+          </>
+        )}
+
+        <div
+          className="my-1 border-t"
+          style={{ borderColor: 'var(--color-border)' }}
+        />
+
+        <SidebarSection title="Görünüm">
+          <ThemeSwitcher />
+        </SidebarSection>
+
+        <div className="mt-auto pt-3 pb-2 px-1">
+          <PrivacyIndicator />
+        </div>
+      </Sidebar>
+
+      {/* Main content area */}
+      <main
+        className={`flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 ${
+          sidebarOpen ? 'sm:ml-[280px]' : ''
+        }`}
+        style={{ transition: 'margin-left 0.25s ease' }}
+      >
+        {/* Compact header */}
+        <header className="flex items-center justify-between mb-4 pl-10">
           <h1
-            className="text-xl font-semibold"
+            className="text-lg font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
             exceltocharts
           </h1>
-          <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-            Privacy-first BI — your data never leaves this browser.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PrivacyIndicator />
-          <ThemeSwitcher />
-        </div>
-      </header>
+        </header>
 
-      {/* Upload + status */}
-      <section className="mb-4 flex items-center gap-4">
-        <UploadButton />
-        {activeEntry && (
-          <button
-            type="button"
-            onClick={() => setBuilderOpen(true)}
-            className="text-xs px-3 py-1 rounded hover:opacity-80"
-            style={{
-              color: 'var(--color-accent)',
-              border: '1px dashed var(--color-accent)',
-            }}
-          >
-            + Widget
-          </button>
-        )}
-        {activeEntry && (
-          <span
-            className="text-xs px-2 py-1 rounded tabular-nums"
-            style={{
-              background: 'var(--color-accent-subtle)',
-              color: 'var(--color-accent)',
-            }}
-          >
-            {activeEntry.rowCount.toLocaleString()} satır
-          </span>
-        )}
-        {status.kind === 'loading' && (
-          <div className="flex items-center gap-2">
-            <div className="spinner" aria-hidden />
-            <span className="text-sm" style={{ color: 'var(--color-muted)' }}>
-              Parsing {status.fileName}…
-            </span>
+        {/* Widget dashboard */}
+        {activeEntry && tableSpec ? (
+          <div className="flex flex-col gap-3">
+            <FilterBar />
+            <DashboardGrid
+              datasetId={activeId}
+              widgets={widgets}
+              filters={filters}
+              onRemove={handleRemoveWidget}
+              footer={
+                <div className="w-full">
+                  <DataTable title="Data Preview" spec={tableSpec} />
+                </div>
+              }
+            />
           </div>
+        ) : (
+          <section className="flex items-center justify-center h-[60vh]">
+            {status.kind === 'idle' && (
+              <div className="text-center">
+                <p
+                  className="text-sm mb-3"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  Başlamak için sol panelden bir CSV veya XLSX dosyası yükleyin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => useUiStore.getState().setSidebarOpen(true)}
+                  className="text-xs px-4 py-2 rounded-md text-white"
+                  style={{ background: 'var(--color-accent)' }}
+                >
+                  Paneli Aç
+                </button>
+              </div>
+            )}
+          </section>
         )}
-        {status.kind === 'error' && (
-          <span
-            className="text-sm"
-            style={{ color: 'var(--color-danger)' }}
-            role="alert"
-          >
-            {status.message}
-          </span>
-        )}
-      </section>
-
-      {/* Global filter bar */}
-      {activeEntry && (
-        <section className="mb-3">
-          <FilterBar />
-        </section>
-      )}
-
-      {/* Widget dashboard */}
-      {activeEntry && tableSpec ? (
-        <DashboardGrid
-          datasetId={activeId}
-          widgets={widgets}
-          filters={filters}
-          onRemove={handleRemoveWidget}
-          footer={<div className="h-[420px]"><DataTable title="Data Preview" spec={tableSpec} /></div>}
-        />
-      ) : (
-        <section>
-          {status.kind === 'idle' && (
-            <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-              Upload a CSV or XLSX file to get started.
-            </p>
-          )}
-        </section>
-      )}
+      </main>
 
       {/* Privacy detail modal */}
       <PrivacyModal />

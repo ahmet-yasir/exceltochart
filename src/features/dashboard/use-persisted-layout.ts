@@ -24,6 +24,7 @@ export function usePersistedLayout(
   datasetId: string | null,
   zone: LayoutZone,
   widgetIds: readonly string[],
+  extraRowsById?: Readonly<Record<string, number>>,
 ): {
   layouts: ResponsiveLayouts<GridBreakpoint>;
   onLayoutChange: (
@@ -68,9 +69,9 @@ export function usePersistedLayout(
 
   // Effective layout = persisted + auto-generated for missing ids.
   const layouts = useMemo<ResponsiveLayouts<GridBreakpoint>>(() => {
-    const lg = computeZoneLayout(zone, widgetIds, persisted.lg);
+    const lg = computeZoneLayout(zone, widgetIds, persisted.lg, extraRowsById);
     return { lg };
-  }, [zone, widgetIds, persisted.lg]);
+  }, [zone, widgetIds, persisted.lg, extraRowsById]);
 
   const onLayoutChange = useCallback(
     (_currentLayout: unknown, allLayouts: ResponsiveLayouts<GridBreakpoint>) => {

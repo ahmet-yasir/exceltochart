@@ -131,7 +131,11 @@ export function isEmptyDraft(draft: SlotDraft | null): boolean {
   if (operator === 'between') {
     if (!Array.isArray(value) || value.length < 2) return true;
     const [a, b] = value;
-    return (a === '' || a === null) && (b === '' || b === null);
+    // Require BOTH bounds so we never emit `BETWEEN '' AND x` to the worker.
+    // For single-sided ranges the user should pick `gte` / `lte` explicitly.
+    const aEmpty = a === '' || a === null || a === undefined;
+    const bEmpty = b === '' || b === null || b === undefined;
+    return aEmpty || bEmpty;
   }
   return value === '' || value === null || value === undefined;
 }
