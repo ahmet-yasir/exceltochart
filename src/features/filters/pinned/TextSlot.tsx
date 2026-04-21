@@ -5,6 +5,7 @@ import {
   usePinnedFiltersStore,
   type SlotDraft,
 } from '@/store/pinned-filters-store';
+import { useDatasetStore } from '@/store/dataset-store';
 
 type Props = {
   datasetId: string;
@@ -21,6 +22,9 @@ const VALUE_LIMIT = 200;
 export function TextSlot({ datasetId, column }: Props): JSX.Element {
   const draft = usePinnedFiltersStore((s) => s.drafts[column]);
   const setDraft = usePinnedFiltersStore((s) => s.setDraft);
+  const transform = useDatasetStore(
+    (s) => s.datasets.get(datasetId)?.valueGroupings?.[column],
+  );
 
   const [open, setOpen] = useState(false);
   const [rawSearch, setRawSearch] = useState('');
@@ -58,6 +62,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
         source: datasetId,
         column,
         ...(search ? { search } : {}),
+        ...(transform ? { transform } : {}),
         limit: VALUE_LIMIT,
       })
       .then((res) => {
@@ -75,7 +80,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [open, datasetId, column, search]);
+  }, [open, datasetId, column, search, transform]);
 
   // Click-outside to close.
   useEffect(() => {

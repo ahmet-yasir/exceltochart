@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react';
+import { useDatasetStore } from '@/store/dataset-store';
+import { ValueGroupingsModal } from './ValueGroupingsModal';
+
+/**
+ * Sidebar entry point that opens {@link ValueGroupingsModal} for the
+ * active dataset. Shows a badge with the count of columns that have
+ * at least one grouping defined.
+ */
+export function ValueGroupingsButton(): JSX.Element | null {
+  const activeId = useDatasetStore((s) => s.activeDatasetId);
+  const datasets = useDatasetStore((s) => s.datasets);
+  const [open, setOpen] = useState(false);
+
+  const entry = useMemo(
+    () => (activeId ? datasets.get(activeId) : undefined),
+    [activeId, datasets],
+  );
+
+  if (!entry) return null;
+
+  const count = entry.valueGroupings
+    ? Object.keys(entry.valueGroupings).length
+    : 0;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2"
+        style={{
+          color: 'var(--color-accent)',
+          border: '1px dashed var(--color-accent)',
+        }}
+      >
+        <span>Değer gruplama</span>
+        {count > 0 && (
+          <span
+            className="text-[10px] px-1.5 rounded"
+            style={{
+              background: 'var(--color-accent)',
+              color: 'var(--color-bg)',
+            }}
+          >
+            {count}
+          </span>
+        )}
+      </button>
+      {open && (
+        <ValueGroupingsModal
+          datasetId={entry.id}
+          columns={entry.columns}
+          current={entry.valueGroupings ?? {}}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}

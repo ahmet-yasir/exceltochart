@@ -36,6 +36,7 @@ import { hashSpec } from '@/engine/spec-hash';
 import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
 import { buildDistinctValuesSql } from '@/engine/distinct-values';
 import { buildOverrideExpr } from '@/engine/column-overrides';
+import { buildTransformExpr } from '@/engine/value-transforms';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -491,15 +492,26 @@ function escId(name: string): string {
 function buildSql(spec: QuerySpec): string {
   const parts: string[] = ['SELECT'];
   const buckets = spec.groupByBuckets;
+  const transforms = spec.transforms;
 
-  // For a bucketed column, both SELECT and GROUP BY must reference the
-  // same DATE_TRUNC expression. The output column keeps the original
-  // name via alias so downstream consumers (sort, hash, render) don't
-  // need to know whether bucketing was applied.
+  // Resolve the SELECT / GROUP BY expression for a column. Precedence:
+  //   transform (CASE-based mapping/bin) wins over date bucketing, which
+  //   wins over the plain identifier. The output column keeps the original
+  //   name via alias so downstream consumers (sort, hash, render) don't
+  //   need to know whether bucketing / mapping was applied.
   const groupExpr = (col: string): string => {
+    const t = transforms?.[col];
+    if (t) return buildTransformExpr(t);
     const b = buckets?.[col];
     if (!b) return escId(col);
     return `DATE_TRUNC('${b}', ${escId(col)})`;
+  };
+
+  // Filter conditions reference the mapped label too, so a filter value
+  // like `'Istanbul'` matches rows whose raw value is `'ist'` / `'istanbul'`.
+  const filterColExpr = (col: string): string => {
+    const t = transforms?.[col];
+    return t ? buildTransformExpr(t) : escId(col);
   };
 
   // SELECT clause
@@ -527,7 +539,7 @@ function buildSql(spec: QuerySpec): string {
 
   // WHERE
   if (spec.filters.length > 0) {
-    const conditions = spec.filters.map(buildCondition);
+    const conditions = spec.filters.map((f) => buildCondition(f, filterColExpr));
     parts.push('WHERE ' + conditions.join(' AND '));
   }
 
@@ -552,8 +564,11 @@ function buildSql(spec: QuerySpec): string {
   return parts.join(' ');
 }
 
-function buildCondition(f: FilterExpression): string {
-  const col = escId(f.column);
+function buildCondition(
+  f: FilterExpression,
+  colExpr: (col: string) => string = escId,
+): string {
+  const col = colExpr(f.column);
   switch (f.operator) {
     case 'eq':
       return `${col} = ${escVal(f.value)}`;
@@ -748,13 +763,14 @@ const api: QueryWorkerApi = {
     return buildPreview(h, datasetId, 1000);
   },
 
-  async distinctValues({ source, column, search, limit }) {
+  async distinctValues({ source, column, search, limit, transform }) {
     const h = await ensureDuckDb();
     const effectiveLimit = Math.max(1, Math.floor(limit ?? 200));
     const sql = buildDistinctValuesSql({
       source,
       column,
       ...(search ? { search } : {}),
+      ...(transform ? { transform } : {}),
       limit: effectiveLimit,
     });
     const r = await h.conn.query(sql);

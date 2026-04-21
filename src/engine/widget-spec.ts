@@ -3,6 +3,7 @@ import type {
   QuerySpec,
   FilterExpression,
   Aggregation,
+  ColumnTransform,
   DateBucket,
 } from '@/types/query';
 import type { ColumnMeta } from '@/types/dataset';
@@ -40,6 +41,7 @@ export function buildSpec(
   widget: WidgetConfig,
   filters: FilterExpression[],
   groupByColumnSqlType?: string,
+  valueGroupings?: Record<string, ColumnTransform>,
 ): QuerySpec {
   const metric = {
     column: widget.metric.column,
@@ -47,13 +49,23 @@ export function buildSpec(
     alias: WIDGET_METRIC_ALIAS,
   };
 
+  // Only include transforms that target a column referenced by this
+  // widget — irrelevant groupings would just inflate the cache key.
+  const relevantTransforms = pickRelevantTransforms(
+    widget,
+    filters,
+    valueGroupings,
+  );
+
   if (widget.kind === 'kpi') {
-    return {
+    const kpi: QuerySpec = {
       source: widget.datasetId,
       filters,
       groupBy: [],
       metrics: [metric],
     };
+    if (relevantTransforms) kpi.transforms = relevantTransforms;
+    return kpi;
   }
 
   const metrics = [metric];
@@ -93,7 +105,35 @@ export function buildSpec(
     };
   }
 
+  if (relevantTransforms) spec.transforms = relevantTransforms;
+
   return spec;
+}
+
+/**
+ * Narrow the dataset-wide valueGroupings to the subset relevant for this
+ * widget — the groupBy column and any filtered column. Returns undefined
+ * when nothing applies so the QuerySpec stays slim and cache keys stable.
+ */
+function pickRelevantTransforms(
+  widget: WidgetConfig,
+  filters: FilterExpression[],
+  valueGroupings?: Record<string, ColumnTransform>,
+): Record<string, ColumnTransform> | undefined {
+  if (!valueGroupings) return undefined;
+  const keys = new Set<string>();
+  if (widget.groupBy) keys.add(widget.groupBy);
+  for (const f of filters) keys.add(f.column);
+  const out: Record<string, ColumnTransform> = {};
+  let any = false;
+  for (const k of keys) {
+    const t = valueGroupings[k];
+    if (t) {
+      out[k] = t;
+      any = true;
+    }
+  }
+  return any ? out : undefined;
 }
 
 // ---------------------------------------------------------------------------

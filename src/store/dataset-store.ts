@@ -5,7 +5,7 @@ import type {
   DatasetPreview,
   DatasetStatus,
 } from '@/types/dataset';
-import type { FilterExpression } from '@/types/query';
+import type { ColumnTransform, FilterExpression } from '@/types/query';
 import type { ColumnProfile } from '@/engine/profiler';
 
 /**
@@ -21,6 +21,8 @@ export type DatasetEntry = {
   profile?: ColumnProfile[];
   /** Manual column-type overrides applied on top of auto-detection. */
   overrides?: ColumnOverrides;
+  /** Per-column value transforms (synonym maps + numeric bins). */
+  valueGroupings?: Record<string, ColumnTransform>;
 };
 
 type DatasetState = {
@@ -55,6 +57,16 @@ type DatasetState = {
     id: string,
     preview: DatasetPreview,
     overrides: ColumnOverrides,
+  ) => void;
+  /**
+   * Replace the per-column value groupings (synonym maps + numeric bins).
+   * Because transforms are applied query-time, no view rebuild is needed —
+   * we just update the store and invalidate any cached query results
+   * upstream. Pass an empty object to clear all groupings.
+   */
+  setValueGroupings: (
+    id: string,
+    groupings: Record<string, ColumnTransform>,
   ) => void;
   /** Update lifecycle status (loading/error). */
   setStatus: (next: DatasetStatus) => void;
@@ -152,6 +164,8 @@ export const useDatasetStore = create<DatasetState>((set) => ({
         rowCount: preview.rowCount,
         preview,
         ...(hasOverrides ? { overrides } : {}),
+        // Column re-typing invalidates groupings (a map built on VARCHAR
+        // can't be reused on a DATE column). Drop them.
       };
       next.set(id, updated);
       // Column types may have changed — previously-valid drill-down chips
@@ -162,6 +176,24 @@ export const useDatasetStore = create<DatasetState>((set) => ({
         filters: [],
         drilldownHistory: [],
       };
+    }),
+
+  setValueGroupings: (id, groupings) =>
+    set((state) => {
+      const existing = state.datasets.get(id);
+      if (!existing) return state;
+      const next = new Map(state.datasets);
+      const hasGroupings = Object.keys(groupings).length > 0;
+      const {
+        valueGroupings: _prevGroupings,
+        ...rest
+      } = existing;
+      void _prevGroupings;
+      const updated: DatasetEntry = hasGroupings
+        ? { ...rest, valueGroupings: groupings }
+        : rest;
+      next.set(id, updated);
+      return { datasets: next };
     }),
 
   setStatus: (next) => set({ status: next }),

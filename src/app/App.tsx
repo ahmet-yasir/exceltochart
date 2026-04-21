@@ -6,6 +6,7 @@ import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
 import { ManagePinnedFiltersButton } from '@/features/filters/pinned/ManagePinnedFiltersButton';
 import { ColumnSettingsButton } from '@/features/column-settings/ColumnSettingsButton';
+import { ValueGroupingsButton } from '@/features/value-groupings/ValueGroupingsButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
 import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
@@ -13,6 +14,7 @@ import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { DataTable } from '@/widgets/DataTable';
+import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
 import type { WidgetConfig } from '@/types/widget';
 
@@ -33,6 +35,7 @@ export function App(): JSX.Element {
   const addWidget = useWidgetsStore((s) => s.addWidget);
   const removeWidget = useWidgetsStore((s) => s.removeWidget);
   const clearWidgets = useWidgetsStore((s) => s.clear);
+  const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
 
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
 
@@ -49,16 +52,54 @@ export function App(): JSX.Element {
     }
   }, [activeEntry, widgetsDatasetId, loadForDataset, clearWidgets]);
 
+  // Prime value groupings from Dexie once per active dataset so charts
+  // render with mapped labels even before the user opens the editor.
+  // Key on `activeId` (not `activeEntry`): setValueGroupings produces a
+  // fresh DatasetEntry reference for the same id, so depending on the
+  // whole entry would re-fire this effect after every save, read Dexie,
+  // call setValueGroupings again, and loop indefinitely.
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    void configDb.valueGroupings
+      .get(activeId)
+      .then((entry) => {
+        if (cancelled || !entry) return;
+        setValueGroupings(activeId, entry.groupings);
+      })
+      .catch((err: unknown) => {
+        console.warn('valueGroupings load failed', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, setValueGroupings]);
+
   // Static table preview (not user-managed in Step 5).
   const tableSpec = useMemo<QuerySpec | null>(() => {
     if (!activeEntry) return null;
-    return {
+    // Pass transforms for filtered columns so filter values (mapped labels
+    // like "İç Anadolu") match rows whose raw value is one of the sources.
+    const groupings = activeEntry.valueGroupings;
+    let transforms: QuerySpec['transforms'];
+    if (groupings) {
+      for (const f of filters) {
+        const t = groupings[f.column];
+        if (t) {
+          transforms ??= {};
+          transforms[f.column] = t;
+        }
+      }
+    }
+    const spec: QuerySpec = {
       source: activeEntry.id,
       filters,
       groupBy: [],
       metrics: [],
       limit: 500,
     };
+    if (transforms) spec.transforms = transforms;
+    return spec;
   }, [activeEntry, filters]);
 
   const handleRemoveWidget = (id: string): void => {
@@ -131,6 +172,7 @@ export function App(): JSX.Element {
 
             <SidebarSection title="Veri ayarları">
               <ColumnSettingsButton />
+              <ValueGroupingsButton />
             </SidebarSection>
           </>
         )}

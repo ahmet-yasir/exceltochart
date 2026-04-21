@@ -55,6 +55,35 @@ export type FilterExpression = {
 /** Truncation granularity for DATE/TIMESTAMP group-by columns. */
 export type DateBucket = 'day' | 'month' | 'year';
 
+/**
+ * Per-column value transform applied query-time. Two kinds:
+ *  - `map`: categorical synonym mapping (`{ "ist": "Istanbul", ... }`).
+ *    `fallback` decides what happens to unmapped values: `'as_is'`
+ *    keeps them, `'other'` rewrites them to the `otherLabel` string.
+ *  - `bin`: numeric bucketing into named ranges. Each bin has an
+ *    optional `min` (inclusive) and `max` (exclusive); omit either
+ *    end for open-ended bins.
+ * Applied to the GROUP BY column and to any filter condition on that
+ * column, so downstream labels and filters stay consistent.
+ */
+export type ColumnTransform =
+  | {
+      kind: 'map';
+      column: string;
+      /** source value → canonical label. Keys are compared literally. */
+      mapping: Record<string, string>;
+      fallback: 'as_is' | 'other';
+      /** Label used when `fallback` is `'other'`. Defaults to 'Diğer'. */
+      otherLabel?: string;
+    }
+  | {
+      kind: 'bin';
+      column: string;
+      bins: Array<{ min?: number; max?: number; label: string }>;
+      /** Label for values outside every bin. Defaults to 'Diğer'. */
+      otherLabel?: string;
+    };
+
 export type QuerySpec = {
   source: string;
   filters: FilterExpression[];
@@ -68,6 +97,13 @@ export type QuerySpec = {
    * collapsed into months/years before aggregation. Alias stays unchanged.
    */
   groupByBuckets?: Record<string, DateBucket>;
+  /**
+   * Optional value transforms per column. When set, the worker wraps the
+   * groupBy and filter references to that column in a CASE expression so
+   * categorical synonyms collapse and numeric ranges become buckets
+   * before aggregation. Output columns keep the original name via alias.
+   */
+  transforms?: Record<string, ColumnTransform>;
 };
 
 /** Row shape returned by a query — always string-keyed. */
@@ -94,6 +130,12 @@ export type DistinctValuesRequest = {
   search?: string;
   /** Maximum number of values to return. Defaults to 200 in the worker. */
   limit?: number;
+  /**
+   * Optional value transform applied inside the distinct projection, so
+   * the list shows the mapped labels the user will see in charts rather
+   * than the raw cell values.
+   */
+  transform?: ColumnTransform;
 };
 
 /** Result of the `distinctValues` worker RPC. */

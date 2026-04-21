@@ -29,9 +29,12 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     const cols = s.datasets.get(widget.datasetId)?.columns;
     return cols?.find((c) => c.name === widget.groupBy)?.sqlType;
   });
+  const valueGroupings = useDatasetStore(
+    (s) => s.datasets.get(widget.datasetId)?.valueGroupings,
+  );
   const spec = useMemo(
-    () => buildSpec(widget, filters, groupByColumnSqlType),
-    [widget, filters, groupByColumnSqlType],
+    () => buildSpec(widget, filters, groupByColumnSqlType, valueGroupings),
+    [widget, filters, groupByColumnSqlType, valueGroupings],
   );
   const updateWidget = useWidgetsStore((s) => s.updateWidget);
   const [settingsOpen, setSettingsOpen] = useState(false);

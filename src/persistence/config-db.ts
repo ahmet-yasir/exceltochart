@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { WidgetConfig } from '@/types/widget';
 import type { ColumnOverrides } from '@/types/dataset';
+import type { ColumnTransform } from '@/types/query';
 
 // ---------------------------------------------------------------------------
 // Schema types
@@ -44,6 +45,16 @@ export type ColumnOverridesEntry = {
   updatedAt: number;
 };
 
+/** Persisted per-column value groupings (synonym maps + numeric bins). */
+export type ValueGroupingsEntry = {
+  /** Primary key: dataset id. */
+  datasetId: string;
+  /** Column name → transform. Empty-object entries are treated as "clear all". */
+  groupings: Record<string, ColumnTransform>;
+  /** Timestamp of last update. */
+  updatedAt: number;
+};
+
 // ---------------------------------------------------------------------------
 // Database
 // ---------------------------------------------------------------------------
@@ -56,6 +67,7 @@ export type ColumnOverridesEntry = {
  * v3: adds `widgets` table (user-editable widget configs, Phase 6 Step 5).
  * v4: adds `pinnedFilters` table (user-pinned filter columns, Phase 6).
  * v5: adds `columnOverrides` table (manual column-type overrides, Phase 6).
+ * v6: adds `valueGroupings` table (synonym maps + numeric bins, Phase 6).
  * The legacy `layouts` table was dropped in v2 — v1 data is discarded
  * on upgrade (acceptable: no production data yet; Phase 7 introduces
  * proper migration).
@@ -67,6 +79,7 @@ class ConfigDB extends Dexie {
   widgets!: EntityTable<WidgetConfig, 'id'>;
   pinnedFilters!: EntityTable<PinnedFiltersEntry, 'datasetId'>;
   columnOverrides!: EntityTable<ColumnOverridesEntry, 'datasetId'>;
+  valueGroupings!: EntityTable<ValueGroupingsEntry, 'datasetId'>;
 
   constructor() {
     super('ExcelToChatsConfigDB');
@@ -100,6 +113,15 @@ class ConfigDB extends Dexie {
       widgets: 'id, datasetId',
       pinnedFilters: 'datasetId',
       columnOverrides: 'datasetId',
+    });
+    this.version(6).stores({
+      kpiLayouts: 'datasetId',
+      chartLayouts: 'datasetId',
+      preferences: 'key',
+      widgets: 'id, datasetId',
+      pinnedFilters: 'datasetId',
+      columnOverrides: 'datasetId',
+      valueGroupings: 'datasetId',
     });
   }
 }
