@@ -99,18 +99,17 @@ export function PinnedFilterBar(): JSX.Element | null {
 
   return (
     <div
-      className="flex items-end gap-3 px-3 py-2 rounded-lg"
+      className="flex flex-col md:flex-row md:items-end gap-3 px-3 py-2 rounded-lg"
       style={{
         background: 'var(--color-surface)',
         border: '1px solid var(--color-border)',
       }}
     >
-      {/* Slots do not wrap and do not scroll. They shrink to fit the available space
-          so the layout never changes row counts and never shows scrollbars. */}
-      <div className="flex items-start gap-2 flex-1 min-w-0">
+      {/* Mobil ve tablet uyumlu grid yapısı */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 flex-1 min-w-0 items-start w-full">
         {pinnedCols.length === 0 && (
           <span
-            className="text-xs self-center"
+            className="text-xs self-center col-span-full"
             style={{ color: 'var(--color-muted)' }}
           >
             Kalıcı filtre yok. Sol panelden “Filtre ayarları → Sütunları Yönet”
@@ -123,7 +122,7 @@ export function PinnedFilterBar(): JSX.Element | null {
           if (!meta) return null;
           const kind = kindOf(meta.sqlType);
           return (
-            <div key={col} className="flex flex-col gap-1 flex-1 min-w-0">
+            <div key={col} className="flex flex-col gap-1 min-w-0">
               <span
                 className="text-[11px] font-medium truncate"
                 style={{ color: 'var(--color-fg)' }}
@@ -143,7 +142,7 @@ export function PinnedFilterBar(): JSX.Element | null {
         })}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
         <button
           type="button"
           onClick={handleApply}

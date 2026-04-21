@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ColumnMeta } from '@/types/dataset';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { kindOf } from '../column-types';
@@ -50,11 +51,11 @@ export function ManagePinnedFiltersModal({
     onClose();
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[60] flex items-center justify-center"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
       style={{ background: 'rgba(0,0,0,0.45)' }}
     >
       <div
@@ -214,6 +215,7 @@ export function ManagePinnedFiltersModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
