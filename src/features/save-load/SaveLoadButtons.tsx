@@ -2,8 +2,10 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
+import { useImportConfigStore } from '@/store/import-config-store';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { configDb } from '@/persistence/config-db';
+import { getQueryWorker } from '@/engine/worker-client';
 import { downloadJson, exportDashboard } from './apply';
 import { parseConfig } from './import-config';
 import { ImportReviewModal } from './ImportReviewModal';
@@ -16,6 +18,8 @@ export function SaveLoadButtons(): JSX.Element | null {
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
+  const applyOverrides = useDatasetStore((s) => s.applyOverrides);
+  const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
   const widgets = useWidgetsStore((s) => s.widgets);
   const loadWidgets = useWidgetsStore((s) => s.loadForDataset);
   const pinnedColumns = usePinnedFiltersStore((s) => s.columns);
@@ -59,6 +63,8 @@ export function SaveLoadButtons(): JSX.Element | null {
       const text = await file.text();
       const config = parseConfig(text);
       setImporting(config);
+      // Store configuration so 'Eşleşmeleri kontrol et' can reopen later.
+      useImportConfigStore.getState().setLastConfig(config);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
       setError(msg);
@@ -68,11 +74,30 @@ export function SaveLoadButtons(): JSX.Element | null {
   async function handleImported(): Promise<void> {
     if (!entry || !activeId) return;
     // Reload everything that changed: widgets store, pinned filters
-    // store, and the value-groupings slice on the dataset entry. Column
-    // overrides are read directly from Dexie by the ColumnSettings flow,
-    // so we just reflect them into the store eagerly.
+    // store, column overrides (typed view rebuild), and the
+    // value-groupings slice on the dataset entry.
     await loadWidgets(activeId, entry.columns);
     await loadPinned(activeId, {});
+    // Apply imported column overrides — this rebuilds the typed view so
+    // column types match what the exported config expects. Without this,
+    // value groupings on override-dependent columns silently fail.
+    try {
+      const co = await configDb.columnOverrides.get(activeId);
+      if (co && Object.keys(co.overrides).length > 0) {
+        const api = getQueryWorker();
+        const preview = await api.applyColumnOverrides(activeId, co.overrides);
+        applyOverrides(activeId, preview, co.overrides);
+        // Background re-profile (mirrors UploadButton pattern).
+        api
+          .profileDataset(activeId)
+          .then((profile) => setDatasetProfile(activeId, profile))
+          .catch((err: unknown) => {
+            console.warn('profileDataset (post-import override) failed', err);
+          });
+      }
+    } catch (err) {
+      console.warn('columnOverrides import-apply failed', err);
+    }
     // Re-pull value groupings from Dexie (see App.tsx for the same pattern).
     try {
       const vg = await configDb.valueGroupings.get(activeId);
