@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useRef, useEffect, type ReactNode } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,9 +7,11 @@ import {
   flexRender,
   createColumnHelper,
   type SortingState,
+  type VisibilityState,
 } from '@tanstack/react-table';
 import type { QuerySpec, QueryResultRow } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
+import { useDatasetStore } from '@/store/dataset-store';
 import { WidgetContainer } from './WidgetContainer';
 
 type DataTableProps = {
@@ -17,39 +19,82 @@ type DataTableProps = {
   spec: QuerySpec;
 };
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 25;
 const columnHelper = createColumnHelper<QueryResultRow>();
+
+const pad = (n: number): string => (n < 10 ? '0' + n : String(n));
+
+/** Format a value stored in a DATE/TIMESTAMP column as DD.MM.YYYY (+ HH:mm for timestamps). */
+function formatDateLike(val: unknown, sqlType: string): string {
+  if (val == null) return '—';
+  const isTimestamp = sqlType.toUpperCase().startsWith('TIMESTAMP');
+  let date: Date;
+  if (val instanceof Date) {
+    date = val;
+  } else if (typeof val === 'number' && Number.isFinite(val)) {
+    date = new Date(val);
+  } else if (typeof val === 'bigint') {
+    date = new Date(Number(val));
+  } else {
+    return String(val);
+  }
+  if (Number.isNaN(date.getTime())) return String(val);
+  const d = `${pad(date.getUTCDate())}.${pad(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`;
+  if (!isTimestamp) return d;
+  return `${d} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+function isDateType(sqlType: string): boolean {
+  const upper = sqlType.toUpperCase();
+  return upper === 'DATE' || upper.startsWith('TIMESTAMP');
+}
 
 /**
  * Paginated data table powered by TanStack Table.
- * 100 rows per page, no page-size selector.
+ * Column visibility toggle integrated into the title bar.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+
+  const datasetColumns = useDatasetStore(
+    (s) => s.datasets.get(spec.source)?.columns,
+  );
+
+  const columnTypes = useMemo(() => {
+    if (!datasetColumns) return null;
+    const map = new Map<string, string>();
+    for (const c of datasetColumns) map.set(c.name, c.sqlType);
+    return map;
+  }, [datasetColumns]);
 
   const columns = useMemo(() => {
     if (!data || data.rows.length === 0) return [];
     const keys = Object.keys(data.rows[0]!);
-    return keys.map((key) =>
-      columnHelper.accessor((row) => row[key], {
+    return keys.map((key) => {
+      const sqlType = columnTypes?.get(key) ?? '';
+      const dateCol = isDateType(sqlType);
+      return columnHelper.accessor((row) => row[key], {
         id: key,
         header: key,
         cell: (info) => {
           const val = info.getValue();
+          if (dateCol) return formatDateLike(val, sqlType);
           if (val == null) return '—';
           if (typeof val === 'number') return val.toLocaleString();
           return String(val);
         },
-      }),
-    );
-  }, [data]);
+      });
+    });
+  }, [data, columnTypes]);
 
   const table = useReactTable({
     data: data?.rows ?? [],
     columns,
-    state: { sorting },
+    state: { sorting, columnVisibility },
     onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -63,10 +108,18 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const firstRow = total === 0 ? 0 : pageIndex * PAGE_SIZE + 1;
   const lastRow = Math.min(total, (pageIndex + 1) * PAGE_SIZE);
 
+  const titleBarExtra = <ColumnVisibilityDropdown table={table} />;
+
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
-      <div className="flex flex-col h-full">
-        <div className="flex-1 min-h-0 overflow-auto">
+    <WidgetContainer
+      title={title}
+      isLoading={isLoading}
+      error={error}
+      draggable={false}
+      titleBarExtra={titleBarExtra}
+    >
+      <div className="flex flex-col">
+        <div className="w-full overflow-x-auto">
           <table
             className="w-full text-sm border-collapse"
             style={{ color: 'var(--color-fg)' }}
@@ -137,38 +190,40 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
             aria-label="Pagination"
           >
             <span>
-              {firstRow.toLocaleString()}–{lastRow.toLocaleString()} of{' '}
-              {total.toLocaleString()}
+              {firstRow.toLocaleString()}–{lastRow.toLocaleString()} / {total.toLocaleString()}
             </span>
             <div className="flex items-center gap-1">
               <PagerButton
                 onClick={() => table.setPageIndex(0)}
                 disabled={!table.getCanPreviousPage()}
-                label="First page"
+                label="İlk sayfa"
               >
                 «
               </PagerButton>
               <PagerButton
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                label="Previous page"
+                label="Önceki sayfa"
               >
-                ‹
+                ‹ Önceki
               </PagerButton>
-              <span className="px-2" style={{ color: 'var(--color-fg)' }}>
+              <span
+                className="px-3 py-1 text-sm font-medium"
+                style={{ color: 'var(--color-fg)' }}
+              >
                 {pageIndex + 1} / {Math.max(1, pageCount)}
               </span>
               <PagerButton
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                label="Next page"
+                label="Sonraki sayfa"
               >
-                ›
+                Sonraki ›
               </PagerButton>
               <PagerButton
                 onClick={() => table.setPageIndex(pageCount - 1)}
                 disabled={!table.getCanNextPage()}
-                label="Last page"
+                label="Son sayfa"
               >
                 »
               </PagerButton>
@@ -179,6 +234,100 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
     </WidgetContainer>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Column visibility dropdown — rendered in the title bar
+// ---------------------------------------------------------------------------
+
+type ColumnVisibilityDropdownProps = {
+  table: ReturnType<typeof useReactTable<QueryResultRow>>;
+};
+
+function ColumnVisibilityDropdown({
+  table,
+}: ColumnVisibilityDropdownProps): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClickOutside(e: MouseEvent): void {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  const allColumns = table.getAllLeafColumns();
+  const visibleCount = allColumns.filter((c) => c.getIsVisible()).length;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="text-xs px-2 py-0.5 rounded hover:opacity-80 flex items-center gap-1"
+        style={{
+          color: 'var(--color-muted)',
+          border: '1px solid var(--color-border)',
+          background: 'var(--color-bg)',
+        }}
+        title="Sütun görünürlüğü"
+      >
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+          <path d="M1.5 3h9M1.5 6h9M1.5 9h9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+        {visibleCount}/{allColumns.length}
+      </button>
+
+      {open && (
+        <div
+          className="absolute right-0 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[200px] p-2"
+          style={{
+            background: 'var(--color-bg)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
+          {/* Toggle all */}
+          <label
+            className="flex items-center gap-2 px-2 py-1 text-xs font-medium cursor-pointer border-b mb-1"
+            style={{
+              color: 'var(--color-fg)',
+              borderColor: 'var(--color-border)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={table.getIsAllColumnsVisible()}
+              onChange={table.getToggleAllColumnsVisibilityHandler()}
+            />
+            Tümünü seç
+          </label>
+          {allColumns.map((column) => (
+            <label
+              key={column.id}
+              className="flex items-center gap-2 px-2 py-0.5 text-xs cursor-pointer rounded hover:opacity-80"
+              style={{ color: 'var(--color-fg)' }}
+            >
+              <input
+                type="checkbox"
+                checked={column.getIsVisible()}
+                onChange={column.getToggleVisibilityHandler()}
+              />
+              {column.id}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pager button
+// ---------------------------------------------------------------------------
 
 type PagerButtonProps = {
   onClick: () => void;
@@ -199,7 +348,7 @@ function PagerButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="px-2 py-0.5 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+      className="px-3 py-1.5 text-sm rounded disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-80"
       style={{
         border: '1px solid var(--color-border)',
         background: 'var(--color-bg)',

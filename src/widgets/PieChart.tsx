@@ -1,15 +1,57 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { QuerySpec } from '@/types/query';
+import type { ChartOptions } from '@/types/widget';
 import { useQueryResult } from '@/hooks/useQueryResult';
-import { useEChartsInstance, type EChartsClickParams } from '@/hooks/useEChartsInstance';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useEChartsInstance } from '@/hooks/useEChartsInstance';
+import { useUiStore } from '@/store/ui-store';
+import {
+  DEFAULT_AXIS_FONT_SIZE,
+  axisLabelColor,
+  formatNumber,
+  paletteColors,
+} from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
 
 type PieChartWidgetProps = {
   title: string;
   spec: QuerySpec;
+  onRemove?: (() => void) | undefined;
+  onSettings?: (() => void) | undefined;
+  options?: ChartOptions | undefined;
+  note?: string | undefined;
 };
+
+/**
+ * Build the per-segment label formatter. ECharts' built-in `{c}` token
+ * doesn't honour locale grouping, so we substitute it ourselves with
+ * `formatNumber` while leaving `{b}` (name) and `{d}` (percent) intact.
+ */
+function buildPieLabelFormatter(
+  format: ChartOptions['pieLabelFormat'],
+): (p: { name: string; value: number; percent: number }) => string {
+  return (p) => {
+    const value = formatNumber(p.value);
+    const percent = `${p.percent.toFixed(1)}%`;
+    switch (format) {
+      case 'percent':
+        return percent;
+      case 'value':
+        return value;
+      case 'name':
+        return p.name;
+      case 'name-value':
+        return `${p.name}: ${value}`;
+      case 'name-percent':
+        return `${p.name}: ${percent}`;
+      case 'percent-value':
+        return `${percent} (${value})`;
+      case 'both':
+      default:
+        return `${p.name}: ${value} (${percent})`;
+    }
+  };
+}
 
 /**
  * Pie / donut chart. Uses the first groupBy column as label
@@ -18,37 +60,58 @@ type PieChartWidgetProps = {
 export function PieChartWidget({
   title,
   spec,
+  onRemove,
+  onSettings,
+  options,
+  note,
 }: PieChartWidgetProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
-  const addFilter = useDatasetStore((s) => s.addFilter);
+  const theme = useUiStore((s) => s.theme);
   const labelKey = spec.groupBy[0] ?? '';
-
-  const handleClick = useCallback(
-    (params: EChartsClickParams) => {
-      if (!labelKey || !params.name) return;
-      addFilter({
-        column: labelKey,
-        operator: 'eq',
-        value: params.name,
-        source: 'drilldown',
-      });
-    },
-    [labelKey, addFilter],
-  );
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
     const metricKey = spec.metrics[0]?.alias ?? '';
+    const textColor = axisLabelColor(theme);
+
+    const showLegend = options?.showLegend !== false;
+    const donut = options?.donut !== false;
+    const labelPosition = options?.pieLabelPosition ?? 'outside';
+    const labelFormat = options?.pieLabelFormat ?? 'both';
+    
+    // Reduce pie size if labels are outside to prevent cropping/overlap
+    const isOutside = labelPosition === 'outside';
+    const radius = donut 
+      ? (isOutside ? ['30%', '55%'] : ['40%', '70%'])
+      : (isOutside ? [0, '55%'] : [0, '70%']);
+    const colors = [...paletteColors(options?.colorPalette)];
+    const labelFormatter = buildPieLabelFormatter(labelFormat);
 
     return {
-      tooltip: { trigger: 'item' },
-      legend: { bottom: 0 },
+      color: colors,
+      tooltip: {
+        trigger: 'item',
+        formatter: (p: { name: string; value: number; percent: number }) =>
+          `${p.name}: ${formatNumber(p.value)} (${p.percent.toFixed(1)}%)`,
+      },
+      legend: {
+        bottom: 0,
+        show: showLegend,
+        textStyle: { color: textColor, fontSize: DEFAULT_AXIS_FONT_SIZE },
+      },
       series: [
         {
           type: 'pie' as const,
-          radius: ['40%', '70%'],
-          center: ['50%', '45%'],
-          label: { show: false },
+          radius,
+          center: ['50%', showLegend ? '42%' : '50%'],
+          label: {
+            show: true,
+            position: labelPosition,
+            formatter: labelFormatter,
+            color: textColor,
+            fontSize: DEFAULT_AXIS_FONT_SIZE,
+          },
+          labelLine: { show: labelPosition === 'outside' },
           emphasis: { label: { show: true, fontWeight: 'bold' } },
           data: data.rows.map((r) => ({
             name: String(r[labelKey] ?? ''),
@@ -57,13 +120,22 @@ export function PieChartWidget({
         },
       ],
     };
-  }, [data, labelKey, spec.metrics]);
+  }, [data, labelKey, spec.metrics, theme, options]);
 
-  const { chartRef } = useEChartsInstance(option, handleClick);
+  const { chartRef } = useEChartsInstance(option);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
-      <div ref={chartRef} className="w-full h-full min-h-[200px]" />
+    <WidgetContainer
+      title={title}
+      isLoading={isLoading}
+      error={error}
+      onRemove={onRemove}
+      onSettings={onSettings}
+      note={note}
+    >
+      <div className="relative w-full h-full min-h-[200px]">
+        <div ref={chartRef} className="w-full h-full" />
+      </div>
     </WidgetContainer>
   );
 }

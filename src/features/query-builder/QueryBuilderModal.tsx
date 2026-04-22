@@ -1,0 +1,476 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Aggregation } from '@/types/query';
+import type { ColumnMeta } from '@/types/dataset';
+import type { WidgetConfig, WidgetKind } from '@/types/widget';
+import {
+  AGGREGATION_LABELS,
+  aggregationsForColumn,
+  DEFAULT_CHART_LIMIT,
+} from '@/engine/widget-spec';
+
+type QueryBuilderModalProps = {
+  open: boolean;
+  onClose: () => void;
+  datasetId: string;
+  columns: ColumnMeta[];
+  onAdd: (cfg: WidgetConfig) => void;
+};
+
+const KIND_OPTIONS: { value: WidgetKind; label: string }[] = [
+  { value: 'kpi', label: 'KPI' },
+  { value: 'bar', label: 'Bar' },
+  { value: 'line', label: 'Çizgi' },
+  { value: 'pie', label: 'Pasta' },
+];
+
+const MULTI_CAPABLE_KINDS: WidgetKind[] = ['bar', 'line'];
+
+function defaultTitle(
+  kind: WidgetKind,
+  metricColumn: string,
+  aggregation: Aggregation,
+  groupBy: string | undefined,
+): string {
+  const aggLabel = AGGREGATION_LABELS[aggregation];
+  if (kind === 'kpi') return `${aggLabel} of ${metricColumn}`;
+  return groupBy
+    ? `${aggLabel} of ${metricColumn} by ${groupBy}`
+    : `${aggLabel} of ${metricColumn}`;
+}
+
+function genId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+type ExtraMetric = {
+  column: string;
+  aggregation: Aggregation;
+};
+
+export function QueryBuilderModal({
+  open,
+  onClose,
+  datasetId,
+  columns,
+  onAdd,
+}: QueryBuilderModalProps): JSX.Element | null {
+  const [kind, setKind] = useState<WidgetKind>('bar');
+  const [groupBy, setGroupBy] = useState<string>(columns[0]?.name ?? '');
+  const [metricColumn, setMetricColumn] = useState<string>(
+    columns[1]?.name ?? columns[0]?.name ?? '',
+  );
+  const [aggregation, setAggregation] = useState<Aggregation>('count');
+  const [extraMetrics, setExtraMetrics] = useState<ExtraMetric[]>([]);
+  const [limit, setLimit] = useState<number>(DEFAULT_CHART_LIMIT);
+  const [title, setTitle] = useState<string>('');
+  const [titleTouched, setTitleTouched] = useState(false);
+  const [rowCountKpi, setRowCountKpi] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const firstCol = columns[0]?.name ?? '';
+    const secondCol = columns[1]?.name ?? firstCol;
+    setKind('bar');
+    setGroupBy(firstCol);
+    setMetricColumn(secondCol);
+    setAggregation('count');
+    setExtraMetrics([]);
+    setLimit(DEFAULT_CHART_LIMIT);
+    setTitleTouched(false);
+    setRowCountKpi(false);
+  }, [open, columns]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open, onClose]);
+
+  const metricCol = columns.find((c) => c.name === metricColumn);
+  const availableAggs = useMemo(
+    () => aggregationsForColumn(metricCol),
+    [metricCol],
+  );
+
+  useEffect(() => {
+    if (!availableAggs.includes(aggregation)) {
+      setAggregation(availableAggs[0] ?? 'count');
+    }
+  }, [availableAggs, aggregation]);
+
+  const isMulti = MULTI_CAPABLE_KINDS.includes(kind);
+
+  const suggestedTitle = rowCountKpi
+    ? 'Toplam Satır Sayısı'
+    : defaultTitle(
+        kind,
+        metricColumn,
+        aggregation,
+        kind === 'kpi' ? undefined : groupBy,
+      );
+  const effectiveTitle = titleTouched ? title : suggestedTitle;
+
+  const canSubmit =
+    rowCountKpi ||
+    (metricColumn.length > 0 && (kind === 'kpi' || groupBy.length > 0));
+
+  const handleSubmit = (): void => {
+    if (!canSubmit) return;
+
+    // Row count KPI shortcut — counts all rows of the first column.
+    if (rowCountKpi) {
+      const firstCol = columns[0]?.name ?? '';
+      if (!firstCol) return;
+      onAdd({
+        id: genId('kpi'),
+        datasetId,
+        kind: 'kpi',
+        title: effectiveTitle,
+        metric: { column: firstCol, aggregation: 'count' },
+      });
+      onClose();
+      return;
+    }
+
+    const base: WidgetConfig =
+      kind === 'kpi'
+        ? {
+            id: genId('kpi'),
+            datasetId,
+            kind: 'kpi',
+            title: effectiveTitle,
+            metric: { column: metricColumn, aggregation },
+          }
+        : {
+            id: genId(kind),
+            datasetId,
+            kind,
+            title: effectiveTitle,
+            groupBy,
+            metric: { column: metricColumn, aggregation },
+            ...(isMulti && extraMetrics.length > 0
+              ? { extraMetrics }
+              : {}),
+            limit,
+          };
+    onAdd(base);
+    onClose();
+  };
+
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      style={{ background: 'rgba(0, 0, 0, 0.4)' }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Widget ekle"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[85vh] overflow-y-auto"
+        style={{
+          background: 'var(--color-bg)',
+          border: '1px solid var(--color-border)',
+          color: 'var(--color-fg)',
+        }}
+      >
+        <header className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Widget Ekle</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Kapat"
+            className="text-lg opacity-70 hover:opacity-100"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            ×
+          </button>
+        </header>
+
+        {/* Widget kind */}
+        <div>
+          <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+            Widget türü
+          </label>
+          <div className="flex gap-1 flex-wrap">
+            {KIND_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setKind(opt.value)}
+                className="flex-1 min-w-[70px] text-xs px-2 py-1 rounded"
+                style={{
+                  background:
+                    kind === opt.value ? 'var(--color-accent)' : 'transparent',
+                  color:
+                    kind === opt.value ? 'white' : 'var(--color-fg)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Row count KPI shortcut — only within the KPI tab */}
+        {kind === 'kpi' && (
+          <label
+            className="flex items-center gap-2 text-xs cursor-pointer px-2 py-1.5 rounded"
+            style={{
+              border: '1px solid var(--color-border)',
+              background: rowCountKpi ? 'var(--color-accent-subtle)' : 'transparent',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={rowCountKpi}
+              onChange={(e) => setRowCountKpi(e.target.checked)}
+            />
+            <span>
+              <span className="font-medium">Veri sayısı KPI'ı</span>{' '}
+              <span style={{ color: 'var(--color-muted)' }}>
+                (excel'deki toplam satır)
+              </span>
+            </span>
+          </label>
+        )}
+
+        {!rowCountKpi && (
+          <>
+            {/* Group-by column */}
+            {kind !== 'kpi' && (
+              <div>
+                <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+                  Grupla
+                </label>
+                <select
+                  value={groupBy}
+                  onChange={(e) => setGroupBy(e.target.value)}
+                  className="w-full text-xs p-1 rounded"
+                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                >
+                  {columns.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name} ({c.sqlType})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Metric column */}
+            <div>
+              <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+                Metrik sütun
+              </label>
+              <select
+                value={metricColumn}
+                onChange={(e) => setMetricColumn(e.target.value)}
+                className="w-full text-xs p-1 rounded"
+                style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+              >
+                {columns.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name} ({c.sqlType})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Aggregation */}
+            <div>
+              <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+                Toplama işlemi
+              </label>
+              <select
+                value={aggregation}
+                onChange={(e) => setAggregation(e.target.value as Aggregation)}
+                className="w-full text-xs p-1 rounded"
+                style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+              >
+                {availableAggs.map((a) => (
+                  <option key={a} value={a}>
+                    {AGGREGATION_LABELS[a]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Extra metrics — multi-series charts only */}
+            {isMulti && (
+              <ExtraMetricsEditor
+                columns={columns}
+                metrics={extraMetrics}
+                onChange={setExtraMetrics}
+              />
+            )}
+
+            {/* Limit — charts only */}
+            {kind !== 'kpi' && (
+              <div>
+                <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+                  Satır limiti
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={limit}
+                  onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full text-xs p-1 rounded"
+                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Title */}
+        <div>
+          <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+            Başlık
+          </label>
+          <input
+            type="text"
+            value={effectiveTitle}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setTitleTouched(true);
+            }}
+            className="w-full text-xs p-1 rounded"
+            style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+          />
+        </div>
+
+        <div className="flex gap-2 justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs px-3 py-1 rounded"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            Vazgeç
+          </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            className="text-xs px-3 py-1 rounded text-white disabled:opacity-50"
+            style={{ background: 'var(--color-accent)' }}
+          >
+            Ekle
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Extra metrics editor (for bar / line multi-series)
+// ---------------------------------------------------------------------------
+
+type ExtraMetricsEditorProps = {
+  columns: ColumnMeta[];
+  metrics: ExtraMetric[];
+  onChange: (next: ExtraMetric[]) => void;
+};
+
+function ExtraMetricsEditor({
+  columns,
+  metrics,
+  onChange,
+}: ExtraMetricsEditorProps): JSX.Element {
+  function addMetric(): void {
+    const col = columns[0]?.name ?? '';
+    if (!col) return;
+    onChange([...metrics, { column: col, aggregation: 'count' }]);
+  }
+  function removeAt(i: number): void {
+    onChange(metrics.filter((_, idx) => idx !== i));
+  }
+  function updateAt(i: number, patch: Partial<ExtraMetric>): void {
+    const next = metrics.map((m, idx) => (idx === i ? { ...m, ...patch } : m));
+    onChange(next);
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-2 pt-2 border-t"
+      style={{ borderColor: 'var(--color-border)' }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+          Ek metrikler
+        </span>
+        <button
+          type="button"
+          onClick={addMetric}
+          className="text-xs px-2 py-0.5 rounded hover:opacity-80"
+          style={{
+            color: 'var(--color-accent)',
+            border: '1px dashed var(--color-accent)',
+          }}
+        >
+          + Metrik
+        </button>
+      </div>
+
+      {metrics.length === 0 && (
+        <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+          Birden çok seri göstermek için metrik ekleyin.
+        </span>
+      )}
+
+      {metrics.map((m, i) => {
+        const col = columns.find((c) => c.name === m.column);
+        const aggs = aggregationsForColumn(col);
+        return (
+          <div key={i} className="flex gap-1">
+            <select
+              value={m.column}
+              onChange={(e) => updateAt(i, { column: e.target.value })}
+              className="flex-1 text-xs p-1 rounded"
+              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+            >
+              {columns.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={m.aggregation}
+              onChange={(e) => updateAt(i, { aggregation: e.target.value as Aggregation })}
+              className="text-xs p-1 rounded"
+              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+            >
+              {aggs.map((a) => (
+                <option key={a} value={a}>
+                  {AGGREGATION_LABELS[a]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => removeAt(i)}
+              aria-label="Metrik kaldır"
+              className="px-2 rounded hover:opacity-80"
+              style={{ color: 'var(--color-danger)' }}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -1,64 +1,53 @@
 # Session State
 
-**Updated:** 2026-04-14
-**Current branch:** `phase/05-layout-theming`
-**Last commit:** `e1a105f` — `feat(app): wire grid layout, theme switcher, privacy indicator`
+**Updated:** 2026-04-21
+**Current branch:** `phase/06-smart-features` (tip `61b7619` — value groupings + UI polish)
+**Master tip:** `826ee12` (unchanged — merge pending user `proceed`)
 
 ## Phase status
 
-- **Phase 1 — Foundation & Data Pipeline:** ✅ merged to main
-- **Phase 2 — Query Engine & State:** ✅ merged to main
-- **Phase 3 — Core Widgets:** ✅ merged to main
-- **Phase 4 — Filter System:** ✅ merged to main (`phase-04-complete`)
-- **Phase 5 — Layout & Theming:** ✅ complete, awaiting `proceed`
+- **Phase 1 — Foundation & Data Pipeline:** ✅ merged
+- **Phase 2 — Query Engine & State:** ✅ merged
+- **Phase 3 — Core Widgets:** ✅ merged
+- **Phase 4 — Filter System:** ✅ merged (`phase-04-complete`)
+- **Phase 5 — Layout & Theming:** ✅ merged (`phase-05-complete`, polish at `826ee12`)
+- **Phase 6 — Smart Features:** ✅ **shipped on branch, awaiting merge**
+  (Show SQL toggle deferred — see report)
 
-All phase-gate checks green:
+## Phase 6 — shipped
 
-- `tsc --noEmit` 0 errors
-- `npm run build` passes (pre-existing chunk-size advisory only)
-- `vitest run` 10/10 passed
-- `eslint .` 0 errors
+See `docs/phases/06-report.md` for the full write-up. Recap:
 
-## What changed this session
+1. ✅ Profiling foundation — `a01fb21`
+2. ✅ Multi-select distinct-value filter (D-010) — `df82b87`
+3. ✅ Column type override (D-009) — inside `ee37cc3`
+4. ✅ Value grouping — map + bin (D-009) — `0027101` + `61b7619`
+5. ✅ Query Builder UI — `95cb1a0`
+6. ⏭️ Show SQL toggle — **deferred** (optional polish per brief;
+   can land post-Phase-7 without blocking anything)
 
-9 commits on `phase/05-layout-theming` (after the plan commit):
+Plus in-phase extensions: pinned filter slots, date range filter
+(D-017), chart axis polish (D-018), sidebar shell + per-chart
+settings (D-019), drill-down temporarily disabled (D-016).
 
-- `build(deps)` add react-grid-layout@2.2.3 + dexie@4.4.2
-- `chore(eslint)` extend DOM globals for new components
-- `feat(themes)` 4-theme token system + ECharts palettes
-- `feat(persistence)` Dexie config DB (layouts + preferences)
-- `feat(store)` ui-store for theme + privacy modal state
-- `feat(dashboard)` responsive grid + persisted positions hook
-- `feat(components)` ThemeSwitcher, PrivacyIndicator, PrivacyModal
-- `feat(charts)` theme-reactive ECharts palette via MutationObserver
-- `feat(app)` wire grid / theme switcher / privacy indicator into shell
+## Gate at tip (`61b7619`)
 
-### Files modified
-- `src/app/App.tsx`, `main.tsx`, `index.css`
-- `src/themes/tokens.css`
-- `src/hooks/useEChartsInstance.ts`
-- `src/widgets/WidgetContainer.tsx`
-- `eslint.config.js`, `package.json`, `package-lock.json`
-
-### Files added
-- `src/themes/theme-config.ts`
-- `src/persistence/config-db.ts`
-- `src/store/ui-store.ts`
-- `src/features/dashboard/{DashboardGrid,default-layouts,use-persisted-layout}.{tsx,ts}`
-- `src/components/{ThemeSwitcher,PrivacyIndicator,PrivacyModal}.tsx`
-- `docs/phases/05-report.md`
+- tsc: 0 errors
+- vitest: 75 / 75 green
+- eslint: 0 errors
+- build: ok (pre-existing DuckDB chunk-size warning only)
 
 ## Next concrete action
 
-Waiting for user to say **`proceed`**. On `proceed`:
+**Awaiting `proceed`** from user to close Phase 6:
 
-1. `git checkout main`
-2. `git merge --no-ff phase/05-layout-theming -m "merge: phase 05 layout & theming"`
-3. `git tag phase-05-complete`
-4. Start Phase 6 (Smart Features — per D-009, scope includes column type override + value grouping)
+1. `git checkout master && git merge --no-ff phase/06-smart-features`
+2. `git tag phase-06-complete`
+3. Start Phase 7 — Persistence & Migration
 
-Recommend an in-browser smoke test before merge (`npm run dev`): rearrange a widget, reload, swap all 4 themes, click the privacy lock. Automated gates don't cover drag/drop or visual correctness.
+Do **not** merge or tag before the user types `proceed`.
 
 ## Open questions / blockers
 
-None.
+None. Phase 6 gate is green; Show SQL is an explicit deferral, not a
+blocker.

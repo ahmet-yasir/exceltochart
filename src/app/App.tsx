@@ -1,22 +1,26 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useWidgetsStore } from '@/store/widgets-store';
+import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
+import { ManagePinnedFiltersButton } from '@/features/filters/pinned/ManagePinnedFiltersButton';
+import { ColumnSettingsButton } from '@/features/column-settings/ColumnSettingsButton';
+import { ValueGroupingsButton } from '@/features/value-groupings/ValueGroupingsButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
-import { WIDGET_IDS } from '@/features/dashboard/default-layouts';
+import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
-import { KpiCard } from '@/widgets/KpiCard';
-import { BarChartWidget } from '@/widgets/BarChart';
-import { LineChartWidget } from '@/widgets/LineChart';
-import { PieChartWidget } from '@/widgets/PieChart';
+import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { DataTable } from '@/widgets/DataTable';
+import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
+import type { WidgetConfig } from '@/types/widget';
 
 /**
- * Phase 5 dashboard shell: drag-and-drop grid layout, 4 themes,
- * privacy indicator, and persisted widget positions.
+ * Dashboard shell: collapsible sidebar for management tools,
+ * main area with filter bar + widget grid + data table.
  */
 export function App(): JSX.Element {
   const status = useDatasetStore((s) => s.status);
@@ -25,163 +29,238 @@ export function App(): JSX.Element {
   const filters = useDatasetStore((s) => s.filters);
   const activeEntry = activeId ? datasets.get(activeId) : undefined;
 
-  // Build specs from the active dataset's columns.
-  const specs = useMemo(() => {
+  const widgets = useWidgetsStore((s) => s.widgets);
+  const widgetsDatasetId = useWidgetsStore((s) => s.datasetId);
+  const loadForDataset = useWidgetsStore((s) => s.loadForDataset);
+  const addWidget = useWidgetsStore((s) => s.addWidget);
+  const removeWidget = useWidgetsStore((s) => s.removeWidget);
+  const clearWidgets = useWidgetsStore((s) => s.clear);
+  const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
+
+  const sidebarOpen = useUiStore((s) => s.sidebarOpen);
+
+  const [builderOpen, setBuilderOpen] = useState(false);
+
+  // Load / seed widgets when the active dataset changes.
+  useEffect(() => {
+    if (!activeEntry) {
+      clearWidgets();
+      return;
+    }
+    if (widgetsDatasetId !== activeEntry.id) {
+      void loadForDataset(activeEntry.id, activeEntry.columns);
+    }
+  }, [activeEntry, widgetsDatasetId, loadForDataset, clearWidgets]);
+
+  // Prime value groupings from Dexie once per active dataset so charts
+  // render with mapped labels even before the user opens the editor.
+  // Key on `activeId` (not `activeEntry`): setValueGroupings produces a
+  // fresh DatasetEntry reference for the same id, so depending on the
+  // whole entry would re-fire this effect after every save, read Dexie,
+  // call setValueGroupings again, and loop indefinitely.
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    void configDb.valueGroupings
+      .get(activeId)
+      .then((entry) => {
+        if (cancelled || !entry) return;
+        setValueGroupings(activeId, entry.groupings);
+      })
+      .catch((err: unknown) => {
+        console.warn('valueGroupings load failed', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, setValueGroupings]);
+
+  // Static table preview (not user-managed in Step 5).
+  const tableSpec = useMemo<QuerySpec | null>(() => {
     if (!activeEntry) return null;
-    const cols = activeEntry.columns;
-    const source = activeEntry.id;
-
-    const strCol = cols[0];
-    const countCol = cols[1] ?? cols[0];
-    if (!strCol || !countCol) return null;
-
-    const kpiSpec: QuerySpec = {
-      source,
-      filters,
-      groupBy: [],
-      metrics: [{ column: strCol.name, aggregation: 'count_distinct', alias: 'unique_groups' }],
-    };
-
-    const countSpec: QuerySpec = {
-      source,
-      filters,
-      groupBy: [],
-      metrics: [{ column: countCol.name, aggregation: 'count', alias: 'count' }],
-    };
-
-    const groupSpec: QuerySpec | null = strCol
-      ? {
-          source,
-          filters,
-          groupBy: [strCol.name],
-          metrics: [
-            { column: countCol.name, aggregation: 'count', alias: 'count' },
-          ],
-          limit: 10,
+    // Pass transforms for filtered columns so filter values (mapped labels
+    // like "İç Anadolu") match rows whose raw value is one of the sources.
+    const groupings = activeEntry.valueGroupings;
+    let transforms: QuerySpec['transforms'];
+    if (groupings) {
+      for (const f of filters) {
+        const t = groupings[f.column];
+        if (t) {
+          transforms ??= {};
+          transforms[f.column] = t;
         }
-      : null;
-
-    const tableSpec: QuerySpec = {
-      source,
+      }
+    }
+    const spec: QuerySpec = {
+      source: activeEntry.id,
       filters,
       groupBy: [],
       metrics: [],
       limit: 500,
     };
-
-    return { kpiSpec, countSpec, groupSpec, tableSpec };
+    if (transforms) spec.transforms = transforms;
+    return spec;
   }, [activeEntry, filters]);
 
+  const handleRemoveWidget = (id: string): void => {
+    void removeWidget(id);
+  };
+
+  const handleAddWidget = (cfg: WidgetConfig): void => {
+    void addWidget(cfg);
+  };
+
   return (
-    <div
-      className="min-h-screen max-w-7xl mx-auto px-4 py-4 sm:px-6"
-      style={{ transition: 'var(--transition-colors)' }}
-    >
-      {/* Header bar */}
-      <header className="flex items-center justify-between mb-5">
-        <div>
+    <div className="min-h-screen flex flex-col">
+      {/* Sidebar with all management tools */}
+      <Sidebar>
+        <SidebarSection title="Veri">
+          <UploadButton />
+          {status.kind === 'loading' && (
+            <div className="flex items-center gap-2 px-1">
+              <div className="spinner" aria-hidden />
+              <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                {status.fileName} yükleniyor…
+              </span>
+            </div>
+          )}
+          {status.kind === 'error' && (
+            <span
+              className="text-xs px-1"
+              style={{ color: 'var(--color-danger)' }}
+              role="alert"
+            >
+              {status.message}
+            </span>
+          )}
+        </SidebarSection>
+
+        {activeEntry && (
+          <>
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Widget">
+              <button
+                type="button"
+                onClick={() => setBuilderOpen(true)}
+                className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
+                style={{
+                  color: 'var(--color-accent)',
+                  border: '1px dashed var(--color-accent)',
+                }}
+              >
+                Widget Ekle
+              </button>
+            </SidebarSection>
+
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Filtre ayarları">
+              <ManagePinnedFiltersButton />
+            </SidebarSection>
+
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Veri ayarları">
+              <ColumnSettingsButton />
+              <ValueGroupingsButton />
+            </SidebarSection>
+          </>
+        )}
+
+        <div
+          className="my-1 border-t"
+          style={{ borderColor: 'var(--color-border)' }}
+        />
+
+        <SidebarSection title="Görünüm">
+          <ThemeSwitcher />
+        </SidebarSection>
+
+        <div className="mt-auto pt-3 pb-2 px-1">
+          <PrivacyIndicator />
+        </div>
+      </Sidebar>
+
+      {/* Main content area */}
+      <main
+        className={`flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 ${
+          sidebarOpen ? 'sm:ml-[280px]' : ''
+        }`}
+        style={{ transition: 'margin-left 0.25s ease' }}
+      >
+        {/* Compact header */}
+        <header className="flex items-center justify-between mb-4 pl-10">
           <h1
-            className="text-xl font-semibold"
+            className="text-lg font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            exceltochats
+            exceltocharts
           </h1>
-          <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-            Privacy-first BI — your data never leaves this browser.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PrivacyIndicator />
-          <ThemeSwitcher />
-        </div>
-      </header>
+        </header>
 
-      {/* Upload + status */}
-      <section className="mb-4 flex items-center gap-4">
-        <UploadButton />
-        {status.kind === 'loading' && (
-          <div className="flex items-center gap-2">
-            <div className="spinner" aria-hidden />
-            <span className="text-sm" style={{ color: 'var(--color-muted)' }}>
-              Parsing {status.fileName}…
-            </span>
+        {/* Widget dashboard */}
+        {activeEntry && tableSpec ? (
+          <div className="flex flex-col gap-3">
+            <FilterBar />
+            <DashboardGrid
+              datasetId={activeId}
+              widgets={widgets}
+              filters={filters}
+              onRemove={handleRemoveWidget}
+              footer={
+                <div className="w-full">
+                  <DataTable title="Data Preview" spec={tableSpec} />
+                </div>
+              }
+            />
           </div>
-        )}
-        {status.kind === 'error' && (
-          <span
-            className="text-sm"
-            style={{ color: 'var(--color-danger)' }}
-            role="alert"
-          >
-            {status.message}
-          </span>
-        )}
-      </section>
-
-      {/* Global filter bar */}
-      {activeEntry && (
-        <section className="mb-3">
-          <FilterBar />
-        </section>
-      )}
-
-      {/* Widget dashboard — hierarchical zones (KPI → charts → table) */}
-      {specs ? (
-        <DashboardGrid
-          datasetId={activeId}
-          kpi={
-            <>
-              <div key={WIDGET_IDS.kpiUnique} className="h-full">
-                <KpiCard
-                  title="Unique Categories"
-                  spec={specs.kpiSpec}
-                  label={`Count distinct of ${specs.kpiSpec.metrics[0]!.column}`}
-                />
+        ) : (
+          <section className="flex items-center justify-center h-[60vh]">
+            {status.kind === 'idle' && (
+              <div className="text-center">
+                <p
+                  className="text-sm mb-3"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  Başlamak için sol panelden bir CSV veya XLSX dosyası yükleyin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => useUiStore.getState().setSidebarOpen(true)}
+                  className="text-xs px-4 py-2 rounded-md text-white"
+                  style={{ background: 'var(--color-accent)' }}
+                >
+                  Paneli Aç
+                </button>
               </div>
-              <div key={WIDGET_IDS.kpiCount} className="h-full">
-                <KpiCard
-                  title="Row Count"
-                  spec={specs.countSpec}
-                  label="Total rows"
-                  format={(v) => Math.round(v).toLocaleString()}
-                />
-              </div>
-            </>
-          }
-          chart={
-            specs.groupSpec ? (
-              <>
-                <div key={WIDGET_IDS.barChart} className="h-full">
-                  <BarChartWidget title="Top Categories (Bar)" spec={specs.groupSpec} />
-                </div>
-                <div key={WIDGET_IDS.lineChart} className="h-full">
-                  <LineChartWidget title="Top Categories (Line)" spec={specs.groupSpec} />
-                </div>
-                <div key={WIDGET_IDS.pieChart} className="h-full">
-                  <PieChartWidget title="Distribution (Pie)" spec={specs.groupSpec} />
-                </div>
-              </>
-            ) : null
-          }
-          table={<DataTable title="Data Preview" spec={specs.tableSpec} />}
-        />
-      ) : (
-        <section>
-          {status.kind === 'idle' && (
-            <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-              Upload a CSV or XLSX file to get started.
-            </p>
-          )}
-          {status.kind === 'ready' && !specs && (
-            <p className="text-sm" style={{ color: 'var(--color-danger)' }}>
-              Could not generate dashboard preview (not enough columns).
-            </p>
-          )}
-        </section>
-      )}
+            )}
+          </section>
+        )}
+      </main>
 
       {/* Privacy detail modal */}
       <PrivacyModal />
+
+      {/* Query Builder modal */}
+      {activeEntry && (
+        <QueryBuilderModal
+          open={builderOpen}
+          onClose={() => setBuilderOpen(false)}
+          datasetId={activeEntry.id}
+          columns={activeEntry.columns}
+          onAdd={handleAddWidget}
+        />
+      )}
     </div>
   );
 }

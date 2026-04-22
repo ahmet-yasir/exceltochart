@@ -25,9 +25,6 @@ export function PrivacyModal(): JSX.Element | null {
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center"
       style={{ background: 'rgba(0, 0, 0, 0.5)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setOpen(false);
-      }}
       role="dialog"
       aria-modal
       aria-labelledby="privacy-modal-title"
@@ -48,7 +45,7 @@ export function PrivacyModal(): JSX.Element | null {
           style={{ color: 'var(--color-muted)' }}
           aria-label="Close privacy modal"
         >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+          <svg width="24" height="24" viewBox="0 0 18 18" fill="none" aria-hidden>
             <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </button>

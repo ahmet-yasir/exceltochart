@@ -22,3 +22,22 @@
 - **D-009** Phase 6 scope extended (Plan A): add **column type override** (manual type reclassification with format picker) and **value grouping** (categorical synonym mapping + numeric bucketing via `QuerySpec.bins`). Rationale: requested to close filter-UX gap without opening a dedicated phase; both features sit naturally alongside existing Smart Features (profiling + Query Builder). Value grouping is query-time only — source data is never mutated.
 
 - **D-010** Phase 6 scope further extended: add **multi-select distinct-value filter** UI for VARCHAR columns (Excel-style per-column popover with search + scrollable checkbox list). Backend already supports `in` / `not_in` operators; new work is a worker-side distinct-values query (TOP-N with total cardinality + server-side search fallback for high cardinality) plus a new `ColumnFilterPopover` component that produces a single `{ operator: 'in', value: [...] }` chip. Natural fit with value grouping — the checkbox list shows consolidated labels after synonym mapping is applied.
+
+## 2026-04-15
+
+- **D-011** `DataTable` page size reduced from 100 → 25. Rationale: 100 rows overflow typical widget height on the default grid layout; 25 keeps every page visible without scrolling inside the widget and matches common BI conventions.
+- **D-012** Multi-select filter chip label format: **numeric-only** — `"Üretici: 3"`, not `"Üretici: 3 selected"`. Rationale: locale-independent, shorter chip.
+- **D-013** Multi-select filter popover: **show a count badge next to each value** (Excel pivot style). Rationale: gives the user at-a-glance frequency so they can prioritise high-cardinality values before applying. The count already ships in the `distinctValues` RPC response — no extra round trip.
+- **D-014** Query Builder widgets use a **fixed metric alias `'metric'`** rather than deriving one from the column + aggregation. Rationale: every widget reads `spec.metrics[0].alias` already, a constant alias keeps the cache key stable across cosmetic retitling, and avoids needing to rewrite consumers when a column is renamed.
+- **D-015** Chart widgets built via the Query Builder auto-append `ORDER BY metric DESC`. Rationale: without an explicit sort, `LIMIT N` in DuckDB returns a non-deterministic top-N, which makes identical user selections render differently across reloads. KPIs are single-row so the sort is skipped there.
+
+## 2026-04-17
+
+- **D-016** Drill-down temporarily disabled. Chart click handlers removed from widget components; `useEChartsInstance` hook and `addFilter` with `source:'drilldown'` preserved in codebase. FilterBar hides drilldown chips and undo button. Rationale: user request to disable while UX is revised; code preserved for future re-enable.
+- **D-017** DateSlot open-ended range semantics: if only start date is set, emit `gte` filter; if only end date, emit `lte`; if both, emit `between`. Previously both were required. Rationale: user-requested flexible date filtering.
+- **D-018** Chart axis styling: shared `chart-axis-config.ts` provides theme-aware axis text colors (high-contrast for dark mode), `interval:0` + auto-45° rotation for x-axis labels, and ISO→DD.MM.YYYY date format on axes. Applied to BarChart, LineChart, PieChart.
+- **D-019** Brief scope extension approved: collapsible sidebar, per-chart settings, new chart types (grouped bar, multi-line), pie customization, per-chart notes, row count indicator. To be implemented in a later batch after (A) polish package.
+
+## 2026-04-21
+
+- **D-020** **Comparison Mode deferred to Phase 9.** User requested a toggle in the left sidebar ("Mod" başlığı) switching between **Normal Mode** and **Comparison Mode** (monthly / 3-month / 6-month / yearly comparison on a chosen date column). The two modes are **fully isolated** — each has its own widget set and its own pinned filters; switching modes swaps the entire dashboard. Data model sketch: `WidgetConfig` and `PinnedFilterRecord` gain `mode: 'normal' | 'compare'`; Dexie queries filter by mode; RGL layout persisted per mode. Filter integration is per-mode (comparison mode's filters don't leak into normal mode and vice versa). **Deferred because** Phase 6 still has type override + value grouping + Show SQL pending, and Phases 7–8 follow; Comparison Mode warrants a dedicated phase rather than being slotted mid-Phase-6. Revisit after Phase 8 as **Phase 9: Comparison Mode**.

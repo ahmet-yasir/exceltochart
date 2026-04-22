@@ -1,0 +1,504 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import type { WidgetConfig, ChartOptions, ColorPalette } from '@/types/widget';
+import type { DateBucket } from '@/types/query';
+import { AGGREGATION_LABELS, DEFAULT_DATE_BUCKET } from '@/engine/widget-spec';
+import { useDatasetStore } from '@/store/dataset-store';
+import { isDateType } from '@/features/filters/column-types';
+
+type WidgetSettingsModalProps = {
+  widget: WidgetConfig;
+  onSave: (patch: Partial<WidgetConfig>) => void;
+  onClose: () => void;
+};
+
+const PIE_LABEL_OPTIONS = [
+  { value: 'both', label: 'İsim + Değer + Yüzde' },
+  { value: 'name-value', label: 'İsim + Değer' },
+  { value: 'name-percent', label: 'İsim + Yüzde' },
+  { value: 'percent-value', label: 'Yüzde + Değer' },
+  { value: 'percent', label: 'Sadece Yüzde' },
+  { value: 'value', label: 'Sadece Değer' },
+  { value: 'name', label: 'Sadece İsim' },
+] as const;
+
+const PIE_POSITION_OPTIONS = [
+  { value: 'outside', label: 'Dışarıda' },
+  { value: 'inside', label: 'İçeride' },
+] as const;
+
+const PALETTE_OPTIONS: { value: ColorPalette; label: string }[] = [
+  { value: 'default', label: 'Varsayılan' },
+  { value: 'vibrant', label: 'Canlı' },
+  { value: 'pastel', label: 'Pastel' },
+  { value: 'cool', label: 'Soğuk' },
+  { value: 'warm', label: 'Sıcak' },
+  { value: 'mono', label: 'Tek Renk' },
+];
+
+const DATE_BUCKET_OPTIONS: { value: DateBucket; label: string }[] = [
+  { value: 'day', label: 'Gün' },
+  { value: 'month', label: 'Ay' },
+  { value: 'year', label: 'Yıl' },
+];
+
+/**
+ * Modal for editing an existing widget's settings:
+ * title, chart display options, note, and row limit.
+ */
+export function WidgetSettingsModal({
+  widget,
+  onSave,
+  onClose,
+}: WidgetSettingsModalProps): JSX.Element {
+  const [title, setTitle] = useState(widget.title);
+  const [limit, setLimit] = useState(widget.limit ?? 10);
+  const [note, setNote] = useState(widget.note ?? '');
+  const [opts, setOpts] = useState<ChartOptions>(widget.chartOptions ?? {});
+  const [mainLabel, setMainLabel] = useState(widget.metric.label ?? '');
+  const [extraLabels, setExtraLabels] = useState<string[]>(
+    (widget.extraMetrics ?? []).map((m) => m.label ?? ''),
+  );
+  const [dateBucket, setDateBucket] = useState<DateBucket>(
+    widget.dateBucket ?? DEFAULT_DATE_BUCKET,
+  );
+
+  // Look up groupBy column type to decide whether the date-bucket
+  // selector applies. Only DATE/TIMESTAMP columns get bucketing.
+  const groupBySqlType = useDatasetStore((s) => {
+    if (!widget.groupBy) return undefined;
+    const cols = s.datasets.get(widget.datasetId)?.columns;
+    return cols?.find((c) => c.name === widget.groupBy)?.sqlType;
+  });
+  const isTimeAxis = !!groupBySqlType && isDateType(groupBySqlType);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
+
+  const isChart = widget.kind !== 'kpi';
+  const isPie = widget.kind === 'pie';
+  const isLine = widget.kind === 'line';
+  const isBar = widget.kind === 'bar';
+
+  function handleSave(): void {
+    const patch: Partial<WidgetConfig> = { title };
+    if (isChart) {
+      patch.limit = limit;
+      patch.chartOptions = opts;
+      if (isTimeAxis) patch.dateBucket = dateBucket;
+    }
+    const trimmedMain = mainLabel.trim();
+    patch.metric = {
+      column: widget.metric.column,
+      aggregation: widget.metric.aggregation,
+      ...(trimmedMain ? { label: trimmedMain } : {}),
+    };
+    if (widget.extraMetrics && widget.extraMetrics.length > 0) {
+      patch.extraMetrics = widget.extraMetrics.map((em, i) => {
+        const trimmed = (extraLabels[i] ?? '').trim();
+        return {
+          column: em.column,
+          aggregation: em.aggregation,
+          ...(trimmed ? { label: trimmed } : {}),
+        };
+      });
+    }
+    patch.note = note.trim() || undefined;
+    onSave(patch);
+    onClose();
+  }
+
+  function updateOpt<K extends keyof ChartOptions>(key: K, val: ChartOptions[K]): void {
+    setOpts((prev) => ({ ...prev, [key]: val }));
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      style={{ background: 'rgba(0, 0, 0, 0.4)' }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Widget ayarları"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[80vh] overflow-y-auto"
+        style={{
+          background: 'var(--color-bg)',
+          border: '1px solid var(--color-border)',
+          color: 'var(--color-fg)',
+        }}
+      >
+        <header className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Widget Ayarları</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Kapat"
+            className="text-lg opacity-70 hover:opacity-100"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            ×
+          </button>
+        </header>
+
+        {/* Title */}
+        <Field label="Başlık">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full text-xs p-1.5 rounded"
+            style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+          />
+        </Field>
+
+        {/* Row limit — charts only */}
+        {isChart && (
+          <Field label="Satır limiti">
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={limit}
+              onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
+              className="w-full text-xs p-1.5 rounded"
+              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+            />
+          </Field>
+        )}
+
+        {/* Chart display options */}
+        {isChart && (
+          <>
+            <div
+              className="border-t pt-2 mt-1"
+              style={{ borderColor: 'var(--color-border)' }}
+            >
+              <h3
+                className="text-xs font-semibold mb-2"
+                style={{ color: 'var(--color-muted)' }}
+              >
+                Grafik Seçenekleri
+              </h3>
+            </div>
+
+            {(isBar || isLine) && (
+              <>
+                <Toggle
+                  label="X ekseni etiketleri"
+                  checked={opts.showXAxisLabels !== false}
+                  onChange={(v) => updateOpt('showXAxisLabels', v)}
+                />
+
+                <Toggle
+                  label="Y ekseni etiketleri"
+                  checked={opts.showYAxisLabels !== false}
+                  onChange={(v) => updateOpt('showYAxisLabels', v)}
+                />
+              </>
+            )}
+
+            <Toggle
+              label="Açıklama (legend)"
+              checked={opts.showLegend !== false}
+              onChange={(v) => updateOpt('showLegend', v)}
+            />
+
+            <Field label="Renk paleti">
+              <select
+                value={opts.colorPalette ?? 'default'}
+                onChange={(e) =>
+                  updateOpt('colorPalette', e.target.value as ColorPalette)
+                }
+                className="w-full text-xs p-1.5 rounded"
+                style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+              >
+                {PALETTE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            {(isBar || isLine) && (
+              <Field label="Eksen başlığı yazı boyutu (px)">
+                <input
+                  type="number"
+                  min={8}
+                  max={24}
+                  value={opts.axisTitleFontSize ?? 11}
+                  onChange={(e) =>
+                    updateOpt(
+                      'axisTitleFontSize',
+                      Math.max(8, Math.min(24, Number(e.target.value) || 11)),
+                    )
+                  }
+                  className="w-full text-xs p-1.5 rounded"
+                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                />
+                <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                  Sadece X ve Y eksen başlıklarına uygulanır
+                </span>
+              </Field>
+            )}
+
+            {isTimeAxis && !isPie && (
+              <Field label="Zaman sıklığı">
+                <select
+                  value={dateBucket}
+                  onChange={(e) => setDateBucket(e.target.value as DateBucket)}
+                  className="w-full text-xs p-1.5 rounded"
+                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                >
+                  {DATE_BUCKET_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                  Tarih kolonu için gruplama (varsayılan: ay)
+                </span>
+              </Field>
+            )}
+
+            {(isBar || isLine) && (
+              <Field label="X ekseni etiket açısı (°)">
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={opts.xAxisRotation ?? 0}
+                  onChange={(e) => updateOpt('xAxisRotation', Number(e.target.value) || 0)}
+                  className="w-full text-xs p-1.5 rounded"
+                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                />
+                <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                  0 = otomatik döndürme
+                </span>
+              </Field>
+            )}
+
+            {(isBar || isLine) && (
+              <>
+                <Field label="X ekseni başlığı">
+                  <input
+                    type="text"
+                    value={opts.xAxisTitle ?? ''}
+                    onChange={(e) => updateOpt('xAxisTitle', e.target.value)}
+                    placeholder={`örn. ${widget.groupBy ?? 'kategori'}`}
+                    className="w-full text-xs p-1.5 rounded"
+                    style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                  />
+                </Field>
+                <Field label="Y ekseni başlığı">
+                  <input
+                    type="text"
+                    value={opts.yAxisTitle ?? ''}
+                    onChange={(e) => updateOpt('yAxisTitle', e.target.value)}
+                    placeholder={`örn. ${AGGREGATION_LABELS[widget.metric.aggregation]} ${widget.metric.column}`}
+                    className="w-full text-xs p-1.5 rounded"
+                    style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                  />
+                </Field>
+              </>
+            )}
+
+            {isLine && (
+              <Toggle
+                label="Yumuşak çizgi"
+                checked={opts.smooth !== false}
+                onChange={(v) => updateOpt('smooth', v)}
+              />
+            )}
+
+            {isBar && (
+              <Toggle
+                label="Bar üstü değer etiketi"
+                checked={opts.showBarLabels === true}
+                onChange={(v) => updateOpt('showBarLabels', v)}
+              />
+            )}
+
+            {isPie && (
+              <>
+                <Field label="Etiket formatı">
+                  <select
+                    value={opts.pieLabelFormat ?? 'both'}
+                    onChange={(e) =>
+                      updateOpt('pieLabelFormat', e.target.value as ChartOptions['pieLabelFormat'])
+                    }
+                    className="w-full text-xs p-1.5 rounded"
+                    style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                  >
+                    {PIE_LABEL_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+
+                <Field label="Etiket konumu">
+                  <select
+                    value={opts.pieLabelPosition ?? 'outside'}
+                    onChange={(e) =>
+                      updateOpt('pieLabelPosition', e.target.value as ChartOptions['pieLabelPosition'])
+                    }
+                    className="w-full text-xs p-1.5 rounded"
+                    style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+                  >
+                    {PIE_POSITION_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+
+                <Toggle
+                  label="Donut (iç boşluk)"
+                  checked={opts.donut !== false}
+                  onChange={(v) => updateOpt('donut', v)}
+                />
+              </>
+            )}
+          </>
+        )}
+
+        {/* Series labels */}
+        <div
+          className="border-t pt-2 mt-1 flex flex-col gap-2"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
+          <h3
+            className="text-xs font-semibold"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            Seri Etiketleri
+          </h3>
+          <Field
+            label={`${AGGREGATION_LABELS[widget.metric.aggregation]} ${widget.metric.column}`}
+          >
+            <input
+              type="text"
+              value={mainLabel}
+              onChange={(e) => setMainLabel(e.target.value)}
+              placeholder="Özel etiket (boş bırakılırsa otomatik)"
+              className="w-full text-xs p-1.5 rounded"
+              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+            />
+          </Field>
+          {widget.extraMetrics?.map((em, i) => (
+            <Field
+              key={`${em.column}-${em.aggregation}-${i}`}
+              label={`${AGGREGATION_LABELS[em.aggregation]} ${em.column}`}
+            >
+              <input
+                type="text"
+                value={extraLabels[i] ?? ''}
+                onChange={(e) => {
+                  const next = [...extraLabels];
+                  next[i] = e.target.value;
+                  setExtraLabels(next);
+                }}
+                placeholder="Özel etiket (boş bırakılırsa otomatik)"
+                className="w-full text-xs p-1.5 rounded"
+                style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+              />
+            </Field>
+          ))}
+        </div>
+
+        {/* Note */}
+        <div
+          className="border-t pt-2 mt-1"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
+          <Field label="Not">
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={3}
+              placeholder="Grafik altına not ekleyin… (birden fazla satır desteklenir)"
+              className="w-full text-xs p-1.5 rounded resize-y"
+              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)', minHeight: '4.5rem' }}
+            />
+          </Field>
+        </div>
+
+        <div className="flex gap-2 justify-end pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs px-3 py-1.5 rounded"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            Vazgeç
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="text-xs px-3 py-1.5 rounded text-white"
+            style={{ background: 'var(--color-accent)' }}
+          >
+            Kaydet
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <label className="text-xs" style={{ color: 'var(--color-muted)' }}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}): JSX.Element {
+  return (
+    <label
+      className="flex items-center gap-2 text-xs cursor-pointer"
+      style={{ color: 'var(--color-fg)' }}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {label}
+    </label>
+  );
+}

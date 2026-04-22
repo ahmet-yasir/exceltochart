@@ -1,0 +1,59 @@
+import { useMemo, useState } from 'react';
+import { useDatasetStore } from '@/store/dataset-store';
+import { ColumnSettingsModal } from './ColumnSettingsModal';
+
+/**
+ * Sidebar entry point that opens {@link ColumnSettingsModal} for the
+ * active dataset. Reads columns and current override map from the store.
+ */
+export function ColumnSettingsButton(): JSX.Element | null {
+  const activeId = useDatasetStore((s) => s.activeDatasetId);
+  const datasets = useDatasetStore((s) => s.datasets);
+  const [open, setOpen] = useState(false);
+
+  const entry = useMemo(
+    () => (activeId ? datasets.get(activeId) : undefined),
+    [activeId, datasets],
+  );
+
+  if (!entry) return null;
+
+  const overrideCount = entry.overrides
+    ? Object.keys(entry.overrides).length
+    : 0;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2"
+        style={{
+          color: 'var(--color-accent)',
+          border: '1px dashed var(--color-accent)',
+        }}
+      >
+        <span>Sütun ayarları</span>
+        {overrideCount > 0 && (
+          <span
+            className="text-[10px] px-1.5 rounded"
+            style={{
+              background: 'var(--color-accent)',
+              color: 'var(--color-bg)',
+            }}
+          >
+            {overrideCount}
+          </span>
+        )}
+      </button>
+      {open && (
+        <ColumnSettingsModal
+          datasetId={entry.id}
+          columns={entry.columns}
+          current={entry.overrides ?? {}}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}

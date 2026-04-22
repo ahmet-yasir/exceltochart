@@ -5,10 +5,14 @@ import { WidgetContainer } from './WidgetContainer';
 type KpiCardProps = {
   title: string;
   spec: QuerySpec;
-  /** Optional label shown below the big number. */
-  label?: string;
   /** Format function for the metric value. Defaults to toLocaleString. */
   format?: (value: number) => string;
+  /** When provided, a × button in the header calls this. */
+  onRemove?: (() => void) | undefined;
+  /** When provided, a gear button in the header calls this. */
+  onSettings?: (() => void) | undefined;
+  /** Optional note shown below the value. */
+  note?: string | undefined;
 };
 
 /**
@@ -18,8 +22,10 @@ type KpiCardProps = {
 export function KpiCard({
   title,
   spec,
-  label,
   format = (v) => v.toLocaleString(),
+  onRemove,
+  onSettings,
+  note,
 }: KpiCardProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
 
@@ -28,7 +34,14 @@ export function KpiCard({
   const value = typeof raw === 'number' ? raw : Number(raw);
 
   return (
-    <WidgetContainer title={title} isLoading={isLoading} error={error}>
+    <WidgetContainer
+      title={title}
+      isLoading={isLoading}
+      error={error}
+      onRemove={onRemove}
+      onSettings={onSettings}
+      note={note}
+    >
       <div className="flex flex-col items-center justify-center h-full gap-1 p-4">
         {data ? (
           <>
@@ -38,14 +51,6 @@ export function KpiCard({
             >
               {Number.isFinite(value) ? format(value) : '—'}
             </span>
-            {label && (
-              <span
-                className="text-xs"
-                style={{ color: 'var(--color-muted)' }}
-              >
-                {label}
-              </span>
-            )}
           </>
         ) : (
           <span

@@ -1,0 +1,197 @@
+import type { WidgetConfig } from '@/types/widget';
+import type {
+  QuerySpec,
+  FilterExpression,
+  Aggregation,
+  ColumnTransform,
+  DateBucket,
+} from '@/types/query';
+import type { ColumnMeta } from '@/types/dataset';
+import { isDateType } from '@/features/filters/column-types';
+
+/** Fixed alias used for the single metric on every widget. */
+export const WIDGET_METRIC_ALIAS = 'metric';
+
+/** Default row limit for chart widgets when the user hasn't set one. */
+export const DEFAULT_CHART_LIMIT = 10;
+
+/** Default date bucket when the groupBy column is DATE/TIMESTAMP. */
+export const DEFAULT_DATE_BUCKET: DateBucket = 'month';
+
+/**
+ * Translate a user-editable `WidgetConfig` + the current global filter
+ * list into a `QuerySpec` that the engine can execute.
+ *
+ * KPI widgets have no groupBy and no limit.
+ * Chart widgets group by their `groupBy` column and are sorted by the
+ * primary metric descending so the top-N is deterministic — except when
+ * the groupBy is a DATE/TIMESTAMP, in which case the sort is by the
+ * groupBy column ascending (chronological order) and the worker is
+ * told to bucket the column via DATE_TRUNC.
+ *
+ * Bar and line widgets may include extra metrics for multi-series.
+ *
+ * `groupByColumnSqlType` is the DuckDB sqlType of `widget.groupBy`,
+ * looked up by the caller (typically the `Widget` dispatcher) from the
+ * dataset registry. Pass `undefined` for KPI widgets or when the column
+ * type isn't known yet — bucketing/chronological sort are simply
+ * skipped in that case.
+ */
+export function buildSpec(
+  widget: WidgetConfig,
+  filters: FilterExpression[],
+  groupByColumnSqlType?: string,
+  valueGroupings?: Record<string, ColumnTransform>,
+): QuerySpec {
+  const metric = {
+    column: widget.metric.column,
+    aggregation: widget.metric.aggregation,
+    alias: WIDGET_METRIC_ALIAS,
+  };
+
+  // Only include transforms that target a column referenced by this
+  // widget — irrelevant groupings would just inflate the cache key.
+  const relevantTransforms = pickRelevantTransforms(
+    widget,
+    filters,
+    valueGroupings,
+  );
+
+  if (widget.kind === 'kpi') {
+    const kpi: QuerySpec = {
+      source: widget.datasetId,
+      filters,
+      groupBy: [],
+      metrics: [metric],
+    };
+    if (relevantTransforms) kpi.transforms = relevantTransforms;
+    return kpi;
+  }
+
+  const metrics = [metric];
+
+  // Multi-series: append extra metrics with unique aliases.
+  if (widget.extraMetrics) {
+    for (let i = 0; i < widget.extraMetrics.length; i++) {
+      const em = widget.extraMetrics[i]!;
+      metrics.push({
+        column: em.column,
+        aggregation: em.aggregation,
+        alias: `metric_${i + 1}`,
+      });
+    }
+  }
+
+  const groupBy = widget.groupBy ? [widget.groupBy] : [];
+  const isTimeAxis =
+    !!widget.groupBy &&
+    !!groupByColumnSqlType &&
+    isDateType(groupByColumnSqlType);
+
+  const spec: QuerySpec = {
+    source: widget.datasetId,
+    filters,
+    groupBy,
+    metrics,
+    sort: isTimeAxis
+      ? [{ column: widget.groupBy!, direction: 'asc' }]
+      : [{ column: WIDGET_METRIC_ALIAS, direction: 'desc' }],
+    limit: widget.limit ?? DEFAULT_CHART_LIMIT,
+  };
+
+  if (isTimeAxis) {
+    spec.groupByBuckets = {
+      [widget.groupBy!]: widget.dateBucket ?? DEFAULT_DATE_BUCKET,
+    };
+  }
+
+  if (relevantTransforms) spec.transforms = relevantTransforms;
+
+  return spec;
+}
+
+/**
+ * Narrow the dataset-wide valueGroupings to the subset relevant for this
+ * widget — the groupBy column and any filtered column. Returns undefined
+ * when nothing applies so the QuerySpec stays slim and cache keys stable.
+ */
+function pickRelevantTransforms(
+  widget: WidgetConfig,
+  filters: FilterExpression[],
+  valueGroupings?: Record<string, ColumnTransform>,
+): Record<string, ColumnTransform> | undefined {
+  if (!valueGroupings) return undefined;
+  const keys = new Set<string>();
+  if (widget.groupBy) keys.add(widget.groupBy);
+  for (const f of filters) keys.add(f.column);
+  const out: Record<string, ColumnTransform> = {};
+  let any = false;
+  for (const k of keys) {
+    const t = valueGroupings[k];
+    if (t) {
+      out[k] = t;
+      any = true;
+    }
+  }
+  return any ? out : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Aggregation availability by column type
+// ---------------------------------------------------------------------------
+
+const NUMERIC_SQL_TYPES = [
+  'DOUBLE',
+  'BIGINT',
+  'INTEGER',
+  'FLOAT',
+  'DECIMAL',
+  'REAL',
+  'SMALLINT',
+  'TINYINT',
+  'HUGEINT',
+];
+
+const NUMERIC_AGGS: readonly Aggregation[] = [
+  'sum',
+  'avg',
+  'min',
+  'max',
+  'median',
+  'count',
+  'count_distinct',
+] as const;
+
+const NON_NUMERIC_AGGS: readonly Aggregation[] = [
+  'count',
+  'count_distinct',
+] as const;
+
+/** True when a DuckDB sqlType string corresponds to a numeric column. */
+export function isNumericSqlType(sqlType: string): boolean {
+  const u = sqlType.toUpperCase();
+  return NUMERIC_SQL_TYPES.some((t) => u.includes(t));
+}
+
+/**
+ * Return the set of aggregations valid for a column of the given type.
+ * Numeric columns get all aggregations; non-numeric are restricted to
+ * `count` / `count_distinct` (sum/avg on a VARCHAR is a SQL error).
+ */
+export function aggregationsForColumn(
+  column: ColumnMeta | undefined,
+): readonly Aggregation[] {
+  if (!column) return NON_NUMERIC_AGGS;
+  return isNumericSqlType(column.sqlType) ? NUMERIC_AGGS : NON_NUMERIC_AGGS;
+}
+
+/** Human-readable label for an aggregation (en). */
+export const AGGREGATION_LABELS: Record<Aggregation, string> = {
+  sum: 'Sum',
+  avg: 'Average',
+  min: 'Min',
+  max: 'Max',
+  median: 'Median',
+  count: 'Count',
+  count_distinct: 'Unique count',
+};

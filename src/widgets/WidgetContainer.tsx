@@ -58,6 +58,16 @@ type WidgetContainerProps = {
   error?: string | null;
   children: ReactNode;
   className?: string;
+  /** Show the drag handle in the title bar. Default: true. */
+  draggable?: boolean;
+  /** When provided, renders a × button in the title bar. */
+  onRemove?: (() => void) | undefined;
+  /** When provided, renders a settings gear button in the title bar. */
+  onSettings?: (() => void) | undefined;
+  /** Extra content rendered at the right side of the title bar (before action buttons). */
+  titleBarExtra?: ReactNode;
+  /** Optional note rendered as a footer below the widget body. */
+  note?: string | undefined;
 };
 
 /**
@@ -70,59 +80,122 @@ export function WidgetContainer({
   error,
   children,
   className = '',
+  draggable = true,
+  onRemove,
+  onSettings,
+  titleBarExtra,
+  note,
 }: WidgetContainerProps): JSX.Element {
+  const body = (
+    <WidgetErrorBoundary title={title}>
+      {error ? (
+        <div
+          className="flex items-center justify-center h-full p-4 text-sm"
+          style={{ color: 'var(--color-danger)' }}
+          role="alert"
+        >
+          {error}
+        </div>
+      ) : (
+        children
+      )}
+    </WidgetErrorBoundary>
+  );
+
   return (
     <section
-      className={`relative flex flex-col rounded-lg border overflow-hidden ${className}`}
+      className={`relative flex flex-col h-full rounded-lg border overflow-hidden ${className}`}
       style={{
         background: 'var(--color-bg)',
         borderColor: 'var(--color-border)',
       }}
     >
-      {/* Title bar */}
-      <header
-        className="flex items-center gap-2 px-3 py-2 text-sm font-medium border-b shrink-0"
-        style={{
-          background: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
-          color: 'var(--color-fg)',
-        }}
-      >
-        {/* Drag handle — react-grid-layout grabs this */}
-        <span
-          className="widget-drag-handle flex items-center shrink-0"
-          style={{ cursor: 'grab', color: 'var(--color-muted)' }}
-          aria-label="Drag to reorder"
+        {/* Title bar */}
+        <header
+          className="flex items-center gap-2 px-3 py-2 text-sm font-medium border-b shrink-0"
+          style={{
+            background: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+            color: 'var(--color-fg)',
+          }}
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
-            <circle cx="4" cy="3" r="1.2" />
-            <circle cx="10" cy="3" r="1.2" />
-            <circle cx="4" cy="7" r="1.2" />
-            <circle cx="10" cy="7" r="1.2" />
-            <circle cx="4" cy="11" r="1.2" />
-            <circle cx="10" cy="11" r="1.2" />
-          </svg>
-        </span>
-        <span className="truncate">{title}</span>
-      </header>
-
-      {/* Body */}
-      <div className="relative flex-1 min-h-0">
-        <WidgetErrorBoundary title={title}>
-          {error ? (
-            <div
-              className="flex items-center justify-center h-full p-4 text-sm"
-              style={{ color: 'var(--color-danger)' }}
-              role="alert"
+          {draggable && (
+            <span
+              className="widget-drag-handle flex items-center shrink-0"
+              style={{ cursor: 'grab', color: 'var(--color-muted)' }}
+              aria-label="Drag to reorder"
             >
-              {error}
-            </div>
-          ) : (
-            children
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+                <circle cx="4" cy="3" r="1.2" />
+                <circle cx="10" cy="3" r="1.2" />
+                <circle cx="4" cy="7" r="1.2" />
+                <circle cx="10" cy="7" r="1.2" />
+                <circle cx="4" cy="11" r="1.2" />
+                <circle cx="10" cy="11" r="1.2" />
+              </svg>
+            </span>
           )}
-        </WidgetErrorBoundary>
-        {isLoading && <LoadingOverlay />}
-      </div>
-    </section>
+          <span className="truncate flex-1">{title}</span>
+          {titleBarExtra}
+          {onSettings && (
+            <button
+              type="button"
+              onClick={onSettings}
+              aria-label="Ayarlar"
+              title="Ayarlar"
+              className="shrink-0 flex items-center justify-center w-6 h-6 rounded hover:opacity-80"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+                {/* Sliders / adjustments — clearer than a small gear */}
+                <line x1="2" y1="4" x2="14" y2="4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <circle cx="10.5" cy="4" r="1.7" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5" />
+                <line x1="2" y1="8" x2="14" y2="8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <circle cx="5" cy="8" r="1.7" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5" />
+                <line x1="2" y1="12" x2="14" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <circle cx="10.5" cy="12" r="1.7" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+          )}
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`Remove ${title}`}
+              className="shrink-0 flex items-center justify-center w-5 h-5 rounded hover:opacity-80"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                <path
+                  d="M2 2 L10 10 M10 2 L2 10"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          )}
+        </header>
+
+        <div className="relative flex-1 min-h-0">
+          {body}
+          {isLoading && <LoadingOverlay />}
+        </div>
+
+        {note && (
+          <footer
+            className="px-3 py-1.5 text-xs border-t shrink-0 italic leading-snug"
+            style={{
+              background: 'var(--color-surface)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-muted)',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {note}
+          </footer>
+        )}
+      </section>
   );
 }
