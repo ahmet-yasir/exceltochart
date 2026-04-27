@@ -84,6 +84,7 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     if (widget.kind === 'bar') {
       return (
         <BarChartWidget
+          widgetId={widget.id}
           title={widget.title}
           spec={spec}
           onRemove={handleRemove}
@@ -98,6 +99,7 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     if (widget.kind === 'line') {
       return (
         <LineChartWidget
+          widgetId={widget.id}
           title={widget.title}
           spec={spec}
           onRemove={handleRemove}
@@ -111,6 +113,7 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     }
     return (
       <PieChartWidget
+        widgetId={widget.id}
         title={widget.title}
         spec={spec}
         onRemove={handleRemove}
