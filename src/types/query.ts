@@ -149,12 +149,56 @@ export type DistinctValuesResult = {
  * Arguments for the export RPCs (`getExportRowCount`, `exportFilteredRows`).
  * Filters and transforms mirror the `QuerySpec` shape so the export view
  * matches what the user is currently looking at.
+ *
+ * `getExportRowCount` only uses `datasetId` + `filters` + `transforms`; the
+ * extra fields (`visibleColumns`, `widgets`, `chartImages`) are consumed by
+ * `exportFilteredRows` to drive the multi-sheet workbook layout.
  */
 export type ExportRequest = {
   datasetId: string;
   filters: FilterExpression[];
   /** Per-column value transforms (synonym maps + numeric bins). */
   transforms?: Record<string, ColumnTransform>;
+  /**
+   * Names of the columns to project on sheet 1, in display order. Hidden
+   * columns are simply omitted. When undefined, the worker falls back to
+   * the dataset's full column list.
+   */
+  visibleColumns?: string[];
+  /** Chart widgets to render on sheets 2 + 3 (KPIs are skipped). */
+  widgets?: WidgetExportSpec[];
+  /**
+   * Chart PNG snapshots keyed by widget id. Sheet 3 embeds whichever
+   * widgets have an entry — taken on the main thread because ECharts
+   * lives in the DOM.
+   */
+  chartImages?: Record<string, ChartImage>;
+};
+
+/**
+ * Description of a single chart widget for the export pipeline. The worker
+ * runs `spec` to produce sheet 2 rows and uses `seriesNames` / `groupBy*`
+ * to build a readable header above each block.
+ */
+export type WidgetExportSpec = {
+  id: string;
+  title: string;
+  kind: 'bar' | 'line' | 'pie';
+  spec: QuerySpec;
+  /** alias → display label, e.g. `{ metric: 'Sum revenue' }`. */
+  seriesNames: Record<string, string>;
+  /** Name of the group-by column (always set for chart widgets). */
+  groupByColumn: string;
+  /** SQL type of the group-by column, used for date formatting. */
+  groupByColumnSqlType?: string;
+};
+
+/** A snapshotted ECharts widget, packaged for sheet-3 image embed. */
+export type ChartImage = {
+  /** PNG data URL like `data:image/png;base64,…`. */
+  dataUrl: string;
+  width: number;
+  height: number;
 };
 
 /** Cheap row-count probe used to gate large exports before building. */

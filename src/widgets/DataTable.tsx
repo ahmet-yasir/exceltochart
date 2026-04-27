@@ -12,8 +12,17 @@ import {
 import type { QuerySpec, QueryResultRow } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { WidgetContainer } from './WidgetContainer';
+
+/**
+ * Stable reference for the "no visibility set yet" case. Returning a fresh
+ * `{}` from the Zustand selector trips React 18's useSyncExternalStore
+ * cached-snapshot check and throws "The result of getSnapshot should be
+ * cached to avoid an infinite loop".
+ */
+const EMPTY_VISIBILITY: VisibilityState = Object.freeze({});
 
 type DataTableProps = {
   title: string;
@@ -57,7 +66,10 @@ function isDateType(sqlType: string): boolean {
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const columnVisibility = useTableVisibilityStore(
+    (s) => s.visibility[spec.source] ?? EMPTY_VISIBILITY,
+  );
+  const setVisibility = useTableVisibilityStore((s) => s.setVisibility);
 
   const datasetColumns = useDatasetStore(
     (s) => s.datasets.get(spec.source)?.columns,
@@ -95,7 +107,11 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
     columns,
     state: { sorting, columnVisibility },
     onSortingChange: setSorting,
-    onColumnVisibilityChange: setColumnVisibility,
+    onColumnVisibilityChange: (updater) => {
+      const next =
+        typeof updater === 'function' ? updater(columnVisibility) : updater;
+      setVisibility(spec.source, next);
+    },
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),

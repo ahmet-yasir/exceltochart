@@ -41,6 +41,10 @@ import { buildOverrideExpr } from '@/engine/column-overrides';
 import { buildTransformExpr } from '@/engine/value-transforms';
 import { escId, buildCondition } from '@/engine/sql-utils';
 import { buildExportSql, buildExportCountSql } from '@/engine/export-sql';
+import {
+  buildExportWorkbook,
+  type WidgetExportData,
+} from '@/engine/build-export-workbook';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -770,7 +774,8 @@ const api: QueryWorkerApi = {
     return { rowCount };
   },
 
-  async exportFilteredRows({ datasetId, filters, transforms }) {
+  async exportFilteredRows(req) {
+    const { datasetId, filters, transforms } = req;
     const h = await ensureDuckDb();
 
     // Hard cap check — match Excel's own .xlsx row limit (D-023).
@@ -795,43 +800,58 @@ const api: QueryWorkerApi = {
       );
     }
 
-    // Read the dataset's column list so the export preserves source order.
+    // Read the dataset's full column list so we can validate the visible
+    // subset and fall back to the full schema when none was passed.
     const schema = await h.conn.query(`DESCRIBE ${escId(datasetId)}`);
-    const columns = schema.toArray().map((row) => {
+    const allColumns: string[] = [];
+    const columnTypes: Record<string, string> = {};
+    for (const row of schema.toArray()) {
       const json = row.toJSON() as Record<string, unknown>;
-      return String(json.column_name ?? '');
-    });
+      const name = String(json.column_name ?? '');
+      allColumns.push(name);
+      columnTypes[name] = String(json.column_type ?? '');
+    }
 
-    const sql = buildExportSql({
+    const requestedVisible = req.visibleColumns;
+    const visibleColumns =
+      requestedVisible && requestedVisible.length > 0
+        ? requestedVisible.filter((c) => allColumns.includes(c))
+        : allColumns;
+
+    // Sheet 1 — filtered table data, projected to visible columns only.
+    const sheet1Sql = buildExportSql({
       source: datasetId,
-      columns,
+      columns: visibleColumns,
       filters,
       ...(transforms ? { transforms } : {}),
     });
-    const result = await h.conn.query(sql);
+    const result = await h.conn.query(sheet1Sql);
 
-    const aoa: unknown[][] = [columns];
+    const tableRows: unknown[][] = [];
     for (const arrowRow of result.toArray()) {
       const json = arrowRow.toJSON() as Record<string, unknown>;
       const cells: unknown[] = [];
-      for (const col of columns) {
+      for (const col of visibleColumns) {
         let v = json[col];
         if (typeof v === 'bigint') v = Number(v);
         cells.push(v ?? null);
       }
-      aoa.push(cells);
+      tableRows.push(cells);
     }
 
-    const sheet = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, sheet, 'Veri');
-    const u8 = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as Uint8Array;
-    // Slice to a tightly-sized ArrayBuffer so we can transfer ownership
-    // (avoids a 50 MB structured-clone copy on the way back to the main thread).
-    const buffer = u8.buffer.slice(
-      u8.byteOffset,
-      u8.byteOffset + u8.byteLength,
-    ) as ArrayBuffer;
+    // Sheet 2 — per-widget aggregated data. Reuses the worker's cached
+    // query path so a chart that's already on screen is a free hit.
+    const widgetData: WidgetExportData[] = [];
+    for (const w of req.widgets ?? []) {
+      const qr = await executeQueryInner(h, w.spec);
+      widgetData.push({ widget: w, rows: qr.rows });
+    }
+
+    const buffer = await buildExportWorkbook({
+      table: { columns: visibleColumns, rows: tableRows, columnTypes },
+      widgetData,
+      chartImages: req.chartImages ?? {},
+    });
 
     return Comlink.transfer({ rowCount, buffer }, [buffer]);
   },

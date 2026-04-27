@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useWidgetsStore } from '@/store/widgets-store';
+import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { getQueryWorker } from '@/engine/worker-client';
-import type { ExportRequest } from '@/types/query';
+import { buildSpec, AGGREGATION_LABELS } from '@/engine/widget-spec';
+import { listCharts } from './chart-registry';
+import type {
+  ChartImage,
+  ExportRequest,
+  WidgetExportSpec,
+} from '@/types/query';
+import type { WidgetConfig, WidgetKind } from '@/types/widget';
 
 /**
  * Excel export trigger. Two visual variants:
@@ -9,14 +18,19 @@ import type { ExportRequest } from '@/types/query';
  *  - `compact`  — chip-sized button for placement in widget title bars
  *                 (errors fall back to `window.alert`).
  *
- * Both variants do the same thing: probe row count, gate above 1M (D-023),
- * confirm above 500k, then download a worker-built XLSX of the active
- * dataset under the current global filters with value transforms applied.
+ * Builds a 3-sheet workbook:
+ *   1. *Veri* — the dashboard table's filtered rows, only the columns the
+ *      user has left visible.
+ *   2. *Grafik Verisi* — per-chart aggregated data block (one block per
+ *      bar/line/pie widget).
+ *   3. *Grafikler* — PNG snapshots of each chart (taken on the main thread
+ *      because ECharts lives in the DOM), embedded as images.
  */
 type Variant = 'sidebar' | 'compact';
 
 const WARN_THRESHOLD = 500_000;
 const HARD_LIMIT = 1_000_000;
+const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
 
 export function ExcelExportButton({
   variant = 'sidebar',
@@ -38,7 +52,7 @@ export function ExcelExportButton({
     setBusy(true);
     try {
       const transforms = entry.valueGroupings;
-      const req: ExportRequest = {
+      const baseReq: ExportRequest = {
         datasetId: activeId,
         filters,
         ...(transforms && Object.keys(transforms).length > 0
@@ -47,7 +61,7 @@ export function ExcelExportButton({
       };
 
       const api = getQueryWorker();
-      const { rowCount } = await api.getExportRowCount(req);
+      const { rowCount } = await api.getExportRowCount(baseReq);
 
       if (rowCount === 0) {
         showError('Aktarılacak satır yok.');
@@ -66,6 +80,17 @@ export function ExcelExportButton({
         if (!ok) return;
       }
 
+      const visibleColumns = pickVisibleColumns(activeId, entry.columns.map((c) => c.name));
+      const widgetSpecs = buildWidgetExportSpecs(activeId);
+      const chartImages = snapshotChartImages();
+
+      const req: ExportRequest = {
+        ...baseReq,
+        visibleColumns,
+        widgets: widgetSpecs,
+        chartImages,
+      };
+
       const { buffer } = await api.exportFilteredRows(req);
       triggerDownload(buffer, entry.fileName);
     } catch (err) {
@@ -78,7 +103,6 @@ export function ExcelExportButton({
 
   function showError(msg: string): void {
     if (variant === 'compact') {
-      // Compact variant has no inline space for an error message.
       window.alert(msg);
     } else {
       setError(msg);
@@ -131,6 +155,99 @@ export function ExcelExportButton({
   );
 }
 
+/**
+ * Return the dataset's column names in display order with hidden columns
+ * (per the table visibility store) filtered out.
+ */
+function pickVisibleColumns(datasetId: string, all: string[]): string[] {
+  const vis = useTableVisibilityStore.getState().visibility[datasetId] ?? {};
+  return all.filter((name) => vis[name] !== false);
+}
+
+/**
+ * Translate the dataset's chart widgets (bar/line/pie) into the spec shape
+ * the worker uses for sheet 2. KPI widgets are skipped — they have no
+ * group-by and don't belong on the chart-data sheet.
+ */
+function buildWidgetExportSpecs(datasetId: string): WidgetExportSpec[] {
+  const widgetsState = useWidgetsStore.getState();
+  if (widgetsState.datasetId !== datasetId) return [];
+
+  const datasetEntry = useDatasetStore.getState().datasets.get(datasetId);
+  if (!datasetEntry) return [];
+  const filters = useDatasetStore.getState().filters;
+
+  const out: WidgetExportSpec[] = [];
+  for (const w of widgetsState.widgets) {
+    if (!CHART_KINDS.has(w.kind) || !w.groupBy) continue;
+    const groupByColumnSqlType = datasetEntry.columns.find(
+      (c) => c.name === w.groupBy,
+    )?.sqlType;
+    const spec = buildSpec(
+      w,
+      filters,
+      groupByColumnSqlType,
+      datasetEntry.valueGroupings,
+    );
+    const item: WidgetExportSpec = {
+      id: w.id,
+      title: w.title,
+      kind: w.kind as 'bar' | 'line' | 'pie',
+      spec,
+      seriesNames: buildSeriesNames(w),
+      groupByColumn: w.groupBy,
+    };
+    if (groupByColumnSqlType) item.groupByColumnSqlType = groupByColumnSqlType;
+    out.push(item);
+  }
+  return out;
+}
+
+function buildSeriesNames(w: WidgetConfig): Record<string, string> {
+  const labelOf = (m: {
+    aggregation: keyof typeof AGGREGATION_LABELS;
+    column: string;
+    label?: string;
+  }): string => m.label?.trim() || `${AGGREGATION_LABELS[m.aggregation]} ${m.column}`;
+  const out: Record<string, string> = { metric: labelOf(w.metric) };
+  w.extraMetrics?.forEach((em, i) => {
+    out[`metric_${i + 1}`] = labelOf(em);
+  });
+  return out;
+}
+
+/**
+ * Snapshot every registered ECharts instance to a base64 PNG. Charts that
+ * haven't mounted yet (e.g. inside a still-loading widget) are skipped.
+ */
+function snapshotChartImages(): Record<string, ChartImage> {
+  const bg = readCssVar('--color-bg', '#ffffff');
+  const out: Record<string, ChartImage> = {};
+  for (const c of listCharts()) {
+    const inst = c.getInstance();
+    if (!inst) continue;
+    const dataUrl = inst.getDataURL({
+      type: 'png',
+      pixelRatio: 1.5,
+      backgroundColor: bg,
+    });
+    out[c.id] = {
+      dataUrl,
+      width: inst.getWidth(),
+      height: inst.getHeight(),
+    };
+  }
+  return out;
+}
+
+function readCssVar(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  const v = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  return v.length > 0 ? v : fallback;
+}
+
 function triggerDownload(buffer: ArrayBuffer, sourceFileName: string): void {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
   const base = sourceFileName.replace(/\.[^.]+$/, '') || 'dashboard';
@@ -140,7 +257,7 @@ function triggerDownload(buffer: ArrayBuffer, sourceFileName: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${base}-filtered-${stamp}.xlsx`;
+  a.download = `${base}-dashboard-${stamp}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
