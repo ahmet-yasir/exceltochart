@@ -1,0 +1,163 @@
+import { useRef, useState, type ChangeEvent } from 'react';
+import { useDatasetStore } from '@/store/dataset-store';
+import { useWidgetsStore } from '@/store/widgets-store';
+import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
+import { useImportConfigStore } from '@/store/import-config-store';
+import type { DashboardConfig } from '@/types/dashboard-config';
+import { configDb } from '@/persistence/config-db';
+import { getQueryWorker } from '@/engine/worker-client';
+import { downloadJson, exportDashboard } from './apply';
+import { parseConfig } from './import-config';
+import { ImportReviewModal } from './ImportReviewModal';
+
+/**
+ * Sidebar pair: export the current dashboard to a JSON file,
+ * import a JSON file into the current dataset (via review modal).
+ */
+export function SaveLoadButtons(): JSX.Element | null {
+  const activeId = useDatasetStore((s) => s.activeDatasetId);
+  const datasets = useDatasetStore((s) => s.datasets);
+  const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
+  const applyOverrides = useDatasetStore((s) => s.applyOverrides);
+  const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
+  const widgets = useWidgetsStore((s) => s.widgets);
+  const loadWidgets = useWidgetsStore((s) => s.loadForDataset);
+  const pinnedColumns = usePinnedFiltersStore((s) => s.columns);
+  const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState<DashboardConfig | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const entry = activeId ? datasets.get(activeId) : undefined;
+  if (!entry || !activeId) return null;
+
+  async function handleExport(): Promise<void> {
+    if (!entry || !activeId) return;
+    try {
+      const { json } = await exportDashboard({
+        datasetId: activeId,
+        currentColumns: entry.columns,
+        widgets,
+        pinnedFilters: pinnedColumns,
+        columnOverrides: entry.overrides ?? {},
+        valueGroupings: entry.valueGroupings ?? {},
+      });
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      downloadJson(`dashboard-${stamp}.json`, json);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
+      setError(`Dışa aktarma başarısız: ${msg}`);
+    }
+  }
+
+  async function handleFilePicked(
+    e: ChangeEvent<HTMLInputElement>,
+  ): Promise<void> {
+    const file = e.target.files?.[0];
+    // Reset input so the same file can be re-selected if the user cancels.
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    try {
+      const text = await file.text();
+      const config = parseConfig(text);
+      setImporting(config);
+      // Store configuration so 'Eşleşmeleri kontrol et' can reopen later.
+      useImportConfigStore.getState().setLastConfig(config);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
+      setError(msg);
+    }
+  }
+
+  async function handleImported(): Promise<void> {
+    if (!entry || !activeId) return;
+    // Reload everything that changed: widgets store, pinned filters
+    // store, column overrides (typed view rebuild), and the
+    // value-groupings slice on the dataset entry.
+    await loadWidgets(activeId, entry.columns);
+    await loadPinned(activeId, {});
+    // Apply imported column overrides — this rebuilds the typed view so
+    // column types match what the exported config expects. Without this,
+    // value groupings on override-dependent columns silently fail.
+    try {
+      const co = await configDb.columnOverrides.get(activeId);
+      if (co && Object.keys(co.overrides).length > 0) {
+        const api = getQueryWorker();
+        const preview = await api.applyColumnOverrides(activeId, co.overrides);
+        applyOverrides(activeId, preview, co.overrides);
+        // Background re-profile (mirrors UploadButton pattern).
+        api
+          .profileDataset(activeId)
+          .then((profile) => setDatasetProfile(activeId, profile))
+          .catch((err: unknown) => {
+            console.warn('profileDataset (post-import override) failed', err);
+          });
+      }
+    } catch (err) {
+      console.warn('columnOverrides import-apply failed', err);
+    }
+    // Re-pull value groupings from Dexie (see App.tsx for the same pattern).
+    try {
+      const vg = await configDb.valueGroupings.get(activeId);
+      setValueGroupings(activeId, vg?.groupings ?? {});
+    } catch {
+      setValueGroupings(activeId, {});
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void handleExport()}
+        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
+        style={{
+          color: 'var(--color-accent)',
+          border: '1px dashed var(--color-accent)',
+        }}
+      >
+        Panoyu dışa aktar (.json)
+      </button>
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
+        style={{
+          color: 'var(--color-accent)',
+          border: '1px dashed var(--color-accent)',
+        }}
+      >
+        Panoyu içe aktar (.json)
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => void handleFilePicked(e)}
+      />
+      {error && (
+        <span
+          className="text-[11px] px-1"
+          style={{ color: 'var(--color-danger, #ef4444)' }}
+          role="alert"
+        >
+          {error}
+        </span>
+      )}
+
+      {importing && (
+        <ImportReviewModal
+          open
+          onClose={() => setImporting(null)}
+          config={importing}
+          targetDatasetId={activeId}
+          currentColumns={entry.columns}
+          onImported={() => void handleImported()}
+        />
+      )}
+    </>
+  );
+}

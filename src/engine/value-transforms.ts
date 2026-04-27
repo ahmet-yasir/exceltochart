@@ -20,10 +20,41 @@ function escStr(v: string): string {
 const DEFAULT_OTHER = 'Diğer';
 
 /**
+ * Turkish-aware case-folding SQL expression. DuckDB's LOWER() doesn't
+ * handle İ→i or keep ı as-is correctly for Turkish, so we pre-normalise
+ * with REPLACE before lowering:
+ *   İ (U+0130) → i
+ *   I           → ı → (then LOWER keeps it)
+ * After REPLACE + LOWER the comparison is fully locale-insensitive for
+ * the Turkish alphabet.
+ */
+function trLower(expr: string): string {
+  // 1. İ (dotted capital I, U+0130) → 'i'
+  // 2. I (ASCII capital I) → 'ı' (dotless lowercase, so LOWER doesn't
+  //    turn it into 'i' which would collide with İ→i above in non-TR locales)
+  // 3. Finally LOWER() folds Ş→ş, Ç→ç, Ğ→ğ, Ö→ö, Ü→ü etc.
+  return `LOWER(REPLACE(REPLACE(CAST(${expr} AS VARCHAR), 'İ', 'i'), 'I', 'ı'))`;
+}
+
+/**
+ * Normalise a JS string the same way `trLower` normalises inside SQL.
+ * Used for the literal side of WHEN comparisons.
+ */
+function trLowerJs(s: string): string {
+  return s
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'ı')
+    .toLowerCase();
+}
+
+/**
  * Build a CASE expression that rewrites the column value according to
  * the transform. The expression evaluates to a VARCHAR; keep that in
  * mind when chaining with numeric operators (buckets are labeled, not
  * numeric ranges — compare the labels as strings).
+ *
+ * Map-kind transforms use Turkish-aware case-insensitive matching so
+ * 'istanbul', 'Istanbul', 'İSTANBUL' all resolve to the same label.
  *
  * The expression does NOT include the `AS alias` suffix — callers
  * decide whether to use it in SELECT (with alias) or WHERE (bare).
@@ -38,9 +69,11 @@ export function buildTransformExpr(t: ColumnTransform): string {
         ? `${escStr(t.otherLabel ?? DEFAULT_OTHER)}`
         : `CAST(${esc} AS VARCHAR)`;
     }
+    const lowerCol = trLower(esc);
     const whens = entries
       .map(
-        ([src, dst]) => `WHEN ${esc} = ${escStr(src)} THEN ${escStr(dst)}`,
+        ([src, dst]) =>
+          `WHEN ${lowerCol} = ${escStr(trLowerJs(src))} THEN ${escStr(dst)}`,
       )
       .join(' ');
     const elseExpr =

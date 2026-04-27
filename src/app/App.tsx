@@ -6,7 +6,11 @@ import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
 import { ManagePinnedFiltersButton } from '@/features/filters/pinned/ManagePinnedFiltersButton';
 import { ColumnSettingsButton } from '@/features/column-settings/ColumnSettingsButton';
+import { ColumnMatchCheckButton } from '@/features/column-settings/ColumnMatchCheckButton';
 import { ValueGroupingsButton } from '@/features/value-groupings/ValueGroupingsButton';
+import { SaveLoadButtons } from '@/features/save-load/SaveLoadButtons';
+import { ExcelExportButton } from '@/features/export/ExcelExportButton';
+import { DashboardPdfButton } from '@/features/export/DashboardPdfButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
 import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
@@ -173,6 +177,18 @@ export function App(): JSX.Element {
             <SidebarSection title="Veri ayarları">
               <ColumnSettingsButton />
               <ValueGroupingsButton />
+            </SidebarSection>
+
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
+            <SidebarSection title="Pano">
+              <SaveLoadButtons />
+              <ExcelExportButton />
+              <DashboardPdfButton />
+              <ColumnMatchCheckButton />
             </SidebarSection>
           </>
         )}

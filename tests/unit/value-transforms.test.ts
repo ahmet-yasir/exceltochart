@@ -9,9 +9,11 @@ describe('buildTransformExpr — map', () => {
       mapping: { ist: 'Istanbul', istanbul: 'Istanbul', izm: 'Izmir' },
       fallback: 'as_is',
     });
-    expect(sql).toContain(`WHEN "city" = 'ist' THEN 'Istanbul'`);
-    expect(sql).toContain(`WHEN "city" = 'istanbul' THEN 'Istanbul'`);
-    expect(sql).toContain(`WHEN "city" = 'izm' THEN 'Izmir'`);
+    // The LHS of every WHEN is the Turkish-aware case-folded column expression,
+    // and the source key is lowercased the same way before quoting.
+    expect(sql).toContain(`= 'ist' THEN 'Istanbul'`);
+    expect(sql).toContain(`= 'istanbul' THEN 'Istanbul'`);
+    expect(sql).toContain(`= 'izm' THEN 'Izmir'`);
     expect(sql).toContain(`ELSE CAST("city" AS VARCHAR) END`);
     expect(sql.startsWith('CASE ')).toBe(true);
   });
@@ -25,7 +27,9 @@ describe('buildTransformExpr — map', () => {
       otherLabel: 'Other',
     });
     expect(sql).toContain(`ELSE 'Other' END`);
-    expect(sql).not.toContain('CAST');
+    // No CAST in the ELSE branch (it's a literal); the WHEN comparator
+    // legitimately wraps the column in CAST AS VARCHAR for case folding.
+    expect(sql).not.toContain(`ELSE CAST`);
   });
 
   it('defaults the other label to "Diğer"', () => {
@@ -46,7 +50,10 @@ describe('buildTransformExpr — map', () => {
       fallback: 'as_is',
     });
     expect(sql).toContain(`"weird""col"`);
-    expect(sql).toContain(`'O''Brien'`);
+    // The source key is case-folded (lowercased) before quoting so the
+    // WHEN comparison is locale-insensitive — single quotes still doubled.
+    expect(sql).toContain(`'o''brien'`);
+    // Destination label is preserved verbatim apart from quote-escaping.
     expect(sql).toContain(`'O''Brien Inc'`);
   });
 

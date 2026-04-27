@@ -5,6 +5,8 @@ import type { ChartOptions } from '@/types/widget';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { useEChartsInstance } from '@/hooks/useEChartsInstance';
 import { useUiStore } from '@/store/ui-store';
+import { ChartExportButton } from '@/features/export/ChartExportButton';
+import { useChartRegistration } from '@/features/export/chart-registry';
 import {
   DEFAULT_AXIS_FONT_SIZE,
   axisLabelColor,
@@ -21,6 +23,8 @@ import {
 import { WidgetContainer } from './WidgetContainer';
 
 type LineChartWidgetProps = {
+  /** Widget id, used by the chart-registry for whole-dashboard PDF export. */
+  widgetId: string;
   title: string;
   spec: QuerySpec;
   onRemove?: (() => void) | undefined;
@@ -37,6 +41,7 @@ type LineChartWidgetProps = {
  * and renders one line per metric.
  */
 export function LineChartWidget({
+  widgetId,
   title,
   spec,
   onRemove,
@@ -119,7 +124,8 @@ export function LineChartWidget({
     };
   }, [data, categoryKey, spec.metrics, theme, options, seriesNames, dateBucket]);
 
-  const { chartRef } = useEChartsInstance(option);
+  const { chartRef, getInstance } = useEChartsInstance(option);
+  useChartRegistration(widgetId, title, getInstance);
 
   return (
     <WidgetContainer
@@ -129,6 +135,9 @@ export function LineChartWidget({
       onRemove={onRemove}
       onSettings={onSettings}
       note={note}
+      titleBarExtra={
+        <ChartExportButton title={title} getInstance={getInstance} />
+      }
     >
       <div ref={chartRef} className="w-full h-full min-h-[200px]" />
     </WidgetContainer>

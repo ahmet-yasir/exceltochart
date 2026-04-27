@@ -29,6 +29,7 @@ export default [
         FileReader: 'readonly',
         HTMLInputElement: 'readonly',
         HTMLTableElement: 'readonly',
+        Blob: 'readonly',
         TextEncoder: 'readonly',
         TextDecoder: 'readonly',
         HTMLDivElement: 'readonly',
@@ -45,6 +46,7 @@ export default [
         requestAnimationFrame: 'readonly',
         cancelAnimationFrame: 'readonly',
         crypto: 'readonly',
+        getComputedStyle: 'readonly',
       },
     },
     plugins: {

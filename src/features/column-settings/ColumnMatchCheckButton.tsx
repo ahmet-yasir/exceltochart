@@ -1,0 +1,80 @@
+import { useMemo, useState } from 'react';
+import { useDatasetStore } from '@/store/dataset-store';
+import { useWidgetsStore } from '@/store/widgets-store';
+import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
+import { useImportConfigStore } from '@/store/import-config-store';
+import { configDb } from '@/persistence/config-db';
+import { ImportReviewModal } from '@/features/save-load/ImportReviewModal';
+
+/**
+ * Sidebar button under "Veri ayarları": opens the column-matching
+ * review modal using the last imported config. If no config has been
+ * imported yet in this session, the button is disabled with a tooltip.
+ *
+ * After applying, widgets / pinned filters / value groupings are
+ * reloaded from Dexie.
+ */
+export function ColumnMatchCheckButton(): JSX.Element | null {
+  const activeId = useDatasetStore((s) => s.activeDatasetId);
+  const datasets = useDatasetStore((s) => s.datasets);
+  const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
+  const loadWidgets = useWidgetsStore((s) => s.loadForDataset);
+  const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
+  const lastConfig = useImportConfigStore((s) => s.lastConfig);
+
+  const [open, setOpen] = useState(false);
+
+  const entry = useMemo(
+    () => (activeId ? datasets.get(activeId) : undefined),
+    [activeId, datasets],
+  );
+
+  if (!entry || !activeId) return null;
+
+  const hasConfig = !!lastConfig;
+
+  async function handleImported(): Promise<void> {
+    if (!entry || !activeId) return;
+    await loadWidgets(activeId, entry.columns);
+    await loadPinned(activeId, {});
+    try {
+      const vg = await configDb.valueGroupings.get(activeId);
+      setValueGroupings(activeId, vg?.groupings ?? {});
+    } catch {
+      setValueGroupings(activeId, {});
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={!hasConfig}
+        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2 disabled:opacity-40"
+        style={{
+          color: 'var(--color-accent)',
+          border: '1px dashed var(--color-accent)',
+        }}
+        title={
+          hasConfig
+            ? 'Son içe aktarılan config ile sütun eşleşmelerini kontrol et'
+            : 'Henüz bir config içe aktarılmadı'
+        }
+      >
+        <span>Eşleşmeleri kontrol et</span>
+      </button>
+
+      {open && lastConfig && (
+        <ImportReviewModal
+          open
+          onClose={() => setOpen(false)}
+          config={lastConfig}
+          targetDatasetId={activeId}
+          currentColumns={entry.columns}
+          onImported={() => void handleImported()}
+        />
+      )}
+    </>
+  );
+}
