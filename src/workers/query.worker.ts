@@ -28,15 +28,19 @@ import type {
   QuerySpec,
   QueryResult,
   QueryResultRow,
-  FilterExpression,
   DistinctValuesRequest,
   DistinctValuesResult,
+  ExportRequest,
+  ExportRowCountResult,
+  ExportFilteredRowsResult,
 } from '@/types/query';
 import { hashSpec } from '@/engine/spec-hash';
 import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
 import { buildDistinctValuesSql } from '@/engine/distinct-values';
 import { buildOverrideExpr } from '@/engine/column-overrides';
 import { buildTransformExpr } from '@/engine/value-transforms';
+import { escId, buildCondition } from '@/engine/sql-utils';
+import { buildExportSql, buildExportCountSql } from '@/engine/export-sql';
 
 type DuckDbHandles = {
   db: duckdb.AsyncDuckDB;
@@ -484,11 +488,6 @@ function profileInvalidate(datasetId: string): void {
 // QuerySpec → SQL
 // ---------------------------------------------------------------------------
 
-/** Escape a DuckDB identifier (table/column name). */
-function escId(name: string): string {
-  return '"' + name.replace(/"/g, '""') + '"';
-}
-
 function buildSql(spec: QuerySpec): string {
   const parts: string[] = ['SELECT'];
   const buckets = spec.groupByBuckets;
@@ -564,53 +563,6 @@ function buildSql(spec: QuerySpec): string {
   return parts.join(' ');
 }
 
-function buildCondition(
-  f: FilterExpression,
-  colExpr: (col: string) => string = escId,
-): string {
-  const col = colExpr(f.column);
-  switch (f.operator) {
-    case 'eq':
-      return `${col} = ${escVal(f.value)}`;
-    case 'neq':
-      return `${col} != ${escVal(f.value)}`;
-    case 'gt':
-      return `${col} > ${escVal(f.value)}`;
-    case 'gte':
-      return `${col} >= ${escVal(f.value)}`;
-    case 'lt':
-      return `${col} < ${escVal(f.value)}`;
-    case 'lte':
-      return `${col} <= ${escVal(f.value)}`;
-    case 'contains':
-      return `${col} ILIKE ${escVal('%' + String(f.value) + '%')}`;
-    case 'not_contains':
-      return `${col} NOT ILIKE ${escVal('%' + String(f.value) + '%')}`;
-    case 'in':
-      return `${col} IN (${(f.value as Array<string | number>).map(escVal).join(', ')})`;
-    case 'not_in':
-      return `${col} NOT IN (${(f.value as Array<string | number>).map(escVal).join(', ')})`;
-    case 'between': {
-      const [lo, hi] = f.value as [string | number, string | number];
-      return `${col} BETWEEN ${escVal(lo)} AND ${escVal(hi)}`;
-    }
-    case 'is_null':
-      return `${col} IS NULL`;
-    case 'is_not_null':
-      return `${col} IS NOT NULL`;
-    default:
-      throw new Error(`Unknown filter operator: ${f.operator}`);
-  }
-}
-
-function escVal(v: unknown): string {
-  if (v === null || v === undefined) return 'NULL';
-  if (typeof v === 'number') return String(v);
-  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
-  // String — escape single quotes
-  return "'" + String(v).replace(/'/g, "''") + "'";
-}
-
 // ---------------------------------------------------------------------------
 // Execute query
 // ---------------------------------------------------------------------------
@@ -667,7 +619,22 @@ export type QueryWorkerApi = {
     datasetId: string,
     overrides: ColumnOverrides,
   ): Promise<DatasetPreview>;
+  /**
+   * Cheap row-count probe used to gate large exports. Same WHERE shape as
+   * `exportFilteredRows`, no projection / no XLSX serialization.
+   */
+  getExportRowCount(req: ExportRequest): Promise<ExportRowCountResult>;
+  /**
+   * Materialize the filtered rows of a dataset and serialize them as an
+   * XLSX workbook. Throws when row count exceeds the hard cap (1 000 000,
+   * matching Excel's own .xlsx limit). Caller is expected to call
+   * `getExportRowCount` first for warn-threshold UX (D-023).
+   */
+  exportFilteredRows(req: ExportRequest): Promise<ExportFilteredRowsResult>;
 };
+
+/** Hard row cap for Excel export — matches Excel's own .xlsx limit. */
+const MAX_EXPORT_ROWS = 1_000_000;
 
 const api: QueryWorkerApi = {
   async ping() {
@@ -781,6 +748,92 @@ const api: QueryWorkerApi = {
       count: typeof row.c === 'bigint' ? Number(row.c) : Number(row.c ?? 0),
     }));
     return { values, hasMore };
+  },
+
+  async getExportRowCount({ datasetId, filters, transforms }) {
+    const h = await ensureDuckDb();
+    const sql = buildExportCountSql({
+      source: datasetId,
+      filters,
+      ...(transforms ? { transforms } : {}),
+    });
+    const r = await h.conn.query(sql);
+    const row = r.toArray()[0];
+    const json = row ? (row.toJSON() as Record<string, unknown>) : undefined;
+    const raw = json?.n;
+    const rowCount =
+      typeof raw === 'bigint'
+        ? Number(raw)
+        : typeof raw === 'number'
+          ? raw
+          : Number(raw ?? 0);
+    return { rowCount };
+  },
+
+  async exportFilteredRows({ datasetId, filters, transforms }) {
+    const h = await ensureDuckDb();
+
+    // Hard cap check — match Excel's own .xlsx row limit (D-023).
+    const countSql = buildExportCountSql({
+      source: datasetId,
+      filters,
+      ...(transforms ? { transforms } : {}),
+    });
+    const cr = await h.conn.query(countSql);
+    const cRow = cr.toArray()[0];
+    const cJson = cRow ? (cRow.toJSON() as Record<string, unknown>) : undefined;
+    const rawCount = cJson?.n;
+    const rowCount =
+      typeof rawCount === 'bigint'
+        ? Number(rawCount)
+        : typeof rawCount === 'number'
+          ? rawCount
+          : Number(rawCount ?? 0);
+    if (rowCount > MAX_EXPORT_ROWS) {
+      throw new Error(
+        `Çok fazla satır (${rowCount.toLocaleString()}). Excel sınırı: ${MAX_EXPORT_ROWS.toLocaleString()}.`,
+      );
+    }
+
+    // Read the dataset's column list so the export preserves source order.
+    const schema = await h.conn.query(`DESCRIBE ${escId(datasetId)}`);
+    const columns = schema.toArray().map((row) => {
+      const json = row.toJSON() as Record<string, unknown>;
+      return String(json.column_name ?? '');
+    });
+
+    const sql = buildExportSql({
+      source: datasetId,
+      columns,
+      filters,
+      ...(transforms ? { transforms } : {}),
+    });
+    const result = await h.conn.query(sql);
+
+    const aoa: unknown[][] = [columns];
+    for (const arrowRow of result.toArray()) {
+      const json = arrowRow.toJSON() as Record<string, unknown>;
+      const cells: unknown[] = [];
+      for (const col of columns) {
+        let v = json[col];
+        if (typeof v === 'bigint') v = Number(v);
+        cells.push(v ?? null);
+      }
+      aoa.push(cells);
+    }
+
+    const sheet = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, 'Veri');
+    const u8 = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as Uint8Array;
+    // Slice to a tightly-sized ArrayBuffer so we can transfer ownership
+    // (avoids a 50 MB structured-clone copy on the way back to the main thread).
+    const buffer = u8.buffer.slice(
+      u8.byteOffset,
+      u8.byteOffset + u8.byteLength,
+    ) as ArrayBuffer;
+
+    return Comlink.transfer({ rowCount, buffer }, [buffer]);
   },
 };
 

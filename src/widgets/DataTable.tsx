@@ -12,6 +12,7 @@ import {
 import type { QuerySpec, QueryResultRow } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { useDatasetStore } from '@/store/dataset-store';
+import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { WidgetContainer } from './WidgetContainer';
 
 type DataTableProps = {
@@ -108,7 +109,12 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const firstRow = total === 0 ? 0 : pageIndex * PAGE_SIZE + 1;
   const lastRow = Math.min(total, (pageIndex + 1) * PAGE_SIZE);
 
-  const titleBarExtra = <ColumnVisibilityDropdown table={table} />;
+  const titleBarExtra = (
+    <div className="flex items-center gap-1.5">
+      <ExcelExportButton variant="compact" />
+      <ColumnVisibilityDropdown table={table} />
+    </div>
+  );
 
   return (
     <WidgetContainer

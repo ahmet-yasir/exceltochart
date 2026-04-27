@@ -144,3 +144,29 @@ export type DistinctValuesResult = {
   /** True when more values exist beyond `limit` (for "… and N more" hints). */
   hasMore: boolean;
 };
+
+/**
+ * Arguments for the export RPCs (`getExportRowCount`, `exportFilteredRows`).
+ * Filters and transforms mirror the `QuerySpec` shape so the export view
+ * matches what the user is currently looking at.
+ */
+export type ExportRequest = {
+  datasetId: string;
+  filters: FilterExpression[];
+  /** Per-column value transforms (synonym maps + numeric bins). */
+  transforms?: Record<string, ColumnTransform>;
+};
+
+/** Cheap row-count probe used to gate large exports before building. */
+export type ExportRowCountResult = {
+  rowCount: number;
+};
+
+/**
+ * Result of `exportFilteredRows`: row count + an XLSX workbook serialized
+ * as an `ArrayBuffer`. Caller wraps it in a Blob and triggers a download.
+ */
+export type ExportFilteredRowsResult = {
+  rowCount: number;
+  buffer: ArrayBuffer;
+};
