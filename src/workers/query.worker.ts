@@ -38,9 +38,9 @@ import { hashSpec } from '@/engine/spec-hash';
 import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
 import { buildDistinctValuesSql } from '@/engine/distinct-values';
 import { buildOverrideExpr } from '@/engine/column-overrides';
-import { buildTransformExpr } from '@/engine/value-transforms';
-import { escId, buildCondition } from '@/engine/sql-utils';
+import { escId } from '@/engine/sql-utils';
 import { buildExportSql, buildExportCountSql } from '@/engine/export-sql';
+import { buildSql } from '@/engine/build-sql';
 import {
   buildExportWorkbook,
   type WidgetExportData,
@@ -507,80 +507,8 @@ function profileInvalidate(datasetId: string): void {
 // QuerySpec → SQL
 // ---------------------------------------------------------------------------
 
-function buildSql(spec: QuerySpec): string {
-  const parts: string[] = ['SELECT'];
-  const buckets = spec.groupByBuckets;
-  const transforms = spec.transforms;
-
-  // Resolve the SELECT / GROUP BY expression for a column. Precedence:
-  //   transform (CASE-based mapping/bin) wins over date bucketing, which
-  //   wins over the plain identifier. The output column keeps the original
-  //   name via alias so downstream consumers (sort, hash, render) don't
-  //   need to know whether bucketing / mapping was applied.
-  const groupExpr = (col: string): string => {
-    const t = transforms?.[col];
-    if (t) return buildTransformExpr(t);
-    const b = buckets?.[col];
-    if (!b) return escId(col);
-    return `DATE_TRUNC('${b}', ${escId(col)})`;
-  };
-
-  // Filter conditions reference the mapped label too, so a filter value
-  // like `'Istanbul'` matches rows whose raw value is `'ist'` / `'istanbul'`.
-  const filterColExpr = (col: string): string => {
-    const t = transforms?.[col];
-    return t ? buildTransformExpr(t) : escId(col);
-  };
-
-  // SELECT clause
-  const selectCols: string[] = [];
-  for (const col of spec.groupBy) {
-    const expr = groupExpr(col);
-    selectCols.push(expr === escId(col) ? expr : `${expr} AS ${escId(col)}`);
-  }
-  for (const m of spec.metrics) {
-    const agg = m.aggregation.toUpperCase();
-    if (agg === 'COUNT_DISTINCT') {
-      selectCols.push(`COUNT(DISTINCT ${escId(m.column)}) AS ${escId(m.alias)}`);
-    } else if (agg === 'MEDIAN') {
-      selectCols.push(`MEDIAN(${escId(m.column)}) AS ${escId(m.alias)}`);
-    } else {
-      selectCols.push(`${agg}(${escId(m.column)}) AS ${escId(m.alias)}`);
-    }
-  }
-  // If no groupBy and no metrics, select all
-  if (selectCols.length === 0) selectCols.push('*');
-  parts.push(selectCols.join(', '));
-
-  // FROM
-  parts.push(`FROM ${escId(spec.source)}`);
-
-  // WHERE
-  if (spec.filters.length > 0) {
-    const conditions = spec.filters.map((f) => buildCondition(f, filterColExpr));
-    parts.push('WHERE ' + conditions.join(' AND '));
-  }
-
-  // GROUP BY — must repeat the bucket expression (DuckDB rejects alias here)
-  if (spec.groupBy.length > 0) {
-    parts.push('GROUP BY ' + spec.groupBy.map(groupExpr).join(', '));
-  }
-
-  // ORDER BY
-  if (spec.sort && spec.sort.length > 0) {
-    const sortCols = spec.sort.map(
-      (s) => `${escId(s.column)} ${s.direction.toUpperCase()}`,
-    );
-    parts.push('ORDER BY ' + sortCols.join(', '));
-  }
-
-  // LIMIT
-  if (spec.limit != null && spec.limit > 0) {
-    parts.push(`LIMIT ${Math.floor(spec.limit)}`);
-  }
-
-  return parts.join(' ');
-}
+// `buildSql` lives in `src/engine/build-sql.ts` so the main thread can
+// preview it (Show SQL toggle in WidgetSettingsModal) without an RPC.
 
 // ---------------------------------------------------------------------------
 // Execute query

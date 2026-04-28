@@ -2,7 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { WidgetConfig, ChartOptions, ColorPalette } from '@/types/widget';
 import type { DateBucket } from '@/types/query';
-import { AGGREGATION_LABELS, DEFAULT_DATE_BUCKET } from '@/engine/widget-spec';
+import {
+  AGGREGATION_LABELS,
+  DEFAULT_DATE_BUCKET,
+  buildSpec,
+} from '@/engine/widget-spec';
+import { buildSql, formatSqlForDisplay } from '@/engine/build-sql';
 import { useDatasetStore } from '@/store/dataset-store';
 import { isDateType } from '@/features/filters/column-types';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -53,6 +58,7 @@ export function WidgetSettingsModal({
   onClose,
 }: WidgetSettingsModalProps): JSX.Element {
   const trapRef = useFocusTrap();
+  const [showSql, setShowSql] = useState(false);
   const [title, setTitle] = useState(widget.title);
   const [limit, setLimit] = useState(widget.limit ?? 10);
   const [note, setNote] = useState(widget.note ?? '');
@@ -73,6 +79,17 @@ export function WidgetSettingsModal({
     return cols?.find((c) => c.name === widget.groupBy)?.sqlType;
   });
   const isTimeAxis = !!groupBySqlType && isDateType(groupBySqlType);
+
+  // Live SQL preview — what the worker would actually run for this
+  // widget under the current global filters + value groupings. Recomputes
+  // on every render; cheap (string ops only).
+  const filters = useDatasetStore((s) => s.filters);
+  const valueGroupings = useDatasetStore(
+    (s) => s.datasets.get(widget.datasetId)?.valueGroupings,
+  );
+  const previewSql = formatSqlForDisplay(
+    buildSql(buildSpec(widget, filters, groupBySqlType, valueGroupings)),
+  );
 
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
@@ -436,6 +453,47 @@ export function WidgetSettingsModal({
               style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)', minHeight: '4.5rem' }}
             />
           </Field>
+        </div>
+
+        {/* Show SQL toggle — power-user disclosure (Phase 6 carryover). */}
+        <div
+          className="border-t pt-2 mt-1"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowSql((v) => !v)}
+            aria-expanded={showSql}
+            className="text-[11px] uppercase tracking-wide font-semibold flex items-center gap-1.5"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <span>{showSql ? '▾' : '▸'}</span>
+            <span>SQL göster</span>
+          </button>
+          {showSql && (
+            <div className="mt-2 flex flex-col gap-1.5">
+              <pre
+                className="text-[11px] p-2 rounded font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto"
+                style={{
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-fg)',
+                }}
+              >
+                {previewSql}
+              </pre>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(previewSql);
+                }}
+                className="self-end text-[11px] underline"
+                style={{ color: 'var(--color-muted)' }}
+              >
+                Kopyala
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex gap-2 justify-end pt-1">
