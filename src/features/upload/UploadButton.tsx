@@ -1,22 +1,38 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getQueryWorker } from '@/engine/worker-client';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useStorageStore } from '@/store/storage-store';
 
 /**
  * File picker that hands the selected file to the query worker for
  * in-worker parsing. Supports `.csv`, `.xlsx`, `.xls`.
  */
 export function UploadButton(): JSX.Element {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const setStatus = useDatasetStore((s) => s.setStatus);
   const addDataset = useDatasetStore((s) => s.addDataset);
   const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
+  const storageStatus = useStorageStore((s) => s.estimate.status);
+  const refreshStorage = useStorageStore((s) => s.refresh);
   const [busy, setBusy] = useState(false);
+
+  const blocked = storageStatus === 'block';
 
   async function handleFiles(list: FileList | null): Promise<void> {
     if (!list || list.length === 0) return;
     const file = list.item(0);
     if (!file) return;
+
+    if (blocked) {
+      setStatus({
+        kind: 'error',
+        message: t('upload.blockedError'),
+      });
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
 
     setBusy(true);
     setStatus({ kind: 'loading', fileName: file.name });
@@ -40,6 +56,7 @@ export function UploadButton(): JSX.Element {
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
+      void refreshStorage();
     }
   }
 
@@ -48,11 +65,12 @@ export function UploadButton(): JSX.Element {
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        disabled={busy}
+        disabled={busy || blocked}
+        title={blocked ? t('upload.blockedTooltip') : undefined}
         className="px-4 py-2 rounded-md text-white font-medium disabled:opacity-50"
         style={{ background: 'var(--color-accent)' }}
       >
-        {busy ? 'Loading…' : 'Upload CSV or XLSX'}
+        {busy ? t('upload.loading') : t('upload.button')}
       </button>
       <input
         ref={inputRef}
@@ -62,7 +80,7 @@ export function UploadButton(): JSX.Element {
           void handleFiles(e.target.files);
         }}
         className="hidden"
-        aria-label="Upload data file"
+        aria-label={t('upload.button')}
       />
     </div>
   );

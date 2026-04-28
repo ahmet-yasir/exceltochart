@@ -1,0 +1,58 @@
+{
+  "app": {
+    "title": "exceltocharts"
+  },
+  "sidebar": {
+    "open": "Open panel",
+    "close": "Close panel",
+    "section": {
+      "data": "Data",
+      "widget": "Widget",
+      "filterSettings": "Filter settings",
+      "dataSettings": "Data settings",
+      "dashboard": "Dashboard",
+      "appearance": "Appearance",
+      "storage": "Storage"
+    }
+  },
+  "upload": {
+    "button": "Upload CSV or XLSX",
+    "loading": "Loading…",
+    "blockedTooltip": "Storage is full",
+    "blockedError": "Browser storage is full. Free space using \"Clear all data\" in the sidebar.",
+    "loadingFile": "Loading {{fileName}}…"
+  },
+  "widgetActions": {
+    "addWidget": "Add widget",
+    "settings": "Settings",
+    "remove": "Remove",
+    "dragHandle": "Drag to reorder"
+  },
+  "common": {
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "delete": "Delete",
+    "retry": "Retry",
+    "skipToContent": "Skip to content"
+  },
+  "errors": {
+    "widgetFailed": "This widget failed to load.",
+    "noRowsToExport": "No rows to export."
+  },
+  "storage": {
+    "ok": "Plenty of free space",
+    "warn": "Space is running low — consider cleaning up",
+    "block": "Storage is full — uploads disabled",
+    "unknown": "Storage usage is unknown",
+    "barLabel": "Browser storage usage",
+    "clearAll": "Clear all data",
+    "clearConfirm": "All datasets and dashboard settings will be deleted. Continue?"
+  },
+  "language": {
+    "label": "Language",
+    "tr": "Türkçe",
+    "en": "English"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "app": {
+    "title": "exceltocharts"
+  },
+  "sidebar": {
+    "open": "Paneli aç",
+    "close": "Paneli kapat",
+    "section": {
+      "data": "Veri",
+      "widget": "Widget",
+      "filterSettings": "Filtre ayarları",
+      "dataSettings": "Veri ayarları",
+      "dashboard": "Pano",
+      "appearance": "Görünüm",
+      "storage": "Depolama"
+    }
+  },
+  "upload": {
+    "button": "CSV veya XLSX yükle",
+    "loading": "Yükleniyor…",
+    "blockedTooltip": "Depolama alanı dolu",
+    "blockedError": "Tarayıcı depolama alanı dolu. Sol panelden \"Tüm verileri temizle\" ile alan açın.",
+    "loadingFile": "{{fileName}} yükleniyor…"
+  },
+  "widgetActions": {
+    "addWidget": "Widget Ekle",
+    "settings": "Ayarlar",
+    "remove": "Kaldır",
+    "dragHandle": "Sıralamak için sürükle"
+  },
+  "common": {
+    "apply": "Uygula",
+    "cancel": "İptal",
+    "close": "Kapat",
+    "save": "Kaydet",
+    "delete": "Sil",
+    "retry": "Yeniden dene",
+    "skipToContent": "İçeriğe atla"
+  },
+  "errors": {
+    "widgetFailed": "Bu widget yüklenemedi.",
+    "noRowsToExport": "Aktarılacak satır yok."
+  },
+  "storage": {
+    "ok": "Boş alan yeterli",
+    "warn": "Alan azalıyor — temizlemeyi düşünün",
+    "block": "Alan dolu — yeni dosya yüklenemez",
+    "unknown": "Alan kullanımı bilinmiyor",
+    "barLabel": "Tarayıcı depolama kullanımı",
+    "clearAll": "Tüm verileri temizle",
+    "clearConfirm": "Tüm veri setleri ve panel ayarları silinecek. Devam edilsin mi?"
+  },
+  "language": {
+    "label": "Dil",
+    "tr": "Türkçe",
+    "en": "English"
+  }
+}

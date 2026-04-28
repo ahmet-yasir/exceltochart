@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
@@ -17,6 +18,9 @@ import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
+import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { DevPanel } from '@/components/DevPanel';
 import { DataTable } from '@/widgets/DataTable';
 import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
@@ -27,6 +31,7 @@ import type { WidgetConfig } from '@/types/widget';
  * main area with filter bar + widget grid + data table.
  */
 export function App(): JSX.Element {
+  const { t } = useTranslation();
   const status = useDatasetStore((s) => s.status);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
@@ -116,15 +121,29 @@ export function App(): JSX.Element {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <DevPanel />
+      {/* Skip-to-content link — visible only on keyboard focus, lets
+          screen-reader / keyboard users jump past the sidebar. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[300] focus:px-3 focus:py-1.5 focus:rounded focus:shadow-lg"
+        style={{
+          background: 'var(--color-accent)',
+          color: '#fff',
+        }}
+      >
+        {t('common.skipToContent')}
+      </a>
+
       {/* Sidebar with all management tools */}
       <Sidebar>
-        <SidebarSection title="Veri">
+        <SidebarSection title={t('sidebar.section.data')}>
           <UploadButton />
           {status.kind === 'loading' && (
             <div className="flex items-center gap-2 px-1">
               <div className="spinner" aria-hidden />
               <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                {status.fileName} yükleniyor…
+                {t('upload.loadingFile', { fileName: status.fileName })}
               </span>
             </div>
           )}
@@ -146,7 +165,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Widget">
+            <SidebarSection title={t('sidebar.section.widget')}>
               <button
                 type="button"
                 onClick={() => setBuilderOpen(true)}
@@ -156,7 +175,7 @@ export function App(): JSX.Element {
                   border: '1px dashed var(--color-accent)',
                 }}
               >
-                Widget Ekle
+                {t('widgetActions.addWidget')}
               </button>
             </SidebarSection>
 
@@ -165,7 +184,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Filtre ayarları">
+            <SidebarSection title={t('sidebar.section.filterSettings')}>
               <ManagePinnedFiltersButton />
             </SidebarSection>
 
@@ -174,7 +193,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Veri ayarları">
+            <SidebarSection title={t('sidebar.section.dataSettings')}>
               <ColumnSettingsButton />
               <ValueGroupingsButton />
             </SidebarSection>
@@ -184,7 +203,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Pano">
+            <SidebarSection title={t('sidebar.section.dashboard')}>
               <SaveLoadButtons />
               <ExcelExportButton />
               <DashboardPdfButton />
@@ -198,8 +217,18 @@ export function App(): JSX.Element {
           style={{ borderColor: 'var(--color-border)' }}
         />
 
-        <SidebarSection title="Görünüm">
+        <SidebarSection title={t('sidebar.section.appearance')}>
           <ThemeSwitcher />
+          <LanguageSwitcher />
+        </SidebarSection>
+
+        <div
+          className="my-1 border-t"
+          style={{ borderColor: 'var(--color-border)' }}
+        />
+
+        <SidebarSection title={t('sidebar.section.storage')}>
+          <StorageQuotaPanel />
         </SidebarSection>
 
         <div className="mt-auto pt-3 pb-2 px-1">
@@ -209,6 +238,8 @@ export function App(): JSX.Element {
 
       {/* Main content area */}
       <main
+        id="main-content"
+        tabIndex={-1}
         className={`flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 ${
           sidebarOpen ? 'sm:ml-[280px]' : ''
         }`}

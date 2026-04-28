@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useUiStore } from '@/store/ui-store';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 /**
  * Modal explaining data sovereignty and offline-mode guarantees.
@@ -8,6 +9,7 @@ import { useUiStore } from '@/store/ui-store';
 export function PrivacyModal(): JSX.Element | null {
   const open = useUiStore((s) => s.privacyModalOpen);
   const setOpen = useUiStore((s) => s.setPrivacyModalOpen);
+  const trapRef = useFocusTrap(open);
 
   // Close on Escape
   useEffect(() => {
@@ -23,7 +25,9 @@ export function PrivacyModal(): JSX.Element | null {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center"
+      ref={trapRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[100] flex items-center justify-center outline-none"
       style={{ background: 'rgba(0, 0, 0, 0.5)' }}
       role="dialog"
       aria-modal

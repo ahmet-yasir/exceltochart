@@ -1,19 +1,27 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 // ---------------------------------------------------------------------------
 // Error boundary (class component — React requirement)
 // ---------------------------------------------------------------------------
 
-type ErrorBoundaryProps = { children: ReactNode; title: string };
-type ErrorBoundaryState = { error: string | null };
+type ErrorBoundaryProps = {
+  children: ReactNode;
+  title: string;
+  /** Localized fallback text shown when a child throws. */
+  fallbackText: string;
+  /** Localized retry button label. */
+  retryLabel: string;
+};
+type ErrorBoundaryState = { error: string | null; epoch: number };
 
 class WidgetErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState
 > {
-  override state: ErrorBoundaryState = { error: null };
+  override state: ErrorBoundaryState = { error: null, epoch: 0 };
 
-  static getDerivedStateFromError(err: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(err: Error): Partial<ErrorBoundaryState> {
     return { error: err.message };
   }
 
@@ -21,16 +29,37 @@ class WidgetErrorBoundary extends Component<
     console.error(`[WidgetError] ${this.props.title}:`, err, info);
   }
 
+  retry = (): void => {
+    // Bumping `epoch` re-keys the children, forcing a fresh mount so the
+    // child has a chance to recover from a transient error (worker crash,
+    // momentary bad spec, etc.) without the user reloading the page.
+    this.setState((s) => ({ error: null, epoch: s.epoch + 1 }));
+  };
+
   override render(): ReactNode {
     if (this.state.error) {
       return (
-        <div className="flex items-center justify-center h-full p-4 text-sm"
-          style={{ color: 'var(--color-danger)' }}>
-          Error: {this.state.error}
+        <div
+          className="flex flex-col items-center justify-center h-full p-4 gap-3 text-sm"
+          style={{ color: 'var(--color-danger)' }}
+          role="alert"
+        >
+          <span>{this.props.fallbackText}</span>
+          <button
+            type="button"
+            onClick={this.retry}
+            className="px-3 py-1 rounded border text-xs"
+            style={{
+              borderColor: 'var(--color-danger)',
+              color: 'var(--color-danger)',
+            }}
+          >
+            {this.props.retryLabel}
+          </button>
         </div>
       );
     }
-    return this.props.children;
+    return <div key={this.state.epoch} className="contents">{this.props.children}</div>;
   }
 }
 
@@ -86,8 +115,13 @@ export function WidgetContainer({
   titleBarExtra,
   note,
 }: WidgetContainerProps): JSX.Element {
+  const { t } = useTranslation();
   const body = (
-    <WidgetErrorBoundary title={title}>
+    <WidgetErrorBoundary
+      title={title}
+      fallbackText={t('errors.widgetFailed')}
+      retryLabel={t('common.retry')}
+    >
       {error ? (
         <div
           className="flex items-center justify-center h-full p-4 text-sm"
@@ -123,7 +157,7 @@ export function WidgetContainer({
             <span
               className="widget-drag-handle flex items-center shrink-0"
               style={{ cursor: 'grab', color: 'var(--color-muted)' }}
-              aria-label="Drag to reorder"
+              aria-label={t('widgetActions.dragHandle')}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
                 <circle cx="4" cy="3" r="1.2" />
@@ -141,8 +175,8 @@ export function WidgetContainer({
             <button
               type="button"
               onClick={onSettings}
-              aria-label="Ayarlar"
-              title="Ayarlar"
+              aria-label={t('widgetActions.settings')}
+              title={t('widgetActions.settings')}
               className="shrink-0 flex items-center justify-center w-6 h-6 rounded hover:opacity-80"
               style={{ color: 'var(--color-muted)' }}
             >
@@ -161,7 +195,7 @@ export function WidgetContainer({
             <button
               type="button"
               onClick={onRemove}
-              aria-label={`Remove ${title}`}
+              aria-label={`${t('widgetActions.remove')}: ${title}`}
               className="shrink-0 flex items-center justify-center w-5 h-5 rounded hover:opacity-80"
               style={{ color: 'var(--color-muted)' }}
             >

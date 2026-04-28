@@ -46,6 +46,12 @@ type DatasetState = {
   setActiveDataset: (id: string) => void;
   /** Remove a dataset from the registry. */
   removeDataset: (id: string) => void;
+  /**
+   * Wipe every dataset, filter, and drill-down state from the in-memory
+   * store. Disk-side cleanup (Dexie tables, DuckDB tables in OPFS) is
+   * the caller's responsibility — see `clearAllStorage` in `lib/clear-all`.
+   */
+  clearAll: () => void;
   /** Attach (or update) a column profile on an existing dataset. */
   setDatasetProfile: (id: string, profile: ColumnProfile[]) => void;
   /**
@@ -140,6 +146,15 @@ export const useDatasetStore = create<DatasetState>((set) => ({
           ? { filters: [], drilldownHistory: [] }
           : {}),
       };
+    }),
+
+  clearAll: () =>
+    set({
+      datasets: new Map(),
+      activeDatasetId: null,
+      status: { kind: 'idle' },
+      filters: [],
+      drilldownHistory: [],
     }),
 
   setDatasetProfile: (id, profile) =>

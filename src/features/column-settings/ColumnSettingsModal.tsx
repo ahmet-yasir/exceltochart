@@ -10,6 +10,7 @@ import { getQueryWorker } from '@/engine/worker-client';
 import { useDatasetStore } from '@/store/dataset-store';
 import { configDb } from '@/persistence/config-db';
 import { kindOf } from '@/features/filters/column-types';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 type Props = {
   datasetId: string;
@@ -43,6 +44,7 @@ export function ColumnSettingsModal({
   current,
   onClose,
 }: Props): JSX.Element {
+  const trapRef = useFocusTrap();
   const applyOverrides = useDatasetStore((s) => s.applyOverrides);
   const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
   const [draft, setDraft] = useState<ColumnOverrides>(() => ({ ...current }));
@@ -120,9 +122,11 @@ export function ColumnSettingsModal({
 
   return createPortal(
     <div
+      ref={trapRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 outline-none"
       style={{ background: 'rgba(0,0,0,0.45)' }}
     >
       <div

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ColumnMeta } from '@/types/dataset';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { kindOf } from '../column-types';
 
 type Props = {
@@ -19,6 +20,7 @@ export function ManagePinnedFiltersModal({
   pinned,
   onClose,
 }: Props): JSX.Element {
+  const trapRef = useFocusTrap();
   const setColumns = usePinnedFiltersStore((s) => s.setColumns);
   const [draft, setDraft] = useState<string[]>(() => [...pinned]);
   const [search, setSearch] = useState('');
@@ -53,9 +55,11 @@ export function ManagePinnedFiltersModal({
 
   return createPortal(
     <div
+      ref={trapRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 outline-none"
       style={{ background: 'rgba(0,0,0,0.45)' }}
     >
       <div

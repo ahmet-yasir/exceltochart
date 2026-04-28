@@ -6,6 +6,7 @@ import { configDb } from '@/persistence/config-db';
 import { useDatasetStore } from '@/store/dataset-store';
 import { getQueryWorker } from '@/engine/worker-client';
 import { isNumericSqlType } from '@/engine/widget-spec';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { MapEditor } from './MapEditor';
 import { BinEditor } from './BinEditor';
 
@@ -28,6 +29,7 @@ export function ValueGroupingsModal({
   current,
   onClose,
 }: Props): JSX.Element {
+  const trapRef = useFocusTrap();
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
   const [draft, setDraft] =
     useState<Record<string, ColumnTransform>>(() => ({ ...current }));
@@ -87,9 +89,11 @@ export function ValueGroupingsModal({
 
   return createPortal(
     <div
+      ref={trapRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 outline-none"
       style={{ background: 'rgba(0,0,0,0.45)' }}
     >
       <div
