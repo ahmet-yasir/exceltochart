@@ -62,6 +62,12 @@ export type WidgetConfig = {
   /** Stable id, also used as the react-grid-layout item key. */
   id: string;
   datasetId: string;
+  /**
+   * Dashboard mode the widget belongs to (D-020). Pre-v7 widgets are
+   * migrated to `'normal'` on first load; new widgets inherit the
+   * current mode from `useModeStore` at creation time.
+   */
+  mode: 'normal' | 'compare';
   kind: WidgetKind;
   title: string;
   /** Grouping column (charts only — ignored for `kpi`). */

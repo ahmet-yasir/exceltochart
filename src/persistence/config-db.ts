@@ -3,19 +3,45 @@ import type { WidgetConfig } from '@/types/widget';
 import type { ColumnOverrides } from '@/types/dataset';
 import type { ColumnTransform } from '@/types/query';
 
+/**
+ * Dashboard mode — Phase 9 (D-020). Each (dataset, mode) pair owns its
+ * own widgets, layout, and pinned filters. Switching modes swaps the
+ * dashboard wholesale; the two never share state.
+ */
+export type DashboardMode = 'normal' | 'compare';
+
+/** Granularity choices for compare mode (D-020). */
+export type CompareGranularity =
+  | 'monthly'
+  | 'quarterly'
+  | 'semiannual'
+  | 'yearly';
+
 // ---------------------------------------------------------------------------
 // Schema types
 // ---------------------------------------------------------------------------
 
-/** Persisted widget layout per dataset, per zone. */
+/**
+ * Persisted widget layout per dataset + mode, per zone. The PK is a
+ * synthetic `key` string (`${datasetId}|${mode}`) introduced in v7
+ * because Dexie's typed `EntityTable` only models scalar keys cleanly.
+ * Use {@link layoutKey} to derive it.
+ */
 export type PersistedLayout = {
-  /** Primary key: dataset id. */
+  /** Primary key. `${datasetId}|${mode}`. */
+  key: string;
   datasetId: string;
+  mode: DashboardMode;
   /** Serialized react-grid-layout Layouts object (JSON string). */
   layouts: string;
   /** Timestamp of last update. */
   updatedAt: number;
 };
+
+/** Build the synthetic PK for layouts / pinned-filter rows (D-020). */
+export function layoutKey(datasetId: string, mode: DashboardMode): string {
+  return `${datasetId}|${mode}`;
+}
 
 /** Generic key-value preferences (theme, locale, etc.). */
 export type Preference = {
@@ -25,13 +51,31 @@ export type Preference = {
   value: string;
 };
 
-/** Persisted pinned-filter column selection for a dataset. */
+/**
+ * Persisted pinned-filter column selection for a dataset + mode. PK is
+ * the synthetic `key` (D-020) — same scheme as {@link PersistedLayout}.
+ */
 export type PinnedFiltersEntry = {
-  /** Primary key: dataset id. */
+  /** Primary key. `${datasetId}|${mode}`. */
+  key: string;
   datasetId: string;
+  mode: DashboardMode;
   /** Ordered list of column names the user has pinned as filter slots. */
   columns: string[];
   /** Timestamp of last update. */
+  updatedAt: number;
+};
+
+/**
+ * Compare-mode configuration per dataset (date column + granularity).
+ * Only consulted while `mode === 'compare'`. Single row per dataset.
+ */
+export type CompareConfigEntry = {
+  /** Primary key: dataset id. */
+  datasetId: string;
+  /** DATE / TIMESTAMP column the comparison is anchored to. */
+  dateColumn: string;
+  granularity: CompareGranularity;
   updatedAt: number;
 };
 
@@ -68,18 +112,26 @@ export type ValueGroupingsEntry = {
  * v4: adds `pinnedFilters` table (user-pinned filter columns, Phase 6).
  * v5: adds `columnOverrides` table (manual column-type overrides, Phase 6).
  * v6: adds `valueGroupings` table (synonym maps + numeric bins, Phase 6).
+ * v7: comparison mode (Phase 9, D-020). `kpiLayouts`, `chartLayouts`,
+ *     `pinnedFilters` move to a compound `[datasetId+mode]` primary key
+ *     and gain a `mode` field. `widgets` rows gain a `mode` field with a
+ *     compound `[datasetId+mode]` index for fast per-mode loads. New
+ *     `compareConfigs` table holds (date column + granularity) per
+ *     dataset. The v7 upgrade walks every existing row and stamps it
+ *     with `mode = 'normal'` — no data loss.
  * The legacy `layouts` table was dropped in v2 — v1 data is discarded
  * on upgrade (acceptable: no production data yet; Phase 7 introduces
  * proper migration).
  */
 class ConfigDB extends Dexie {
-  kpiLayouts!: EntityTable<PersistedLayout, 'datasetId'>;
-  chartLayouts!: EntityTable<PersistedLayout, 'datasetId'>;
+  kpiLayouts!: EntityTable<PersistedLayout, 'key'>;
+  chartLayouts!: EntityTable<PersistedLayout, 'key'>;
   preferences!: EntityTable<Preference, 'key'>;
   widgets!: EntityTable<WidgetConfig, 'id'>;
-  pinnedFilters!: EntityTable<PinnedFiltersEntry, 'datasetId'>;
+  pinnedFilters!: EntityTable<PinnedFiltersEntry, 'key'>;
   columnOverrides!: EntityTable<ColumnOverridesEntry, 'datasetId'>;
   valueGroupings!: EntityTable<ValueGroupingsEntry, 'datasetId'>;
+  compareConfigs!: EntityTable<CompareConfigEntry, 'datasetId'>;
 
   constructor() {
     super('ExcelToChatsConfigDB');
@@ -123,6 +175,45 @@ class ConfigDB extends Dexie {
       columnOverrides: 'datasetId',
       valueGroupings: 'datasetId',
     });
+    // v7 — comparison mode (D-020). Layouts and pinnedFilters move to a
+    // synthetic `key` PK; widgets gain a `mode` field with a compound
+    // [datasetId+mode] index. The upgrade rewrites every existing row
+    // with `mode = 'normal'` so prior dashboards land verbatim in
+    // normal mode after the upgrade.
+    this.version(7)
+      .stores({
+        kpiLayouts: 'key, datasetId, [datasetId+mode]',
+        chartLayouts: 'key, datasetId, [datasetId+mode]',
+        preferences: 'key',
+        widgets: 'id, datasetId, [datasetId+mode]',
+        pinnedFilters: 'key, datasetId, [datasetId+mode]',
+        columnOverrides: 'datasetId',
+        valueGroupings: 'datasetId',
+        compareConfigs: 'datasetId',
+      })
+      .upgrade(async (tx) => {
+        const stampMode = async (
+          name: 'kpiLayouts' | 'chartLayouts' | 'pinnedFilters',
+        ): Promise<void> => {
+          const rows = await tx.table(name).toArray();
+          for (const row of rows) {
+            // Pre-v7 PK was `datasetId`; clear it (re-derived via `key`).
+            const datasetId = String(row.datasetId);
+            const key = layoutKey(datasetId, 'normal');
+            await tx.table(name).delete(datasetId);
+            await tx.table(name).put({ ...row, key, mode: 'normal' });
+          }
+        };
+        await stampMode('kpiLayouts');
+        await stampMode('chartLayouts');
+        await stampMode('pinnedFilters');
+        await tx
+          .table('widgets')
+          .toCollection()
+          .modify((w: { mode?: DashboardMode }) => {
+            if (typeof w.mode !== 'string') w.mode = 'normal';
+          });
+      });
   }
 }
 
@@ -135,6 +226,6 @@ export type LayoutZone = 'kpi' | 'chart';
 /** Resolve the Dexie table for a given zone. */
 export function layoutTable(
   zone: LayoutZone,
-): EntityTable<PersistedLayout, 'datasetId'> {
+): EntityTable<PersistedLayout, 'key'> {
   return zone === 'kpi' ? configDb.kpiLayouts : configDb.chartLayouts;
 }

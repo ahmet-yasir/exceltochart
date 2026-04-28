@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResponsiveLayouts, LayoutItem } from 'react-grid-layout';
-import { layoutTable, type LayoutZone } from '@/persistence/config-db';
+import {
+  layoutTable,
+  layoutKey,
+  type LayoutZone,
+  type DashboardMode,
+} from '@/persistence/config-db';
 import {
   computeZoneLayout,
   type GridBreakpoint,
@@ -22,6 +27,7 @@ type LoadedState = {
  */
 export function usePersistedLayout(
   datasetId: string | null,
+  mode: DashboardMode,
   zone: LayoutZone,
   widgetIds: readonly string[],
   extraRowsById?: Readonly<Record<string, number>>,
@@ -37,7 +43,7 @@ export function usePersistedLayout(
   const [loaded, setLoaded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
-  // Load persisted layout from IndexedDB when dataset changes.
+  // Load persisted layout from IndexedDB when (dataset, mode) changes.
   useEffect(() => {
     if (!datasetId) {
       setPersisted({ lg: undefined });
@@ -48,7 +54,7 @@ export function usePersistedLayout(
     let cancelled = false;
     void (async () => {
       try {
-        const stored = await layoutTable(zone).get(datasetId);
+        const stored = await layoutTable(zone).get(layoutKey(datasetId, mode));
         if (cancelled) return;
         if (stored) {
           const parsed = JSON.parse(stored.layouts) as { lg?: LayoutItem[] };
@@ -65,7 +71,7 @@ export function usePersistedLayout(
     return () => {
       cancelled = true;
     };
-  }, [datasetId, zone]);
+  }, [datasetId, mode, zone]);
 
   // Effective layout = persisted + auto-generated for missing ids.
   const layouts = useMemo<ResponsiveLayouts<GridBreakpoint>>(() => {
@@ -83,13 +89,15 @@ export function usePersistedLayout(
       clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
         void layoutTable(zone).put({
+          key: layoutKey(datasetId, mode),
           datasetId,
+          mode,
           layouts: JSON.stringify({ lg }),
           updatedAt: Date.now(),
         });
       }, 300);
     },
-    [datasetId, zone],
+    [datasetId, mode, zone],
   );
 
   useEffect(() => {

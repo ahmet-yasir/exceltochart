@@ -219,7 +219,8 @@ different dataset, smart mapping works.
 - ARIA labels on all interactive elements
 - i18next with en + tr
 - Error boundary per widget
-- IndexedDB quota monitoring + cleanup flow
+- IndexedDB q  
+uota monitoring + cleanup flow
 - Worker crash recovery (auto-restart + replay last query)
 - Dev panel: FPS, query duration, cache hit rate, memory estimate
 

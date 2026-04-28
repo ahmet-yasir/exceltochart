@@ -3,6 +3,7 @@ import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
+import { useModeStore } from '@/store/mode-store';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { configDb } from '@/persistence/config-db';
 import { getQueryWorker } from '@/engine/worker-client';
@@ -24,6 +25,7 @@ export function SaveLoadButtons(): JSX.Element | null {
   const loadWidgets = useWidgetsStore((s) => s.loadForDataset);
   const pinnedColumns = usePinnedFiltersStore((s) => s.columns);
   const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
+  const mode = useModeStore((s) => s.mode);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState<DashboardConfig | null>(null);
@@ -37,6 +39,7 @@ export function SaveLoadButtons(): JSX.Element | null {
     try {
       const { json } = await exportDashboard({
         datasetId: activeId,
+        mode,
         currentColumns: entry.columns,
         widgets,
         pinnedFilters: pinnedColumns,
@@ -76,8 +79,8 @@ export function SaveLoadButtons(): JSX.Element | null {
     // Reload everything that changed: widgets store, pinned filters
     // store, column overrides (typed view rebuild), and the
     // value-groupings slice on the dataset entry.
-    await loadWidgets(activeId, entry.columns);
-    await loadPinned(activeId, {});
+    await loadWidgets(activeId, entry.columns, mode);
+    await loadPinned(activeId, mode, {});
     // Apply imported column overrides — this rebuilds the typed view so
     // column types match what the exported config expects. Without this,
     // value groupings on override-dependent columns silently fail.

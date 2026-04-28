@@ -3,6 +3,7 @@ import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
+import { useModeStore } from '@/store/mode-store';
 import { configDb } from '@/persistence/config-db';
 import { ImportReviewModal } from '@/features/save-load/ImportReviewModal';
 
@@ -21,6 +22,7 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
   const loadWidgets = useWidgetsStore((s) => s.loadForDataset);
   const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
   const lastConfig = useImportConfigStore((s) => s.lastConfig);
+  const mode = useModeStore((s) => s.mode);
 
   const [open, setOpen] = useState(false);
 
@@ -35,8 +37,8 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
 
   async function handleImported(): Promise<void> {
     if (!entry || !activeId) return;
-    await loadWidgets(activeId, entry.columns);
-    await loadPinned(activeId, {});
+    await loadWidgets(activeId, entry.columns, mode);
+    await loadPinned(activeId, mode, {});
     try {
       const vg = await configDb.valueGroupings.get(activeId);
       setValueGroupings(activeId, vg?.groupings ?? {});

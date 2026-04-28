@@ -6,7 +6,11 @@
  * Kept out of the pure modules so the export/import logic stays
  * trivially unit-testable.
  */
-import { configDb } from '@/persistence/config-db';
+import {
+  configDb,
+  layoutKey,
+  type DashboardMode,
+} from '@/persistence/config-db';
 import type { DashboardLayoutItem } from '@/types/dashboard-config';
 import { buildConfig, serializeConfig } from './export-config';
 import { applyImport, type AppliedImport } from './import-config';
@@ -27,10 +31,11 @@ type StoredLayouts = { lg?: DashboardLayoutItem[] };
 async function readZoneLayout(
   zone: 'kpi' | 'chart',
   datasetId: string,
+  mode: DashboardMode,
 ): Promise<DashboardLayoutItem[]> {
   const tbl = zone === 'kpi' ? configDb.kpiLayouts : configDb.chartLayouts;
   try {
-    const entry = await tbl.get(datasetId);
+    const entry = await tbl.get(layoutKey(datasetId, mode));
     if (!entry) return [];
     const parsed = JSON.parse(entry.layouts) as StoredLayouts;
     return parsed.lg ?? [];
@@ -45,6 +50,8 @@ async function readZoneLayout(
  */
 export async function exportDashboard(params: {
   datasetId: string;
+  /** Active dashboard mode at export time (D-020). */
+  mode: DashboardMode;
   currentColumns: ColumnMeta[];
   widgets: WidgetConfig[];
   pinnedFilters: string[];
@@ -52,8 +59,8 @@ export async function exportDashboard(params: {
   valueGroupings: Record<string, ColumnTransform>;
 }): Promise<{ json: string; config: DashboardConfig }> {
   const [kpiLayout, chartLayout] = await Promise.all([
-    readZoneLayout('kpi', params.datasetId),
-    readZoneLayout('chart', params.datasetId),
+    readZoneLayout('kpi', params.datasetId, params.mode),
+    readZoneLayout('chart', params.datasetId, params.mode),
   ]);
   const config = buildConfig({
     currentColumns: params.currentColumns,
@@ -91,6 +98,7 @@ export function downloadJson(filename: string, json: string): void {
  */
 export async function persistImport(
   targetDatasetId: string,
+  mode: DashboardMode,
   applied: AppliedImport,
 ): Promise<void> {
   await configDb.transaction(
@@ -104,23 +112,33 @@ export async function persistImport(
       configDb.chartLayouts,
     ],
     async () => {
+      // Replace only the active mode's widgets — the other mode's data
+      // (D-020) stays untouched so import doesn't blast normal mode
+      // when the user is configuring compare, or vice versa.
       const existing = await configDb.widgets
-        .where('datasetId')
-        .equals(targetDatasetId)
+        .where('[datasetId+mode]')
+        .equals([targetDatasetId, mode])
         .primaryKeys();
       if (existing.length > 0) {
         await configDb.widgets.bulkDelete(existing);
       }
       if (applied.widgets.length > 0) {
-        await configDb.widgets.bulkPut(applied.widgets);
+        await configDb.widgets.bulkPut(
+          applied.widgets.map((w) => ({ ...w, mode })),
+        );
       }
 
       await configDb.pinnedFilters.put({
+        key: layoutKey(targetDatasetId, mode),
         datasetId: targetDatasetId,
+        mode,
         columns: applied.pinnedFilters,
         updatedAt: Date.now(),
       });
 
+      // Column overrides and value groupings live at dataset scope
+      // (not mode scope) because they describe the data's shape, not
+      // the dashboard's layout. They affect both modes equally.
       await configDb.columnOverrides.put({
         datasetId: targetDatasetId,
         overrides: applied.columnOverrides,
@@ -135,12 +153,16 @@ export async function persistImport(
 
       const now = Date.now();
       await configDb.kpiLayouts.put({
+        key: layoutKey(targetDatasetId, mode),
         datasetId: targetDatasetId,
+        mode,
         layouts: JSON.stringify({ lg: applied.layouts.kpi }),
         updatedAt: now,
       });
       await configDb.chartLayouts.put({
+        key: layoutKey(targetDatasetId, mode),
         datasetId: targetDatasetId,
+        mode,
         layouts: JSON.stringify({ lg: applied.layouts.chart }),
         updatedAt: now,
       });
@@ -153,10 +175,11 @@ export async function persistImport(
  */
 export async function performImport(
   targetDatasetId: string,
+  mode: DashboardMode,
   config: DashboardConfig,
   resolutions: ColumnResolution[],
 ): Promise<AppliedImport> {
   const applied = applyImport(config, resolutions, targetDatasetId);
-  await persistImport(targetDatasetId, applied);
+  await persistImport(targetDatasetId, mode, applied);
   return applied;
 }

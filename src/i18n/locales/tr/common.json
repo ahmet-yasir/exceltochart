@@ -54,5 +54,18 @@
     "label": "Dil",
     "tr": "Türkçe",
     "en": "English"
+  },
+  "mode": {
+    "label": "Mod",
+    "normal": "Normal",
+    "compare": "Karşılaştırma",
+    "compareBanner": "Karşılaştırma modu — tarih sütunu seçilmedi",
+    "compareBannerWithConfig": "Karşılaştırma modu — {{column}} ({{granularity}})",
+    "granularity": {
+      "monthly": "aylık",
+      "quarterly": "3 aylık",
+      "semiannual": "6 aylık",
+      "yearly": "yıllık"
+    }
   }
 }

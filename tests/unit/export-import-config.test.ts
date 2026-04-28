@@ -21,6 +21,7 @@ const col = (name: string, sqlType: string = 'VARCHAR'): ColumnMeta => ({
 const widget = (over: Partial<WidgetConfig> = {}): WidgetConfig => ({
   id: 'w1',
   datasetId: 'source-ds',
+  mode: 'normal',
   kind: 'bar',
   title: 'By Region',
   groupBy: 'region',

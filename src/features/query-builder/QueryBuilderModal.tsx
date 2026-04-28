@@ -9,6 +9,7 @@ import {
   DEFAULT_CHART_LIMIT,
 } from '@/engine/widget-spec';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useModeStore } from '@/store/mode-store';
 
 type QueryBuilderModalProps = {
   open: boolean;
@@ -57,6 +58,7 @@ export function QueryBuilderModal({
   onAdd,
 }: QueryBuilderModalProps): JSX.Element | null {
   const trapRef = useFocusTrap(open);
+  const mode = useModeStore((s) => s.mode);
   const [kind, setKind] = useState<WidgetKind>('bar');
   const [groupBy, setGroupBy] = useState<string>(columns[0]?.name ?? '');
   const [metricColumn, setMetricColumn] = useState<string>(
@@ -130,6 +132,7 @@ export function QueryBuilderModal({
       onAdd({
         id: genId('kpi'),
         datasetId,
+        mode,
         kind: 'kpi',
         title: effectiveTitle,
         metric: { column: firstCol, aggregation: 'count' },
@@ -143,6 +146,7 @@ export function QueryBuilderModal({
         ? {
             id: genId('kpi'),
             datasetId,
+            mode,
             kind: 'kpi',
             title: effectiveTitle,
             metric: { column: metricColumn, aggregation },
@@ -150,6 +154,7 @@ export function QueryBuilderModal({
         : {
             id: genId(kind),
             datasetId,
+            mode,
             kind,
             title: effectiveTitle,
             groupBy,

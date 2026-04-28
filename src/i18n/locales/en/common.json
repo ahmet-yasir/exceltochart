@@ -54,5 +54,18 @@
     "label": "Language",
     "tr": "Türkçe",
     "en": "English"
+  },
+  "mode": {
+    "label": "Mode",
+    "normal": "Normal",
+    "compare": "Compare",
+    "compareBanner": "Compare mode — no date column chosen",
+    "compareBannerWithConfig": "Compare mode — {{column}} ({{granularity}})",
+    "granularity": {
+      "monthly": "monthly",
+      "quarterly": "3-month",
+      "semiannual": "6-month",
+      "yearly": "yearly"
+    }
   }
 }

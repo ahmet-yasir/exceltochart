@@ -11,6 +11,7 @@ import {
 import { usePersistedLayout } from './use-persisted-layout';
 import { Widget } from './Widget';
 import type { LayoutZone } from '@/persistence/config-db';
+import { useModeStore } from '@/store/mode-store';
 import type { WidgetConfig, WidgetKind } from '@/types/widget';
 import type { FilterExpression } from '@/types/query';
 
@@ -49,6 +50,7 @@ export function DashboardGrid({
   onRemove,
   footer,
 }: DashboardGridProps): JSX.Element {
+  const mode = useModeStore((s) => s.mode);
   const kpiWidgets = useMemo(
     () => widgets.filter((w) => KPI_KIND.has(w.kind)),
     [widgets],
@@ -71,6 +73,7 @@ export function DashboardGrid({
       <GridZone
         zone="kpi"
         datasetId={datasetId}
+        mode={mode}
         cols={KPI_COLS}
         rowHeight={60}
         margin={[12, 8]}
@@ -82,6 +85,7 @@ export function DashboardGrid({
       <GridZone
         zone="chart"
         datasetId={datasetId}
+        mode={mode}
         cols={CHART_COLS}
         rowHeight={80}
         margin={[6, 6]}
@@ -98,6 +102,7 @@ export function DashboardGrid({
 type GridZoneProps = {
   zone: LayoutZone;
   datasetId: string | null;
+  mode: 'normal' | 'compare';
   cols: Record<GridBreakpoint, number>;
   rowHeight: number;
   margin: readonly [number, number];
@@ -110,6 +115,7 @@ type GridZoneProps = {
 function GridZone({
   zone,
   datasetId,
+  mode,
   cols,
   rowHeight,
   margin,
@@ -124,6 +130,7 @@ function GridZone({
   });
   const { layouts, onLayoutChange, loaded } = usePersistedLayout(
     datasetId,
+    mode,
     zone,
     widgetIds,
     extraRowsById,

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initUiStore } from '@/store/ui-store';
+import { initModeStore } from '@/store/mode-store';
 import i18n, { SUPPORTED_LOCALES, type Locale } from '@/i18n';
 import { configDb } from '@/persistence/config-db';
 import './index.css';
@@ -27,8 +28,12 @@ async function loadStoredLocale(): Promise<void> {
   }
 }
 
-// Hydrate theme + locale from IndexedDB before first paint, then render.
-void Promise.all([initUiStore(), loadStoredLocale()]).then(() => {
+// Hydrate theme + locale + mode from IndexedDB before first paint, then render.
+void Promise.all([
+  initUiStore(),
+  loadStoredLocale(),
+  initModeStore(),
+]).then(() => {
   createRoot(rootEl).render(
     <StrictMode>
       <App />
