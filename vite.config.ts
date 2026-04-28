@@ -30,5 +30,33 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        // Split heavy vendor chunks so the main bundle stays small and the
+        // browser can parallelise downloads / cache them across deploys.
+        // Chunks small enough to gzip < 200 kB each.
+        manualChunks(id: string): string | undefined {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('echarts') || id.includes('zrender'))
+            return 'vendor-echarts';
+          if (id.includes('@tanstack/'))
+            return 'vendor-tanstack';
+          if (id.includes('react-grid-layout') || id.includes('react-resizable'))
+            return 'vendor-rgl';
+          if (
+            id.includes('/react/') ||
+            id.includes('/react-dom/') ||
+            id.includes('react-i18next') ||
+            id.includes('/i18next/') ||
+            id.includes('scheduler')
+          )
+            return 'vendor-react';
+          if (id.includes('dexie')) return 'vendor-dexie';
+          if (id.includes('comlink')) return 'vendor-comlink';
+          // Everything else stays in the main chunk.
+          return undefined;
+        },
+      },
+    },
   },
 });
