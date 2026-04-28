@@ -47,6 +47,7 @@ export default [
         cancelAnimationFrame: 'readonly',
         crypto: 'readonly',
         getComputedStyle: 'readonly',
+        navigator: 'readonly',
       },
     },
     plugins: {

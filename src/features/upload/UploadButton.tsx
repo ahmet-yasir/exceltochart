@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { getQueryWorker } from '@/engine/worker-client';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useStorageStore } from '@/store/storage-store';
 
 /**
  * File picker that hands the selected file to the query worker for
@@ -11,12 +12,26 @@ export function UploadButton(): JSX.Element {
   const setStatus = useDatasetStore((s) => s.setStatus);
   const addDataset = useDatasetStore((s) => s.addDataset);
   const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
+  const storageStatus = useStorageStore((s) => s.estimate.status);
+  const refreshStorage = useStorageStore((s) => s.refresh);
   const [busy, setBusy] = useState(false);
+
+  const blocked = storageStatus === 'block';
 
   async function handleFiles(list: FileList | null): Promise<void> {
     if (!list || list.length === 0) return;
     const file = list.item(0);
     if (!file) return;
+
+    if (blocked) {
+      setStatus({
+        kind: 'error',
+        message:
+          'Tarayıcı depolama alanı dolu. Sol panelden "Tüm verileri temizle" ile alan açın.',
+      });
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
 
     setBusy(true);
     setStatus({ kind: 'loading', fileName: file.name });
@@ -40,6 +55,7 @@ export function UploadButton(): JSX.Element {
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
+      void refreshStorage();
     }
   }
 
@@ -48,7 +64,8 @@ export function UploadButton(): JSX.Element {
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        disabled={busy}
+        disabled={busy || blocked}
+        title={blocked ? 'Depolama alanı dolu' : undefined}
         className="px-4 py-2 rounded-md text-white font-medium disabled:opacity-50"
         style={{ background: 'var(--color-accent)' }}
       >

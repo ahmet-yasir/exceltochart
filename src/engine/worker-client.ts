@@ -100,3 +100,21 @@ export function _resetWorkerClientForTests(): void {
   tracker.events = [];
   listeners.clear();
 }
+
+/**
+ * Used by `clearAllStorage` (D-027) to drop every DuckDB table held by
+ * the worker. Terminating is the cheapest way: the next `getQueryWorker`
+ * call respawns a fresh instance with no state. Bumps generation so any
+ * subscribed widget re-runs its query (and gets an empty result, since
+ * the dataset is gone).
+ */
+export function _terminateWorkerForCleanup(): void {
+  if (!worker) return;
+  worker.removeEventListener('error', handleCrash);
+  worker.removeEventListener('messageerror', handleCrash);
+  worker.terminate();
+  worker = null;
+  remote = null;
+  generation++;
+  for (const l of listeners) l(generation);
+}

@@ -17,6 +17,7 @@ import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
+import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
 import { DataTable } from '@/widgets/DataTable';
 import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
@@ -200,6 +201,15 @@ export function App(): JSX.Element {
 
         <SidebarSection title="Görünüm">
           <ThemeSwitcher />
+        </SidebarSection>
+
+        <div
+          className="my-1 border-t"
+          style={{ borderColor: 'var(--color-border)' }}
+        />
+
+        <SidebarSection title="Depolama">
+          <StorageQuotaPanel />
         </SidebarSection>
 
         <div className="mt-auto pt-3 pb-2 px-1">
