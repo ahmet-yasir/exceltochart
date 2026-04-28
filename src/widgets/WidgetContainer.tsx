@@ -5,15 +5,15 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 // ---------------------------------------------------------------------------
 
 type ErrorBoundaryProps = { children: ReactNode; title: string };
-type ErrorBoundaryState = { error: string | null };
+type ErrorBoundaryState = { error: string | null; epoch: number };
 
 class WidgetErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState
 > {
-  override state: ErrorBoundaryState = { error: null };
+  override state: ErrorBoundaryState = { error: null, epoch: 0 };
 
-  static getDerivedStateFromError(err: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(err: Error): Partial<ErrorBoundaryState> {
     return { error: err.message };
   }
 
@@ -21,16 +21,37 @@ class WidgetErrorBoundary extends Component<
     console.error(`[WidgetError] ${this.props.title}:`, err, info);
   }
 
+  retry = (): void => {
+    // Bumping `epoch` re-keys the children, forcing a fresh mount so the
+    // child has a chance to recover from a transient error (worker crash,
+    // momentary bad spec, etc.) without the user reloading the page.
+    this.setState((s) => ({ error: null, epoch: s.epoch + 1 }));
+  };
+
   override render(): ReactNode {
     if (this.state.error) {
       return (
-        <div className="flex items-center justify-center h-full p-4 text-sm"
-          style={{ color: 'var(--color-danger)' }}>
-          Error: {this.state.error}
+        <div
+          className="flex flex-col items-center justify-center h-full p-4 gap-3 text-sm"
+          style={{ color: 'var(--color-danger)' }}
+          role="alert"
+        >
+          <span>Bu widget yüklenemedi.</span>
+          <button
+            type="button"
+            onClick={this.retry}
+            className="px-3 py-1 rounded border text-xs"
+            style={{
+              borderColor: 'var(--color-danger)',
+              color: 'var(--color-danger)',
+            }}
+          >
+            Yeniden dene
+          </button>
         </div>
       );
     }
-    return this.props.children;
+    return <div key={this.state.epoch} className="contents">{this.props.children}</div>;
   }
 }
 
