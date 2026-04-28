@@ -447,10 +447,17 @@ async function buildPreview(
 }
 
 // ---------------------------------------------------------------------------
-// LRU Query Cache
+// LRU Query Cache + dev-panel metrics
 // ---------------------------------------------------------------------------
 const LRU_MAX = 64;
 const queryCache = new Map<string, QueryResult>();
+
+const metrics = {
+  hits: 0,
+  misses: 0,
+  /** Per-query duration in ms; capped at the last 30 entries. */
+  durations: [] as number[],
+};
 
 function lruGet(key: string): QueryResult | undefined {
   const val = queryCache.get(key);
@@ -458,8 +465,16 @@ function lruGet(key: string): QueryResult | undefined {
     // Move to end (most recently used)
     queryCache.delete(key);
     queryCache.set(key, val);
+    metrics.hits++;
+  } else {
+    metrics.misses++;
   }
   return val;
+}
+
+function recordDuration(ms: number): void {
+  metrics.durations.push(ms);
+  if (metrics.durations.length > 30) metrics.durations.shift();
 }
 
 function lruSet(key: string, val: QueryResult): void {
@@ -583,6 +598,7 @@ async function executeQueryInner(
   const t0 = performance.now();
   const result = await h.conn.query(sql);
   const durationMs = Math.round(performance.now() - t0);
+  recordDuration(durationMs);
 
   const rows: QueryResultRow[] = result.toArray().map((row) => {
     const json = row.toJSON() as Record<string, unknown>;
@@ -635,6 +651,20 @@ export type QueryWorkerApi = {
    * `getExportRowCount` first for warn-threshold UX (D-023).
    */
   exportFilteredRows(req: ExportRequest): Promise<ExportFilteredRowsResult>;
+  /**
+   * Dev-panel metrics: cache hits, misses, recent query durations.
+   * Cheap to call — reads from the in-worker counters.
+   */
+  getMetrics(): Promise<WorkerMetrics>;
+};
+
+/** Snapshot of the worker's per-session counters (D-029). */
+export type WorkerMetrics = {
+  hits: number;
+  misses: number;
+  /** Last 30 query durations in ms, oldest first. */
+  durations: number[];
+  cacheSize: number;
 };
 
 /** Hard row cap for Excel export — matches Excel's own .xlsx limit. */
@@ -854,6 +884,15 @@ const api: QueryWorkerApi = {
     });
 
     return Comlink.transfer({ rowCount, buffer }, [buffer]);
+  },
+
+  async getMetrics() {
+    return {
+      hits: metrics.hits,
+      misses: metrics.misses,
+      durations: [...metrics.durations],
+      cacheSize: queryCache.size,
+    };
   },
 };
 

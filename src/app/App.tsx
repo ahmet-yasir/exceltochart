@@ -20,6 +20,7 @@ import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { DevPanel } from '@/components/DevPanel';
 import { DataTable } from '@/widgets/DataTable';
 import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
@@ -120,6 +121,7 @@ export function App(): JSX.Element {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <DevPanel />
       {/* Skip-to-content link — visible only on keyboard focus, lets
           screen-reader / keyboard users jump past the sidebar. */}
       <a

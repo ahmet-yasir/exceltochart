@@ -51,6 +51,10 @@ export default [
         navigator: 'readonly',
         queueMicrotask: 'readonly',
         React: 'readonly',
+        URLSearchParams: 'readonly',
+        Performance: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
       },
     },
     plugins: {
