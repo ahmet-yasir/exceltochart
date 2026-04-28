@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getQueryWorker } from '@/engine/worker-client';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useStorageStore } from '@/store/storage-store';
@@ -8,6 +9,7 @@ import { useStorageStore } from '@/store/storage-store';
  * in-worker parsing. Supports `.csv`, `.xlsx`, `.xls`.
  */
 export function UploadButton(): JSX.Element {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const setStatus = useDatasetStore((s) => s.setStatus);
   const addDataset = useDatasetStore((s) => s.addDataset);
@@ -26,8 +28,7 @@ export function UploadButton(): JSX.Element {
     if (blocked) {
       setStatus({
         kind: 'error',
-        message:
-          'Tarayıcı depolama alanı dolu. Sol panelden "Tüm verileri temizle" ile alan açın.',
+        message: t('upload.blockedError'),
       });
       if (inputRef.current) inputRef.current.value = '';
       return;
@@ -65,11 +66,11 @@ export function UploadButton(): JSX.Element {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={busy || blocked}
-        title={blocked ? 'Depolama alanı dolu' : undefined}
+        title={blocked ? t('upload.blockedTooltip') : undefined}
         className="px-4 py-2 rounded-md text-white font-medium disabled:opacity-50"
         style={{ background: 'var(--color-accent)' }}
       >
-        {busy ? 'Loading…' : 'Upload CSV or XLSX'}
+        {busy ? t('upload.loading') : t('upload.button')}
       </button>
       <input
         ref={inputRef}
@@ -79,7 +80,7 @@ export function UploadButton(): JSX.Element {
           void handleFiles(e.target.files);
         }}
         className="hidden"
-        aria-label="Upload data file"
+        aria-label={t('upload.button')}
       />
     </div>
   );

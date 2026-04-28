@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useStorageStore } from '@/store/storage-store';
 import { formatBytes } from '@/lib/storage-estimate';
 import { useDatasetStore } from '@/store/dataset-store';
@@ -17,6 +18,7 @@ import { clearAllStorage } from '@/lib/clear-all';
  *   block → danger
  */
 export function StorageQuotaPanel(): JSX.Element {
+  const { t } = useTranslation();
   const estimate = useStorageStore((s) => s.estimate);
   const refresh = useStorageStore((s) => s.refresh);
   const datasetCount = useDatasetStore((s) => s.datasets.size);
@@ -29,15 +31,15 @@ export function StorageQuotaPanel(): JSX.Element {
   const pct = ratio == null ? null : Math.min(100, Math.round(ratio * 100));
 
   let barColor = 'var(--color-accent)';
-  let label = 'Boş alan yeterli';
+  let label = t('storage.ok');
   if (estimate.status === 'block') {
     barColor = 'var(--color-danger)';
-    label = 'Alan dolu — yeni dosya yüklenemez';
+    label = t('storage.block');
   } else if (estimate.status === 'warn') {
     barColor = 'var(--color-warning, #d97706)';
-    label = 'Alan azalıyor — temizlemeyi düşünün';
+    label = t('storage.warn');
   } else if (estimate.status === 'unknown') {
-    label = 'Alan kullanımı bilinmiyor';
+    label = t('storage.unknown');
   }
 
   return (
@@ -48,7 +50,7 @@ export function StorageQuotaPanel(): JSX.Element {
       <div
         className="relative h-2 rounded overflow-hidden"
         role="progressbar"
-        aria-label="Tarayıcı depolama kullanımı"
+        aria-label={t('storage.barLabel')}
         aria-valuemin={0}
         aria-valuemax={100}
         {...(pct != null ? { 'aria-valuenow': pct } : {})}
@@ -74,18 +76,14 @@ export function StorageQuotaPanel(): JSX.Element {
         <button
           type="button"
           onClick={() => {
-            if (
-              window.confirm(
-                'Tüm veri setleri ve panel ayarları silinecek. Devam edilsin mi?',
-              )
-            ) {
+            if (window.confirm(t('storage.clearConfirm'))) {
               void clearAllStorage().then(() => refresh());
             }
           }}
           className="self-start text-[11px] underline"
           style={{ color: 'var(--color-danger)' }}
         >
-          Tüm verileri temizle
+          {t('storage.clearAll')}
         </button>
       )}
     </div>

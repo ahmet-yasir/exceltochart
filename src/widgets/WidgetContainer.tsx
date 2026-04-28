@@ -1,10 +1,18 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 // ---------------------------------------------------------------------------
 // Error boundary (class component — React requirement)
 // ---------------------------------------------------------------------------
 
-type ErrorBoundaryProps = { children: ReactNode; title: string };
+type ErrorBoundaryProps = {
+  children: ReactNode;
+  title: string;
+  /** Localized fallback text shown when a child throws. */
+  fallbackText: string;
+  /** Localized retry button label. */
+  retryLabel: string;
+};
 type ErrorBoundaryState = { error: string | null; epoch: number };
 
 class WidgetErrorBoundary extends Component<
@@ -36,7 +44,7 @@ class WidgetErrorBoundary extends Component<
           style={{ color: 'var(--color-danger)' }}
           role="alert"
         >
-          <span>Bu widget yüklenemedi.</span>
+          <span>{this.props.fallbackText}</span>
           <button
             type="button"
             onClick={this.retry}
@@ -46,7 +54,7 @@ class WidgetErrorBoundary extends Component<
               color: 'var(--color-danger)',
             }}
           >
-            Yeniden dene
+            {this.props.retryLabel}
           </button>
         </div>
       );
@@ -107,8 +115,13 @@ export function WidgetContainer({
   titleBarExtra,
   note,
 }: WidgetContainerProps): JSX.Element {
+  const { t } = useTranslation();
   const body = (
-    <WidgetErrorBoundary title={title}>
+    <WidgetErrorBoundary
+      title={title}
+      fallbackText={t('errors.widgetFailed')}
+      retryLabel={t('common.retry')}
+    >
       {error ? (
         <div
           className="flex items-center justify-center h-full p-4 text-sm"
@@ -144,7 +157,7 @@ export function WidgetContainer({
             <span
               className="widget-drag-handle flex items-center shrink-0"
               style={{ cursor: 'grab', color: 'var(--color-muted)' }}
-              aria-label="Drag to reorder"
+              aria-label={t('widgetActions.dragHandle')}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
                 <circle cx="4" cy="3" r="1.2" />
@@ -162,8 +175,8 @@ export function WidgetContainer({
             <button
               type="button"
               onClick={onSettings}
-              aria-label="Ayarlar"
-              title="Ayarlar"
+              aria-label={t('widgetActions.settings')}
+              title={t('widgetActions.settings')}
               className="shrink-0 flex items-center justify-center w-6 h-6 rounded hover:opacity-80"
               style={{ color: 'var(--color-muted)' }}
             >
@@ -182,7 +195,7 @@ export function WidgetContainer({
             <button
               type="button"
               onClick={onRemove}
-              aria-label={`Remove ${title}`}
+              aria-label={`${t('widgetActions.remove')}: ${title}`}
               className="shrink-0 flex items-center justify-center w-5 h-5 rounded hover:opacity-80"
               style={{ color: 'var(--color-muted)' }}
             >

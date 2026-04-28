@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
@@ -18,6 +19,7 @@ import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DataTable } from '@/widgets/DataTable';
 import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
@@ -28,6 +30,7 @@ import type { WidgetConfig } from '@/types/widget';
  * main area with filter bar + widget grid + data table.
  */
 export function App(): JSX.Element {
+  const { t } = useTranslation();
   const status = useDatasetStore((s) => s.status);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
@@ -127,18 +130,18 @@ export function App(): JSX.Element {
           color: '#fff',
         }}
       >
-        İçeriğe atla
+        {t('common.skipToContent')}
       </a>
 
       {/* Sidebar with all management tools */}
       <Sidebar>
-        <SidebarSection title="Veri">
+        <SidebarSection title={t('sidebar.section.data')}>
           <UploadButton />
           {status.kind === 'loading' && (
             <div className="flex items-center gap-2 px-1">
               <div className="spinner" aria-hidden />
               <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                {status.fileName} yükleniyor…
+                {t('upload.loadingFile', { fileName: status.fileName })}
               </span>
             </div>
           )}
@@ -160,7 +163,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Widget">
+            <SidebarSection title={t('sidebar.section.widget')}>
               <button
                 type="button"
                 onClick={() => setBuilderOpen(true)}
@@ -170,7 +173,7 @@ export function App(): JSX.Element {
                   border: '1px dashed var(--color-accent)',
                 }}
               >
-                Widget Ekle
+                {t('widgetActions.addWidget')}
               </button>
             </SidebarSection>
 
@@ -179,7 +182,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Filtre ayarları">
+            <SidebarSection title={t('sidebar.section.filterSettings')}>
               <ManagePinnedFiltersButton />
             </SidebarSection>
 
@@ -188,7 +191,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Veri ayarları">
+            <SidebarSection title={t('sidebar.section.dataSettings')}>
               <ColumnSettingsButton />
               <ValueGroupingsButton />
             </SidebarSection>
@@ -198,7 +201,7 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
-            <SidebarSection title="Pano">
+            <SidebarSection title={t('sidebar.section.dashboard')}>
               <SaveLoadButtons />
               <ExcelExportButton />
               <DashboardPdfButton />
@@ -212,8 +215,9 @@ export function App(): JSX.Element {
           style={{ borderColor: 'var(--color-border)' }}
         />
 
-        <SidebarSection title="Görünüm">
+        <SidebarSection title={t('sidebar.section.appearance')}>
           <ThemeSwitcher />
+          <LanguageSwitcher />
         </SidebarSection>
 
         <div
@@ -221,7 +225,7 @@ export function App(): JSX.Element {
           style={{ borderColor: 'var(--color-border)' }}
         />
 
-        <SidebarSection title="Depolama">
+        <SidebarSection title={t('sidebar.section.storage')}>
           <StorageQuotaPanel />
         </SidebarSection>
 
