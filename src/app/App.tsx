@@ -117,6 +117,19 @@ export function App(): JSX.Element {
 
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Skip-to-content link — visible only on keyboard focus, lets
+          screen-reader / keyboard users jump past the sidebar. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[300] focus:px-3 focus:py-1.5 focus:rounded focus:shadow-lg"
+        style={{
+          background: 'var(--color-accent)',
+          color: '#fff',
+        }}
+      >
+        İçeriğe atla
+      </a>
+
       {/* Sidebar with all management tools */}
       <Sidebar>
         <SidebarSection title="Veri">
@@ -219,6 +232,8 @@ export function App(): JSX.Element {
 
       {/* Main content area */}
       <main
+        id="main-content"
+        tabIndex={-1}
         className={`flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 ${
           sidebarOpen ? 'sm:ml-[280px]' : ''
         }`}

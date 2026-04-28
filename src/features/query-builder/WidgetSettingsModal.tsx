@@ -5,6 +5,7 @@ import type { DateBucket } from '@/types/query';
 import { AGGREGATION_LABELS, DEFAULT_DATE_BUCKET } from '@/engine/widget-spec';
 import { useDatasetStore } from '@/store/dataset-store';
 import { isDateType } from '@/features/filters/column-types';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 type WidgetSettingsModalProps = {
   widget: WidgetConfig;
@@ -51,6 +52,7 @@ export function WidgetSettingsModal({
   onSave,
   onClose,
 }: WidgetSettingsModalProps): JSX.Element {
+  const trapRef = useFocusTrap();
   const [title, setTitle] = useState(widget.title);
   const [limit, setLimit] = useState(widget.limit ?? 10);
   const [note, setNote] = useState(widget.note ?? '');
@@ -123,11 +125,13 @@ export function WidgetSettingsModal({
       style={{ background: 'rgba(0, 0, 0, 0.4)' }}
     >
       <div
+        ref={trapRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Widget ayarları"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[80vh] overflow-y-auto"
+        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[80vh] overflow-y-auto outline-none"
         style={{
           background: 'var(--color-bg)',
           border: '1px solid var(--color-border)',

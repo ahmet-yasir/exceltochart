@@ -33,6 +33,7 @@ export default [
         TextEncoder: 'readonly',
         TextDecoder: 'readonly',
         HTMLDivElement: 'readonly',
+        HTMLElement: 'readonly',
         ResizeObserver: 'readonly',
         MouseEvent: 'readonly',
         KeyboardEvent: 'readonly',
@@ -48,6 +49,8 @@ export default [
         crypto: 'readonly',
         getComputedStyle: 'readonly',
         navigator: 'readonly',
+        queueMicrotask: 'readonly',
+        React: 'readonly',
       },
     },
     plugins: {

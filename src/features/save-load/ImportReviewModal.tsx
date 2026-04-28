@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ColumnMeta } from '@/types/dataset';
 import type { DashboardConfig } from '@/types/dashboard-config';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { planImport, type ColumnResolution } from './import-config';
 import { rankCandidates } from './column-match';
 import { performImport } from './apply';
@@ -47,6 +48,7 @@ export function ImportReviewModal({
   currentColumns,
   onImported,
 }: Props): JSX.Element | null {
+  const trapRef = useFocusTrap(open);
   const plan = useMemo(
     () => planImport(config, currentColumns),
     [config, currentColumns],
@@ -148,9 +150,11 @@ export function ImportReviewModal({
 
   return createPortal(
     <div
+      ref={trapRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 outline-none"
       style={{ background: 'rgba(0,0,0,0.45)' }}
     >
       <div

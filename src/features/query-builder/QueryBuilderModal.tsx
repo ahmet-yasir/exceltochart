@@ -8,6 +8,7 @@ import {
   aggregationsForColumn,
   DEFAULT_CHART_LIMIT,
 } from '@/engine/widget-spec';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 type QueryBuilderModalProps = {
   open: boolean;
@@ -55,6 +56,7 @@ export function QueryBuilderModal({
   columns,
   onAdd,
 }: QueryBuilderModalProps): JSX.Element | null {
+  const trapRef = useFocusTrap(open);
   const [kind, setKind] = useState<WidgetKind>('bar');
   const [groupBy, setGroupBy] = useState<string>(columns[0]?.name ?? '');
   const [metricColumn, setMetricColumn] = useState<string>(
@@ -169,11 +171,13 @@ export function QueryBuilderModal({
       style={{ background: 'rgba(0, 0, 0, 0.4)' }}
     >
       <div
+        ref={trapRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Widget ekle"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[85vh] overflow-y-auto"
+        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[85vh] overflow-y-auto outline-none"
         style={{
           background: 'var(--color-bg)',
           border: '1px solid var(--color-border)',
