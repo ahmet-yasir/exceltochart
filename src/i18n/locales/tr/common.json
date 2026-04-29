@@ -56,7 +56,10 @@
     "en": "English"
   },
   "compare": {
-    "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi)."
+    "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi).",
+    "noDataA": "{{label}} için bu aralıkta veri bulunamadı.",
+    "noDataB": "{{label}} için bu aralıkta veri bulunamadı.",
+    "noDataBoth": "Seçilen iki dönemde de veri bulunamadı."
   },
   "mode": {
     "label": "Mod",

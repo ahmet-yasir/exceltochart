@@ -22,6 +22,10 @@ export type PivotedCompare = {
   seriesA: number[];
   /** Period-B metric value per category, aligned to `categories`. */
   seriesB: number[];
+  /** True iff at least one row tagged 'A' was found. */
+  hasA: boolean;
+  /** True iff at least one row tagged 'B' was found. */
+  hasB: boolean;
 };
 
 /** Period KPI summary — used by the KPI widget's compare layout. */
@@ -50,20 +54,29 @@ export function pivotCompareRows(
   const cats: string[] = [];
   const aMap = new Map<string, number>();
   const bMap = new Map<string, number>();
+  let hasA = false;
+  let hasB = false;
 
   for (const row of rows) {
     const period = row['__period__'];
     const cat = String(row[groupByColumn] ?? '');
     if (!cats.includes(cat)) cats.push(cat);
     const value = toNumber(row[metricAlias]);
-    if (period === 'A') aMap.set(cat, value);
-    else if (period === 'B') bMap.set(cat, value);
+    if (period === 'A') {
+      aMap.set(cat, value);
+      hasA = true;
+    } else if (period === 'B') {
+      bMap.set(cat, value);
+      hasB = true;
+    }
   }
 
   return {
     categories: cats,
     seriesA: cats.map((c) => aMap.get(c) ?? 0),
     seriesB: cats.map((c) => bMap.get(c) ?? 0),
+    hasA,
+    hasB,
   };
 }
 
