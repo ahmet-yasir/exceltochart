@@ -15,7 +15,7 @@ export type ColorPalette =
  * ECharts instance grouped by one column. `bar` and `line` optionally
  * accept extra metrics to render as multi-series.
  */
-export type WidgetKind = 'kpi' | 'bar' | 'line' | 'pie';
+export type WidgetKind = 'kpi' | 'bar' | 'line' | 'pie' | 'compare-table';
 
 /** Chart-specific display options persisted on the widget. */
 export type ChartOptions = {

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { pivotCompareRows, summarizeCompareKpi } from '@/features/compare/pivot';
+import {
+  buildCompareDeltas,
+  pivotCompareRows,
+  summarizeCompareKpi,
+} from '@/features/compare/pivot';
 
 describe('pivotCompareRows', () => {
   it('aligns A and B values per category', () => {
@@ -106,5 +110,49 @@ describe('summarizeCompareKpi', () => {
     expect(r.valueB).toBeNull();
     expect(r.delta).toBeNull();
     expect(r.percent).toBeNull();
+  });
+});
+
+describe('buildCompareDeltas', () => {
+  function pivot(
+    rows: Array<Record<string, unknown>>,
+    groupBy = 'region',
+    metric = 'metric',
+  ): ReturnType<typeof pivotCompareRows> {
+    return pivotCompareRows(rows, groupBy, metric);
+  }
+
+  it('returns rows sorted by signed delta descending', () => {
+    const r = buildCompareDeltas(
+      pivot([
+        { __period__: 'A', region: 'EU', metric: 1200 },
+        { __period__: 'B', region: 'EU', metric: 1000 }, // delta +200
+        { __period__: 'A', region: 'US', metric: 800 },
+        { __period__: 'B', region: 'US', metric: 1000 }, // delta -200
+        { __period__: 'A', region: 'TR', metric: 900 },
+        { __period__: 'B', region: 'TR', metric: 600 }, // delta +300
+      ]),
+    );
+    expect(r.map((d) => d.category)).toEqual(['TR', 'EU', 'US']);
+    expect(r.map((d) => d.delta)).toEqual([300, 200, -200]);
+  });
+
+  it('computes percent against B; null when B is zero', () => {
+    const r = buildCompareDeltas(
+      pivot([
+        { __period__: 'A', region: 'NEW', metric: 100 },
+        // B missing → seriesB = 0 → percent null
+        { __period__: 'A', region: 'OLD', metric: 120 },
+        { __period__: 'B', region: 'OLD', metric: 100 },
+      ]),
+    );
+    const newRow = r.find((d) => d.category === 'NEW')!;
+    const oldRow = r.find((d) => d.category === 'OLD')!;
+    expect(newRow.percent).toBeNull();
+    expect(oldRow.percent).toBeCloseTo(0.2);
+  });
+
+  it('produces zero rows for an empty pivot', () => {
+    expect(buildCompareDeltas(pivot([]))).toEqual([]);
   });
 });

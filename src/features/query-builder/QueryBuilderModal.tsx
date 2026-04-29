@@ -19,11 +19,16 @@ type QueryBuilderModalProps = {
   onAdd: (cfg: WidgetConfig) => void;
 };
 
-const KIND_OPTIONS: { value: WidgetKind; label: string }[] = [
+const NORMAL_KIND_OPTIONS: { value: WidgetKind; label: string }[] = [
   { value: 'kpi', label: 'KPI' },
   { value: 'bar', label: 'Bar' },
   { value: 'line', label: 'Çizgi' },
   { value: 'pie', label: 'Pasta' },
+];
+
+/** Extra kinds that are only meaningful in compare mode (D-020). */
+const COMPARE_ONLY_KINDS: { value: WidgetKind; label: string }[] = [
+  { value: 'compare-table', label: 'Karşılaştırma Tablosu' },
 ];
 
 const MULTI_CAPABLE_KINDS: WidgetKind[] = ['bar', 'line'];
@@ -59,6 +64,13 @@ export function QueryBuilderModal({
 }: QueryBuilderModalProps): JSX.Element | null {
   const trapRef = useFocusTrap(open);
   const mode = useModeStore((s) => s.mode);
+  const KIND_OPTIONS = useMemo(
+    () =>
+      mode === 'compare'
+        ? [...NORMAL_KIND_OPTIONS, ...COMPARE_ONLY_KINDS]
+        : NORMAL_KIND_OPTIONS,
+    [mode],
+  );
   const [kind, setKind] = useState<WidgetKind>('bar');
   const [groupBy, setGroupBy] = useState<string>(columns[0]?.name ?? '');
   const [metricColumn, setMetricColumn] = useState<string>(

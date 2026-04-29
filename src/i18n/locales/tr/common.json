@@ -59,7 +59,16 @@
     "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi).",
     "noDataA": "{{label}} için bu aralıkta veri bulunamadı.",
     "noDataB": "{{label}} için bu aralıkta veri bulunamadı.",
-    "noDataBoth": "Seçilen iki dönemde de veri bulunamadı."
+    "noDataBoth": "Seçilen iki dönemde de veri bulunamadı.",
+    "table": {
+      "kindLabel": "Karşılaştırma Tablosu",
+      "winnersHeader": "Artanlar (Top {{n}})",
+      "losersHeader": "Azalanlar (Top {{n}})",
+      "categoryCol": "Kategori",
+      "deltaCol": "Δ",
+      "percentCol": "%",
+      "onlyCompareMode": "Karşılaştırma tablosu yalnızca karşılaştırma modunda kullanılabilir."
+    }
   },
   "mode": {
     "label": "Mod",

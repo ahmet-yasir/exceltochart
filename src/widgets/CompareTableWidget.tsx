@@ -1,0 +1,176 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { QuerySpec } from '@/types/query';
+import { useQueryResult } from '@/hooks/useQueryResult';
+import {
+  buildCompareDeltas,
+  pivotCompareRows,
+  type CompareDeltaRow,
+} from '@/features/compare/pivot';
+import { WidgetContainer } from './WidgetContainer';
+
+type CompareTableWidgetProps = {
+  title: string;
+  spec: QuerySpec;
+  /** Top-N count per side. Defaults to 10. */
+  limit?: number;
+  onRemove?: (() => void) | undefined;
+  onSettings?: (() => void) | undefined;
+  note?: string | undefined;
+};
+
+/**
+ * Karşılaştırma Tablosu — top N risers + top N fallers between the
+ * two configured comparison periods (D-020).
+ *
+ * Only meaningful in compare mode. Because widgets are scoped to the
+ * mode they were created in (D-020), instances of this kind only
+ * exist in compare mode dashboards; an explicit empty state is shown
+ * when the active query somehow returns non-compare data (e.g. mode
+ * config was cleared after the widget was added).
+ */
+export function CompareTableWidget({
+  title,
+  spec,
+  limit = 10,
+  onRemove,
+  onSettings,
+  note,
+}: CompareTableWidgetProps): JSX.Element {
+  const { t } = useTranslation();
+  const { data, isLoading, error } = useQueryResult(spec);
+  const groupBy = spec.groupBy[0] ?? '';
+  const metricAlias = spec.metrics[0]?.alias ?? 'metric';
+
+  const deltas = useMemo<CompareDeltaRow[] | null>(() => {
+    if (!data?.compareMeta) return null;
+    const pivot = pivotCompareRows(data.rows, groupBy, metricAlias);
+    return buildCompareDeltas(pivot);
+  }, [data, groupBy, metricAlias]);
+
+  const winners = deltas?.filter((d) => d.delta > 0).slice(0, limit) ?? [];
+  const losers =
+    deltas
+      ?.filter((d) => d.delta < 0)
+      .sort((a, b) => a.delta - b.delta)
+      .slice(0, limit) ?? [];
+
+  return (
+    <WidgetContainer
+      title={title}
+      isLoading={isLoading}
+      error={error}
+      onRemove={onRemove}
+      onSettings={onSettings}
+      note={note}
+    >
+      {!data?.compareMeta ? (
+        <div
+          className="flex items-center justify-center h-full p-4 text-xs text-center"
+          style={{ color: 'var(--color-muted)' }}
+          role="status"
+        >
+          {t('compare.table.onlyCompareMode')}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 h-full overflow-auto p-2">
+          <DeltaTable
+            heading={t('compare.table.winnersHeader', { n: limit })}
+            rows={winners}
+            tone="success"
+          />
+          <DeltaTable
+            heading={t('compare.table.losersHeader', { n: limit })}
+            rows={losers}
+            tone="danger"
+          />
+        </div>
+      )}
+    </WidgetContainer>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// DeltaTable
+// ---------------------------------------------------------------------------
+
+type DeltaTableProps = {
+  heading: string;
+  rows: readonly CompareDeltaRow[];
+  tone: 'success' | 'danger';
+};
+
+function DeltaTable({ heading, rows, tone }: DeltaTableProps): JSX.Element {
+  const { t } = useTranslation();
+  const headerBg =
+    tone === 'success'
+      ? 'var(--color-success, #16a34a)'
+      : 'var(--color-danger)';
+  const fmt = (n: number): string => n.toLocaleString();
+  return (
+    <div
+      className="rounded overflow-hidden flex flex-col"
+      style={{ border: '1px solid var(--color-border)' }}
+    >
+      <div
+        className="px-2 py-1.5 text-xs font-semibold"
+        style={{ background: headerBg, color: '#fff' }}
+      >
+        {heading}
+      </div>
+      <div className="flex-1 overflow-auto">
+        <table
+          className="w-full text-[11px] tabular-nums"
+          style={{ color: 'var(--color-fg)' }}
+        >
+          <thead>
+            <tr style={{ background: 'var(--color-surface)' }}>
+              <th className="text-left px-2 py-1 font-semibold">
+                {t('compare.table.categoryCol')}
+              </th>
+              <th className="text-right px-2 py-1 font-semibold">
+                {t('compare.table.deltaCol')}
+              </th>
+              <th className="text-right px-2 py-1 font-semibold">
+                {t('compare.table.percentCol')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className="px-2 py-2 text-center"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  —
+                </td>
+              </tr>
+            ) : (
+              rows.map((r) => (
+                <tr
+                  key={r.category}
+                  style={{ borderTop: '1px solid var(--color-border)' }}
+                >
+                  <td className="px-2 py-1 truncate" title={r.category}>
+                    {r.category}
+                  </td>
+                  <td className="px-2 py-1 text-right">
+                    {r.delta >= 0 ? '+' : ''}
+                    {fmt(r.delta)}
+                  </td>
+                  <td className="px-2 py-1 text-right">
+                    {r.percent == null
+                      ? '—'
+                      : `${r.percent >= 0 ? '+' : ''}${(r.percent * 100).toFixed(1)}%`}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

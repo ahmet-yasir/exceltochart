@@ -59,7 +59,16 @@
     "pieUnsupported": "Pie charts are not supported in compare mode — switch chart kind (bar / line).",
     "noDataA": "No data found for {{label}} in this range.",
     "noDataB": "No data found for {{label}} in this range.",
-    "noDataBoth": "No data found in either selected period."
+    "noDataBoth": "No data found in either selected period.",
+    "table": {
+      "kindLabel": "Comparison Table",
+      "winnersHeader": "Risers (Top {{n}})",
+      "losersHeader": "Fallers (Top {{n}})",
+      "categoryCol": "Category",
+      "deltaCol": "Δ",
+      "percentCol": "%",
+      "onlyCompareMode": "The comparison table is only available in compare mode."
+    }
   },
   "mode": {
     "label": "Mode",

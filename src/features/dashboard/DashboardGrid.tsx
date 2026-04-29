@@ -25,7 +25,7 @@ type DashboardGridProps = {
 };
 
 const KPI_KIND = new Set<WidgetKind>(['kpi']);
-const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
+const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie', 'compare-table']);
 
 /**
  * Estimate how many extra grid rows a widget needs to host its note without

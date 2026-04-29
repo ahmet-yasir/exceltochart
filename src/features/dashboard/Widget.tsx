@@ -6,6 +6,7 @@ import { KpiCard } from '@/widgets/KpiCard';
 import { BarChartWidget } from '@/widgets/BarChart';
 import { LineChartWidget } from '@/widgets/LineChart';
 import { PieChartWidget } from '@/widgets/PieChart';
+import { CompareTableWidget } from '@/widgets/CompareTableWidget';
 import { AGGREGATION_LABELS } from '@/engine/widget-spec';
 import { WidgetSettingsModal } from '@/features/query-builder/WidgetSettingsModal';
 import { useWidgetsStore } from '@/store/widgets-store';
@@ -108,6 +109,18 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
           note={note}
           seriesNames={seriesNames}
           dateBucket={effectiveBucket}
+        />
+      );
+    }
+    if (widget.kind === 'compare-table') {
+      return (
+        <CompareTableWidget
+          title={widget.title}
+          spec={spec}
+          {...(widget.limit ? { limit: widget.limit } : {})}
+          onRemove={handleRemove}
+          onSettings={handleSettings}
+          note={note}
         />
       );
     }

@@ -28,6 +28,39 @@ export type PivotedCompare = {
   hasB: boolean;
 };
 
+/** Per-category delta — used by the comparison-table widget. */
+export type CompareDeltaRow = {
+  category: string;
+  /** Period A value (defaults to 0 when missing). */
+  valueA: number;
+  /** Period B value (defaults to 0 when missing). */
+  valueB: number;
+  /** Absolute delta (A - B). */
+  delta: number;
+  /** Percent change `(A - B) / B`, `null` when B is zero. */
+  percent: number | null;
+};
+
+/**
+ * Build per-category delta rows from a {@link PivotedCompare} result.
+ * Sorted by signed delta descending so positive movers come first
+ * and negative movers last; callers slice from each end for the
+ * winners + losers tables.
+ */
+export function buildCompareDeltas(
+  pivot: PivotedCompare,
+): CompareDeltaRow[] {
+  const rows: CompareDeltaRow[] = pivot.categories.map((category, i) => {
+    const valueA = pivot.seriesA[i] ?? 0;
+    const valueB = pivot.seriesB[i] ?? 0;
+    const delta = valueA - valueB;
+    const percent = valueB !== 0 ? delta / valueB : null;
+    return { category, valueA, valueB, delta, percent };
+  });
+  rows.sort((a, b) => b.delta - a.delta);
+  return rows;
+}
+
 /** Period KPI summary — used by the KPI widget's compare layout. */
 export type CompareKpi = {
   /** Period-A aggregate value, or `null` when missing. */
