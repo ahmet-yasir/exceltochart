@@ -1,8 +1,8 @@
 ---
 name: Phase 9 — Comparison Mode
-status: core scope shipped on branch, awaiting merge
+status: full scope shipped on branch, awaiting merge
 branch: phase/09-comparison-mode
-tip: 2181d7d
+tip: cd49de2
 base: master @ c14b2fb (post-polish)
 ---
 
@@ -84,37 +84,70 @@ plan was updated inline and the SQL / widgets followed.
   rather than anchoring to the dataset's max date. Reproducible
   across reloads; reproducible across users sharing exports.
 
-## Gate at tip (`2181d7d`)
+## Gate at tip (`cd49de2`)
 
 - `tsc --noEmit`: 0 errors
-- `vitest run`: **222 / 222** passing (183 → 222 across the phase,
-  +39 tests: mode-store 5, format-period 6, compare-bounds 9,
-  build-compare-sql 11, compare-pivot 8)
+- `vitest run`: **225 / 225** passing (183 → 225 across the phase,
+  +42 tests: mode-store 5, format-period 6, compare-bounds 9,
+  build-compare-sql 11, compare-pivot 11)
 - `eslint`: 0 errors
 - `npm run build`: ok
 
-## Out of scope (deferred for this phase)
+## Phase 9 follow-ups landed on same branch
 
-1. **Winners / Losers widget kind.** Mid-phase the user agreed it
-   should be a generic widget kind (`winners-losers`) that works on
-   any (groupBy, metric) pair — top N items with biggest positive
-   delta + bottom N with biggest negative delta. Sized as its own
-   follow-up because the current widget catalog (kpi / bar / line /
-   pie / table) ships independently and adding a sixth kind needs
-   QueryBuilderModal updates + new render component + tests; not in
-   the original D-020 scope. Tracked for a polish / Phase-10 branch.
-2. **i18n full string sweep** — still its own future phase per
-   user (D-028 + Phase 8 carve-out). Compare-mode adds ~30 strings
-   in tr + en this phase (mode panel, granularity labels, month /
-   quarter / half names, banner copy).
-3. **Compare-mode export integration** — Excel / PDF still build
-   from the normal-mode result shape. Compare-mode export is a
-   small follow-up: surface the period column in sheet 1, render
-   labelA / labelB on the cover page.
-4. **Sparse-data UX nudges** — when the user picks a period that
-   contains no data, the chart goes empty without explanation.
-   Shippable (the period selectors show all years that exist), but
-   a "Önceki dönemde veri yok" banner would be friendlier.
+After step 4 the user requested three deferred items be folded
+into Phase 9 rather than split into separate branches. All three
+shipped:
+
+### Sparse-data inline hint (`412f72b`)
+
+`pivotCompareRows` now reports `hasA` / `hasB`. New
+`CompareEmptyHint` component renders a small bottom-of-chart
+ribbon when one or both periods have no rows. Wired into
+BarChart and LineChart; KPI's existing '—' fallback covers it.
+
+### Compare-mode export polish (`1eb7434`)
+
+Sheet 2 ("Grafik Verisi") of the Excel export now matches the
+on-screen comparison: per-widget data block gains a leading
+"Dönem" column with the localized period labels.
+
+- `WidgetExportSpec.compare` optional block carries date column +
+  granularity + period A/B + labels
+- ExcelExportButton populates the block when mode === 'compare'
+  and a config is saved
+- Worker's exportFilteredRows path branches per widget: compare
+  widgets run buildCompareSql; normal widgets keep the cached
+  executeQueryInner fast path
+- buildExportWorkbook prepends the "Dönem" column (period A/B
+  labels), shifting the rest of the block right by one
+- Sheet 1 (Veri) and sheet 3 (Grafikler — chart PNGs) untouched
+
+### Comparison Table widget kind (`cd49de2`)
+
+New `WidgetKind = 'compare-table'`, named "Karşılaştırma Tablosu"
+in the UI. Renders two side-by-side tables: top N categories with
+the largest positive delta (Artanlar) and top N with the largest
+negative delta (Azalanlar). Per the user's spec the kind only
+appears in QueryBuilderModal when mode === 'compare', so it can
+only ever live in compare-mode dashboards.
+
+- WidgetKind union extended
+- CompareTableWidget component (uses new `buildCompareDeltas`
+  helper)
+- Added to DashboardGrid's CHART_KINDS so it lands in the chart
+  zone
+- QueryBuilderModal's KIND_OPTIONS dynamically appends the kind in
+  compare mode
+- 3 new unit tests for buildCompareDeltas
+
+## Still out of scope (deferred to other phases)
+
+- **i18n full string sweep** — its own future phase per user
+  (D-028 + Phase 8 carve-out). Compare mode adds ~40 strings in
+  tr + en across this phase (mode panel, granularity labels,
+  month / quarter / half names, banner copy, compare-table
+  headers).
 
 ## Manual smoke checks (run before merge)
 
@@ -134,11 +167,9 @@ plan was updated inline and the SQL / widgets followed.
 1. `git checkout master && git merge --no-ff phase/09-comparison-mode`
 2. `git tag phase-09-complete`
 
-After merge, the natural follow-ups are:
-
-- `polish/winners-losers-widget` — new widget kind matching the
-  mockup's "Satışı Artan / Azalan" feature
-- `polish/compare-export` — export polish for compare-mode
-- The pre-existing i18n completion phase
+After merge, the natural follow-up is the pre-existing i18n
+completion phase. All three originally-deferred items
+(comparison table, export polish, sparse-data UX) shipped on
+this branch.
 
 Do **not** merge before user types `proceed`.

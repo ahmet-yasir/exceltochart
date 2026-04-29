@@ -1,16 +1,16 @@
 # Session State
 
 **Updated:** 2026-04-29
-**Current branch:** `phase/09-comparison-mode` (tip `2181d7d` after report)
+**Current branch:** `phase/09-comparison-mode` (tip `cd49de2` after follow-ups + report update)
 **Master tip:** `c14b2fb` (post-polish — phase 8 + p8-followups merged)
 
 ## Phase status
 
 - **Phases 1 — 8:** ✅ all merged. Tags `phase-01-complete` … `phase-08-complete`.
 - **Polish: Phase 8 follow-ups:** ✅ merged (no tag — polish branch).
-- **Phase 9 — Comparison Mode:** ✅ **core scope shipped on branch, awaiting merge**
+- **Phase 9 — Comparison Mode:** ✅ **full scope shipped on branch, awaiting merge**
 
-## Phase 9 — shipped (steps 1-4)
+## Phase 9 — shipped
 
 See `docs/phases/09-report.md` for the full write-up. Recap:
 
@@ -18,21 +18,19 @@ See `docs/phases/09-report.md` for the full write-up. Recap:
 2. ✅ Compare config panel — explicit Period A vs B (`5add73a`)
 3. ✅ Compare SQL + worker RPC (`d498371`)
 4. ✅ Widget rendering — two series + KPI delta + table period col (`2181d7d`)
+5. ✅ Sparse-data inline hint (`412f72b`)
+6. ✅ Compare-mode export polish — period column on sheet 2 (`1eb7434`)
+7. ✅ Karşılaştırma Tablosu widget kind (`cd49de2`)
 
 ## Gate at tip
 
 - `tsc`: 0 errors
-- `vitest`: **222 / 222** green (183 → 222, +39)
+- `vitest`: **225 / 225** green (183 → 225, +42)
 - `eslint`: 0 errors
 - `build`: ok
 
-## Out of phase-9 scope (deferred)
+## Out of phase-9 scope (still deferred)
 
-- **Winners / Losers widget kind** — agreed mid-phase to be a
-  generic widget kind (`winners-losers`). Own follow-up branch
-  rather than expanding Phase 9.
-- **Compare-mode export polish** — small follow-up.
-- **Sparse-data nudges** — small UX polish.
 - **i18n full sweep** — own future phase (carry-over from Phase 8).
 
 ## Next concrete action
