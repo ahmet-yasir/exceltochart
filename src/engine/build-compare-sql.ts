@@ -1,0 +1,118 @@
+/**
+ * SQL builder for compare-mode queries (D-020 step 3).
+ *
+ * Wraps a normal {@link QuerySpec} in an outer SELECT that:
+ *   - filters rows to the union of period A and period B windows,
+ *   - tags each row with `period` ∈ `'A' | 'B'`,
+ *   - groups by `(period, ...spec.groupBy)` and aggregates metrics
+ *     the same way the normal query would.
+ *
+ * The result is a single rowset where each (groupBy, period) pair
+ * has its own aggregate row — the widget renderer pivots this into
+ * the two-series shape it draws.
+ *
+ * Filters from the spec apply to both periods. The date column the
+ * comparison is anchored on is *not* exposed as a normal filter —
+ * the period windows replace any explicit filter on that column.
+ */
+
+import type { QuerySpec, FilterExpression } from '@/types/query';
+import type { CompareConfigEntry } from '@/persistence/config-db';
+import { escId, buildCondition } from './sql-utils';
+import { buildTransformExpr } from './value-transforms';
+import { periodBounds } from './compare-bounds';
+
+export type CompareSqlInput = {
+  spec: QuerySpec;
+  config: CompareConfigEntry;
+};
+
+/**
+ * Produce the SQL that returns the two-period rowset. Period column
+ * comes back as the literal string `'A'` or `'B'` so the widget layer
+ * can map it onto the user's chosen labels (D-020).
+ */
+export function buildCompareSql({ spec, config }: CompareSqlInput): string {
+  const transforms = spec.transforms;
+  const dateExpr = escId(config.dateColumn);
+  const groupExpr = (col: string): string => {
+    const t = transforms?.[col];
+    if (t) return buildTransformExpr(t);
+    const b = spec.groupByBuckets?.[col];
+    if (!b) return escId(col);
+    return `DATE_TRUNC('${b}', ${escId(col)})`;
+  };
+  const filterColExpr = (col: string): string => {
+    const t = transforms?.[col];
+    return t ? buildTransformExpr(t) : escId(col);
+  };
+
+  const a = periodBounds(config.granularity, config.periodA);
+  const b = periodBounds(config.granularity, config.periodB);
+
+  const periodCase = `CASE
+    WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN 'A'
+    WHEN ${dateExpr} >= DATE '${b.start}' AND ${dateExpr} < DATE '${b.end}' THEN 'B'
+  END`;
+
+  // SELECT projections: __period__, group-by columns, then metrics.
+  const selectCols: string[] = [`${periodCase} AS __period__`];
+  for (const col of spec.groupBy) {
+    const expr = groupExpr(col);
+    selectCols.push(expr === escId(col) ? expr : `${expr} AS ${escId(col)}`);
+  }
+  for (const m of spec.metrics) {
+    const agg = m.aggregation.toUpperCase();
+    if (agg === 'COUNT_DISTINCT') {
+      selectCols.push(`COUNT(DISTINCT ${escId(m.column)}) AS ${escId(m.alias)}`);
+    } else if (agg === 'MEDIAN') {
+      selectCols.push(`MEDIAN(${escId(m.column)}) AS ${escId(m.alias)}`);
+    } else {
+      selectCols.push(`${agg}(${escId(m.column)}) AS ${escId(m.alias)}`);
+    }
+  }
+
+  const parts: string[] = [
+    `SELECT ${selectCols.join(', ')}`,
+    `FROM ${escId(spec.source)}`,
+  ];
+
+  // WHERE — period membership is mandatory; filters from the spec ANDed in.
+  // Filters that target the comparison's date column are dropped (the
+  // period windows replace them) to avoid contradictory predicates.
+  const periodPredicate = `((${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}') OR (${dateExpr} >= DATE '${b.start}' AND ${dateExpr} < DATE '${b.end}'))`;
+  const userFilters = spec.filters.filter(
+    (f: FilterExpression) => f.column !== config.dateColumn,
+  );
+  const conditions: string[] = [periodPredicate];
+  for (const f of userFilters) {
+    conditions.push(buildCondition(f, filterColExpr));
+  }
+  parts.push(`WHERE ${conditions.join(' AND ')}`);
+
+  // GROUP BY — period plus spec's groupBy.
+  const groupByCols: string[] = ['__period__'];
+  for (const col of spec.groupBy) groupByCols.push(groupExpr(col));
+  parts.push(`GROUP BY ${groupByCols.join(', ')}`);
+
+  // ORDER BY — keep spec's sort if any; else sort by groupBy then period
+  // so widgets can pivot rows in a predictable order.
+  if (spec.sort && spec.sort.length > 0) {
+    const sortCols = spec.sort.map(
+      (s) => `${escId(s.column)} ${s.direction.toUpperCase()}`,
+    );
+    parts.push(`ORDER BY ${sortCols.join(', ')}, __period__`);
+  } else if (spec.groupBy.length > 0) {
+    parts.push(
+      `ORDER BY ${spec.groupBy.map((c) => escId(c)).join(', ')}, __period__`,
+    );
+  } else {
+    parts.push('ORDER BY __period__');
+  }
+
+  // No LIMIT here: a top-N filter inside compare mode would be confusing
+  // because it could chop off period B for a category that's small in
+  // period A. The widget layer can apply its own client-side ranking.
+
+  return parts.join(' ');
+}

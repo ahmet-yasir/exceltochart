@@ -114,6 +114,19 @@ export type QueryResult = {
   rows: QueryResultRow[];
   rowCount: number;
   durationMs: number;
+  /**
+   * Compare-mode metadata. Present iff the worker ran a compare-mode
+   * query (D-020). Each row in `rows` carries a `__period__` field
+   * with value `'A'` or `'B'`; the labels here are user-facing
+   * (e.g. "Mart 2025") so widgets can render legends without
+   * re-deriving them.
+   */
+  compareMeta?: {
+    labelA: string;
+    labelB: string;
+    /** Date column the comparison is anchored to. */
+    dateColumn: string;
+  };
 };
 
 /** Single distinct-value entry with its observed frequency. */
