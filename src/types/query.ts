@@ -204,6 +204,23 @@ export type WidgetExportSpec = {
   groupByColumn: string;
   /** SQL type of the group-by column, used for date formatting. */
   groupByColumnSqlType?: string;
+  /**
+   * When set, the export pipeline runs the spec through
+   * {@link buildCompareSql} instead of the normal builder so the
+   * exported sheet matches what the user sees in compare mode (D-020).
+   * `labels` are the localized period strings — they replace the raw
+   * 'A' / 'B' tags in the rendered "Dönem" column.
+   */
+  compare?: {
+    config: {
+      dateColumn: string;
+      granularity: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+      periodA: { year: number; sub?: number };
+      periodB: { year: number; sub?: number };
+    };
+    labelA: string;
+    labelB: string;
+  };
 };
 
 /** A snapshotted ECharts widget, packaged for sheet-3 image embed. */

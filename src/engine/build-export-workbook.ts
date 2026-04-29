@@ -270,11 +270,22 @@ function writeChartDataSheet(
     titleCell.font = { bold: true, size: 13 };
     cursor++;
 
+    const isCompare = !!wd.widget.compare;
     const seriesAliases = collectSeriesAliases(wd.widget);
-    const headers = [
-      wd.widget.groupByColumn,
-      ...seriesAliases.map((a) => wd.widget.seriesNames[a] ?? a),
-    ];
+    // Compare-mode block: prepend a "Dönem" column (D-020). Layout
+    // becomes [Period, GroupBy, ...metrics]; rows are emitted in pairs
+    // grouped by the original groupBy value but already sorted A then B
+    // by buildCompareSql's ORDER BY.
+    const headers: string[] = isCompare
+      ? [
+          'Dönem',
+          wd.widget.groupByColumn,
+          ...seriesAliases.map((a) => wd.widget.seriesNames[a] ?? a),
+        ]
+      : [
+          wd.widget.groupByColumn,
+          ...seriesAliases.map((a) => wd.widget.seriesNames[a] ?? a),
+        ];
     const headerRow = sheet.getRow(cursor);
     headers.forEach((h, i) => {
       const cell = headerRow.getCell(i + 1);
@@ -293,18 +304,34 @@ function writeChartDataSheet(
       : null;
 
     const blockHeaderRowIdx = cursor - 1;
+    const periodColOffset = isCompare ? 1 : 0;
+    const labelA = wd.widget.compare?.labelA ?? '';
+    const labelB = wd.widget.compare?.labelB ?? '';
 
     for (const r of wd.rows) {
       const row = sheet.getRow(cursor);
-      const groupCell = row.getCell(1);
+
+      if (isCompare) {
+        const periodCell = row.getCell(1);
+        const periodTag = r['__period__'];
+        const periodLabel =
+          periodTag === 'A' ? labelA : periodTag === 'B' ? labelB : '';
+        periodCell.value = periodLabel;
+        trackWidth(0, periodLabel.length);
+      }
+
+      const groupCell = row.getCell(1 + periodColOffset);
       const raw = r[wd.widget.groupByColumn];
       const groupValue = groupIsDate ? coerceToDate(raw) : raw;
       groupCell.value = toCellValue(groupValue);
       if (groupNumFmt) groupCell.numFmt = groupNumFmt;
-      trackWidth(0, approxCellLen(groupValue, groupIsDate, groupIsTimestamp));
+      trackWidth(
+        periodColOffset,
+        approxCellLen(groupValue, groupIsDate, groupIsTimestamp),
+      );
 
       seriesAliases.forEach((alias, i) => {
-        const seriesCell = row.getCell(i + 2);
+        const seriesCell = row.getCell(i + 2 + periodColOffset);
         const sv = r[alias];
         seriesCell.value = toCellValue(sv);
         if (typeof sv === 'number' && Number.isFinite(sv)) {
@@ -312,7 +339,7 @@ function writeChartDataSheet(
         } else if (typeof sv === 'bigint') {
           seriesCell.numFmt = '#,##0';
         }
-        trackWidth(i + 1, approxCellLen(sv, false, false));
+        trackWidth(i + 1 + periodColOffset, approxCellLen(sv, false, false));
       });
       cursor++;
     }

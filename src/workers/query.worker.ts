@@ -822,10 +822,36 @@ const api: QueryWorkerApi = {
 
     // Sheet 2 — per-widget aggregated data. Reuses the worker's cached
     // query path so a chart that's already on screen is a free hit.
+    // When the widget carries a `compare` block (D-020), route through
+    // buildCompareSql so the exported sheet matches the on-screen
+    // two-period rendering.
     const widgetData: WidgetExportData[] = [];
     for (const w of req.widgets ?? []) {
-      const qr = await executeQueryInner(h, w.spec);
-      widgetData.push({ widget: w, rows: qr.rows });
+      if (w.compare) {
+        const sql = buildCompareSql({
+          spec: w.spec,
+          config: {
+            datasetId: w.spec.source,
+            dateColumn: w.compare.config.dateColumn,
+            granularity: w.compare.config.granularity,
+            periodA: w.compare.config.periodA,
+            periodB: w.compare.config.periodB,
+            updatedAt: 0,
+          },
+        });
+        const result = await h.conn.query(sql);
+        const rows = result.toArray().map((row) => {
+          const json = row.toJSON() as Record<string, unknown>;
+          for (const k of Object.keys(json)) {
+            if (typeof json[k] === 'bigint') json[k] = Number(json[k]);
+          }
+          return json;
+        });
+        widgetData.push({ widget: w, rows });
+      } else {
+        const qr = await executeQueryInner(h, w.spec);
+        widgetData.push({ widget: w, rows: qr.rows });
+      }
     }
 
     const buffer = await buildExportWorkbook({
