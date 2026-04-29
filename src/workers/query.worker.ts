@@ -584,6 +584,15 @@ export type QueryWorkerApi = {
    * Cheap to call — reads from the in-worker counters.
    */
   getMetrics(): Promise<WorkerMetrics>;
+  /**
+   * Min / max year of `dateColumn` in `datasetId`. Used by the
+   * compare-mode config UI to populate year dropdowns (D-020).
+   * Returns `null` when the column has no non-null values.
+   */
+  getDateColumnYearRange(
+    datasetId: string,
+    dateColumn: string,
+  ): Promise<{ min: number; max: number } | null>;
 };
 
 /** Snapshot of the worker's per-session counters (D-029). */
@@ -821,6 +830,20 @@ const api: QueryWorkerApi = {
       durations: [...metrics.durations],
       cacheSize: queryCache.size,
     };
+  },
+
+  async getDateColumnYearRange(datasetId, dateColumn) {
+    const h = await ensureDuckDb();
+    const sql = `SELECT MIN(EXTRACT(YEAR FROM ${escId(dateColumn)})) AS min_y, MAX(EXTRACT(YEAR FROM ${escId(dateColumn)})) AS max_y FROM ${escId(datasetId)} WHERE ${escId(dateColumn)} IS NOT NULL`;
+    const result = await h.conn.query(sql);
+    const row = result.toArray()[0]?.toJSON() as
+      | { min_y: unknown; max_y: unknown }
+      | undefined;
+    if (!row) return null;
+    const min = typeof row.min_y === 'bigint' ? Number(row.min_y) : Number(row.min_y);
+    const max = typeof row.max_y === 'bigint' ? Number(row.max_y) : Number(row.max_y);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+    return { min, max };
   },
 };
 

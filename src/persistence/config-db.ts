@@ -67,8 +67,23 @@ export type PinnedFiltersEntry = {
 };
 
 /**
- * Compare-mode configuration per dataset (date column + granularity).
- * Only consulted while `mode === 'compare'`. Single row per dataset.
+ * One side of a comparison. `sub` semantics depend on granularity:
+ *   - `monthly`     → 1..12   (month number)
+ *   - `quarterly`   → 1..4    (quarter number)
+ *   - `semiannual`  → 1..2    (half-year number)
+ *   - `yearly`      → undefined (year alone is the period)
+ */
+export type ComparePeriod = {
+  year: number;
+  sub?: number;
+};
+
+/**
+ * Compare-mode configuration per dataset. Only consulted while
+ * `mode === 'compare'`. Single row per dataset. Per the user's
+ * Phase-9 spec the two periods are picked explicitly (not derived
+ * from the dataset's max date) so the comparison is reproducible
+ * across reloads and across users sharing the same export.
  */
 export type CompareConfigEntry = {
   /** Primary key: dataset id. */
@@ -76,6 +91,8 @@ export type CompareConfigEntry = {
   /** DATE / TIMESTAMP column the comparison is anchored to. */
   dateColumn: string;
   granularity: CompareGranularity;
+  periodA: ComparePeriod;
+  periodB: ComparePeriod;
   updatedAt: number;
 };
 

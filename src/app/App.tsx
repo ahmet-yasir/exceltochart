@@ -23,6 +23,9 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DevPanel } from '@/components/DevPanel';
 import { useModeStore } from '@/store/mode-store';
 import { ModeToggle } from '@/components/ModeToggle';
+import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
+import { formatPeriod } from '@/features/compare/format-period';
+import { useCompareConfigStore } from '@/store/compare-config-store';
 import { DataTable } from '@/widgets/DataTable';
 import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
@@ -49,6 +52,7 @@ export function App(): JSX.Element {
   const clearWidgets = useWidgetsStore((s) => s.clear);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
   const mode = useModeStore((s) => s.mode);
+  const compareConfig = useCompareConfigStore((s) => s.config);
 
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
 
@@ -275,21 +279,53 @@ export function App(): JSX.Element {
           </h1>
         </header>
 
-        {/* Compare-mode banner (D-020) — only shown when the user has
-            switched modes; reminds them why their dashboard suddenly
-            looks different. Banner content is configured in Step 2. */}
+        {/* Compare-mode banner + config panel (D-020). Banner shows the
+            active comparison labels once configured ("Mart 2025 vs Mart
+            2024"); the panel below it lets the user pick / change them. */}
         {mode === 'compare' && activeEntry && (
-          <div
-            role="status"
-            className="mb-3 px-3 py-2 rounded text-xs"
-            style={{
-              background: 'color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))',
-              border: '1px solid var(--color-accent)',
-              color: 'var(--color-fg)',
-            }}
-          >
-            {t('mode.compareBanner')}
-          </div>
+          <>
+            <div
+              role="status"
+              className="mb-3 px-3 py-2 rounded text-xs flex items-center gap-2 flex-wrap"
+              style={{
+                background:
+                  'color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))',
+                border: '1px solid var(--color-accent)',
+                color: 'var(--color-fg)',
+              }}
+            >
+              {compareConfig ? (
+                <>
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded font-semibold"
+                    style={{ background: 'var(--color-accent)', color: '#fff' }}
+                  >
+                    {formatPeriod(t, compareConfig.granularity, compareConfig.periodA)}
+                  </span>
+                  <span style={{ color: 'var(--color-muted)' }}>vs</span>
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded font-semibold"
+                    style={{
+                      background:
+                        'color-mix(in srgb, #d97706 80%, var(--color-bg))',
+                      color: '#fff',
+                    }}
+                  >
+                    {formatPeriod(t, compareConfig.granularity, compareConfig.periodB)}
+                  </span>
+                  <span
+                    className="text-[10px]"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    · {compareConfig.dateColumn}
+                  </span>
+                </>
+              ) : (
+                t('mode.compareBanner')
+              )}
+            </div>
+            <CompareConfigPanel />
+          </>
         )}
 
         {/* Widget dashboard */}
