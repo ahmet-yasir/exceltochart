@@ -21,6 +21,7 @@ import {
   getYNameGap,
 } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
+import { pivotCompareRows } from '@/features/compare/pivot';
 
 type BarChartWidgetProps = {
   /** Widget id, used by the chart-registry for whole-dashboard PDF export. */
@@ -58,7 +59,16 @@ export function BarChartWidget({
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
-    const rawCategories = data.rows.map((r) => r[categoryKey] ?? '');
+
+    const compare = data.compareMeta;
+    const metricAlias = spec.metrics[0]?.alias ?? 'metric';
+    const compareData = compare
+      ? pivotCompareRows(data.rows, categoryKey, metricAlias)
+      : null;
+
+    const rawCategories = compareData
+      ? compareData.categories
+      : data.rows.map((r) => r[categoryKey] ?? '');
     const formattedCategories = dateBucket
       ? rawCategories.map((v) => formatBucketedDate(v, dateBucket))
       : rawCategories.map(formatAxisLabel);
@@ -122,19 +132,48 @@ export function BarChartWidget({
       grid: { left, right: 16, top: 16, bottom, containLabel: true },
       xAxis,
       yAxis,
-      series: spec.metrics.map((m) => ({
-        name: seriesNames?.[m.alias] ?? m.alias,
-        type: 'bar' as const,
-        data: data.rows.map((r) => r[m.alias] ?? 0),
-        label: showBarLabels
-          ? {
-              show: true,
-              position: 'top',
-              fontSize: Math.max(9, DEFAULT_AXIS_FONT_SIZE - 1),
-              formatter: (p: { value: unknown }) => formatNumber(p.value),
-            }
-          : { show: false },
-      })),
+      series: compareData && compare
+        ? [
+            {
+              name: compare.labelA,
+              type: 'bar' as const,
+              data: compareData.seriesA,
+              label: showBarLabels
+                ? {
+                    show: true,
+                    position: 'top',
+                    fontSize: Math.max(9, DEFAULT_AXIS_FONT_SIZE - 1),
+                    formatter: (p: { value: unknown }) => formatNumber(p.value),
+                  }
+                : { show: false },
+            },
+            {
+              name: compare.labelB,
+              type: 'bar' as const,
+              data: compareData.seriesB,
+              label: showBarLabels
+                ? {
+                    show: true,
+                    position: 'top',
+                    fontSize: Math.max(9, DEFAULT_AXIS_FONT_SIZE - 1),
+                    formatter: (p: { value: unknown }) => formatNumber(p.value),
+                  }
+                : { show: false },
+            },
+          ]
+        : spec.metrics.map((m) => ({
+            name: seriesNames?.[m.alias] ?? m.alias,
+            type: 'bar' as const,
+            data: data.rows.map((r) => r[m.alias] ?? 0),
+            label: showBarLabels
+              ? {
+                  show: true,
+                  position: 'top',
+                  fontSize: Math.max(9, DEFAULT_AXIS_FONT_SIZE - 1),
+                  formatter: (p: { value: unknown }) => formatNumber(p.value),
+                }
+              : { show: false },
+          })),
     };
   }, [data, categoryKey, spec.metrics, theme, options, seriesNames, dateBucket]);
 

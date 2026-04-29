@@ -55,6 +55,9 @@
     "tr": "Türkçe",
     "en": "English"
   },
+  "compare": {
+    "pieUnsupported": "Pie charts are not supported in compare mode — switch chart kind (bar / line)."
+  },
   "mode": {
     "label": "Mode",
     "normal": "Normal",

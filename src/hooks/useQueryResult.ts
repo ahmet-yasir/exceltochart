@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { QuerySpec, QueryResult } from '@/types/query';
 import { hashSpec } from '@/engine/spec-hash';
 import {
@@ -6,6 +7,9 @@ import {
   getWorkerGeneration,
   subscribeToWorkerGeneration,
 } from '@/engine/worker-client';
+import { useModeStore } from '@/store/mode-store';
+import { useCompareConfigStore } from '@/store/compare-config-store';
+import { formatPeriod } from '@/features/compare/format-period';
 
 type UseQueryResultReturn = {
   data: QueryResult | null;
@@ -16,11 +20,22 @@ type UseQueryResultReturn = {
 /**
  * Subscribe a widget to a QuerySpec. Re-executes when the spec changes
  * (compared by hash). Debounces rapid changes (e.g. filter typing).
+ *
+ * Compare-mode dispatch (D-020): when the active mode is `'compare'`
+ * and a CompareConfig has been saved for the dataset, this hook
+ * routes through `executeCompareQuery` instead of `executeQuery`.
+ * Result rows then carry a `__period__` field and `compareMeta` is
+ * populated; widgets pivot the rows for two-series rendering.
+ *
+ * Compare mode without a saved config returns `data=null` so widgets
+ * render their loading / empty state until the user clicks
+ * "Karşılaştır" in the config panel.
  */
 export function useQueryResult(
   spec: QuerySpec | null,
   debounceMs = 150,
 ): UseQueryResultReturn {
+  const { t } = useTranslation();
   const [data, setData] = useState<QueryResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +54,14 @@ export function useQueryResult(
     getWorkerGeneration,
   );
 
+  const mode = useModeStore((s) => s.mode);
+  const compareConfig = useCompareConfigStore((s) => s.config);
+  const useCompare = mode === 'compare' && compareConfig !== null;
+  const compareKey = useCompare
+    ? `${compareConfig.dateColumn}|${compareConfig.granularity}|${compareConfig.periodA.year}-${compareConfig.periodA.sub ?? 0}|${compareConfig.periodB.year}-${compareConfig.periodB.sub ?? 0}`
+    : null;
+  const specKey = spec ? hashSpec(spec) : null;
+
   useEffect(() => {
     if (!spec) {
       setData(null);
@@ -48,12 +71,24 @@ export function useQueryResult(
       return;
     }
 
+    if (mode === 'compare' && !compareConfig) {
+      // User is in compare mode but hasn't picked periods yet — no
+      // sensible query to run. Show empty state via data=null.
+      setData(null);
+      setIsLoading(false);
+      setError(null);
+      return;
+    }
+
     const currentHash = hashSpec(spec);
-    latestHash.current = currentHash;
+    const dispatchKey = useCompare
+      ? `compare:${currentHash}|${compareKey}`
+      : currentHash;
+    latestHash.current = dispatchKey;
 
     // Don't re-fetch if we already have this result from the live worker.
     if (
-      data?.specHash === currentHash &&
+      data?.specHash === dispatchKey &&
       dataGeneration.current === generation
     )
       return;
@@ -63,18 +98,25 @@ export function useQueryResult(
 
     const timer = setTimeout(() => {
       const worker = getQueryWorker();
-      worker
-        .executeQuery(spec)
+      const promise: Promise<QueryResult> = useCompare
+        ? worker.executeCompareQuery(spec, compareConfig, {
+            labelA: formatPeriod(t, compareConfig.granularity, compareConfig.periodA),
+            labelB: formatPeriod(t, compareConfig.granularity, compareConfig.periodB),
+          })
+        : worker.executeQuery(spec);
+
+      promise
         .then((result) => {
-          // Only update if this is still the latest request
-          if (latestHash.current === currentHash) {
+          if (latestHash.current === dispatchKey) {
             dataGeneration.current = generation;
-            setData(result);
+            // Pin the dispatchKey on the cached result so the early-return
+            // above stays consistent across mode flips on the same spec.
+            setData({ ...result, specHash: dispatchKey });
             setIsLoading(false);
           }
         })
         .catch((err: unknown) => {
-          if (latestHash.current === currentHash) {
+          if (latestHash.current === dispatchKey) {
             setError(err instanceof Error ? err.message : String(err));
             setIsLoading(false);
           }
@@ -83,7 +125,7 @@ export function useQueryResult(
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec ? hashSpec(spec) : null, debounceMs, generation]);
+  }, [specKey, debounceMs, generation, useCompare, compareKey]);
 
   return { data, isLoading, error };
 }

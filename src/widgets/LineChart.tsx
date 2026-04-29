@@ -21,6 +21,7 @@ import {
   getYNameGap,
 } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
+import { pivotCompareRows } from '@/features/compare/pivot';
 
 type LineChartWidgetProps = {
   /** Widget id, used by the chart-registry for whole-dashboard PDF export. */
@@ -57,7 +58,16 @@ export function LineChartWidget({
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
-    const rawCategories = data.rows.map((r) => r[categoryKey] ?? '');
+
+    const compare = data.compareMeta;
+    const metricAlias = spec.metrics[0]?.alias ?? 'metric';
+    const compareData = compare
+      ? pivotCompareRows(data.rows, categoryKey, metricAlias)
+      : null;
+
+    const rawCategories = compareData
+      ? compareData.categories
+      : data.rows.map((r) => r[categoryKey] ?? '');
     const formattedCategories = dateBucket
       ? rawCategories.map((v) => formatBucketedDate(v, dateBucket))
       : rawCategories.map(formatAxisLabel);
@@ -115,12 +125,27 @@ export function LineChartWidget({
         name: yTitle,
         titleFontSize,
       }),
-      series: spec.metrics.map((m) => ({
-        name: seriesNames?.[m.alias] ?? m.alias,
-        type: 'line' as const,
-        data: data.rows.map((r) => r[m.alias] ?? 0),
-        smooth,
-      })),
+      series: compareData && compare
+        ? [
+            {
+              name: compare.labelA,
+              type: 'line' as const,
+              data: compareData.seriesA,
+              smooth,
+            },
+            {
+              name: compare.labelB,
+              type: 'line' as const,
+              data: compareData.seriesB,
+              smooth,
+            },
+          ]
+        : spec.metrics.map((m) => ({
+            name: seriesNames?.[m.alias] ?? m.alias,
+            type: 'line' as const,
+            data: data.rows.map((r) => r[m.alias] ?? 0),
+            smooth,
+          })),
     };
   }, [data, categoryKey, spec.metrics, theme, options, seriesNames, dateBucket]);
 

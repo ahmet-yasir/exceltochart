@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { QuerySpec } from '@/types/query';
 import type { ChartOptions } from '@/types/widget';
@@ -70,9 +71,11 @@ export function PieChartWidget({
   options,
   note,
 }: PieChartWidgetProps): JSX.Element {
+  const { t } = useTranslation();
   const { data, isLoading, error } = useQueryResult(spec);
   const theme = useUiStore((s) => s.theme);
   const labelKey = spec.groupBy[0] ?? '';
+  const isCompare = !!data?.compareMeta;
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
@@ -143,7 +146,17 @@ export function PieChartWidget({
       }
     >
       <div className="relative w-full h-full min-h-[200px]">
-        <div ref={chartRef} className="w-full h-full" />
+        {isCompare ? (
+          <div
+            className="absolute inset-0 flex items-center justify-center text-center text-xs px-4"
+            style={{ color: 'var(--color-muted)' }}
+            role="status"
+          >
+            {t('compare.pieUnsupported')}
+          </div>
+        ) : (
+          <div ref={chartRef} className="w-full h-full" />
+        )}
       </div>
     </WidgetContainer>
   );

@@ -55,6 +55,9 @@
     "tr": "Türkçe",
     "en": "English"
   },
+  "compare": {
+    "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi)."
+  },
   "mode": {
     "label": "Mod",
     "normal": "Normal",
