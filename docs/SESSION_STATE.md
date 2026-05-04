@@ -1,7 +1,7 @@
 # Session State
 
 **Updated:** 2026-05-04
-**Current branch:** `polish/p9-followups` (tip `594108b`)
+**Current branch:** `polish/p9-followups` (tip `2e42d93`)
 **Parent branch:** `phase/09-comparison-mode` (tip `75e7f9d`, awaiting merge to master)
 **Master tip:** `c14b2fb` (post-polish — phase 8 + p8-followups merged)
 
@@ -27,8 +27,9 @@ focused commits. See `docs/phases/09-report.md` § "Polish:
 | 7 | `a003aae` | Karşılaştırma Tablosu — 5 cols (Cat / A / B / Fark / %); full-width section above chart RGL |
 | 8 | `961183a` | Mode-locked widget kinds — disabled state + tooltip in QueryBuilderModal |
 | 1+3 | `594108b` | `CONFIG_VERSION = 2` bundles both modes + compareConfig in JSON export; Excel stays active-mode |
+| follow-up | `2e42d93` | Mode-toggle freeze in StrictMode — reverted ed57a6c's functional setters back to direct setters; dropped redundant `mode` dep on the effect (useCompare already covers it) |
 
-## Gate at tip (`594108b`)
+## Gate at tip (`2e42d93`)
 
 - `tsc --noEmit`: 0 errors
 - `vitest run`: **236 / 236** (was 225 at Phase-9 tip, +11 net)
@@ -59,8 +60,8 @@ completion phase.
 - `src/persistence/config-db.ts` — v7 PK rollback, v8/9/10/11 backup→drop→recreate→cleanup
 - `src/app/main.tsx` — boot-time `ensureConfigDbOpens` recovery wipe
 
-### #6 (`ed57a6c`)
-- `src/hooks/useQueryResult.ts` — early-return latestHash invalidation + conditional setters
+### #6 (`ed57a6c` + follow-up `2e42d93`)
+- `src/hooks/useQueryResult.ts` — early-return latestHash invalidation; reverted to direct setters in `2e42d93` after the functional updaters double-fired in StrictMode and froze the dashboard on compare-mode toggle
 - `src/store/compare-config-store.ts` — `clear()` invalidates worker cache
 - `src/workers/query.worker.ts` — `lruInvalidate` matches `compare:` prefix too
 

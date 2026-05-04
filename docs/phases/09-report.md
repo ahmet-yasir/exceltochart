@@ -200,18 +200,26 @@ ahead of the master Phase-9 merge.
    `main.tsx` that wipes Dexie if `open()` still fails (covers users
    who hit the original-buggy v7 before the rollback).
 
-2. **Compare → Temizle freezes the dashboard (`ed57a6c`).** Three
-   compounding issues: (a) `useQueryResult`'s early-return paths
-   left `latestHash.current` pinned to the prior dispatchKey so a
-   late compare promise repainted stale data over the cleared
-   state; (b) `setData / setIsLoading / setError` fired
-   unconditionally even when values hadn't changed, causing a
-   widget render storm; (c) `clear()` left the worker's LRU full of
-   `compare:${dataset}:...` entries that `lruInvalidate` didn't
-   match. Reset `latestHash.current = null` on early returns;
-   wrapped each setter in a same-value bail; extended
-   `lruInvalidate` to evict the compare prefix and called
-   `invalidateCache` from `clear()`.
+2. **Compare → Temizle freezes the dashboard (`ed57a6c` +
+   follow-up `2e42d93`).** Three compounding issues: (a)
+   `useQueryResult`'s early-return paths left `latestHash.current`
+   pinned to the prior dispatchKey so a late compare promise
+   repainted stale data over the cleared state; (b) `setData /
+   setIsLoading / setError` fired unconditionally even when values
+   hadn't changed, causing a widget render storm; (c) `clear()`
+   left the worker's LRU full of `compare:${dataset}:...` entries
+   that `lruInvalidate` didn't match. Reset `latestHash.current =
+   null` on early returns; extended `lruInvalidate` to evict the
+   compare prefix and called `invalidateCache` from `clear()`.
+
+   The first attempt also wrapped each setter in a same-value bail
+   via functional updaters (`setData((prev) => prev === null ?
+   prev : null)`) but those double-fired under React 18 StrictMode
+   and froze the dashboard on compare-mode toggle. `2e42d93`
+   reverted to direct setters (React 18 still bails on Object.is
+   equality) and dropped the redundant `mode` dep on the effect
+   (`useCompare` already captures it). User confirmed the freeze
+   went away after the follow-up.
 
 3. **Data preview empty in compare mode + needs to split by period
    (`ce022c0`).** The dashboard preview spec passes empty `metrics`
@@ -278,7 +286,7 @@ ahead of the master Phase-9 merge.
   per-mode widget persistence is functional again. No separate
   code change required beyond #4.
 
-### Gate at branch tip (`594108b`)
+### Gate at branch tip (`2e42d93`)
 
 - `tsc --noEmit`: 0 errors
 - `vitest run`: **236 / 236** (231 → 236, +5 across this branch:
