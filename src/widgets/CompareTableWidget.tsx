@@ -23,6 +23,11 @@ type CompareTableWidgetProps = {
  * Karşılaştırma Tablosu — top N risers + top N fallers between the
  * two configured comparison periods (D-020).
  *
+ * Each side renders five columns: category, period A value, period B
+ * value, absolute difference, and percent change. Period column
+ * headers come from `compareMeta.labelA` / `labelB` so the table
+ * mirrors the active period selection.
+ *
  * Only meaningful in compare mode. Because widgets are scoped to the
  * mode they were created in (D-020), instances of this kind only
  * exist in compare mode dashboards; an explicit empty state is shown
@@ -55,6 +60,9 @@ export function CompareTableWidget({
       .sort((a, b) => a.delta - b.delta)
       .slice(0, limit) ?? [];
 
+  const labelA = data?.compareMeta?.labelA ?? '';
+  const labelB = data?.compareMeta?.labelB ?? '';
+
   return (
     <WidgetContainer
       title={title}
@@ -78,11 +86,15 @@ export function CompareTableWidget({
             heading={t('compare.table.winnersHeader', { n: limit })}
             rows={winners}
             tone="success"
+            labelA={labelA}
+            labelB={labelB}
           />
           <DeltaTable
             heading={t('compare.table.losersHeader', { n: limit })}
             rows={losers}
             tone="danger"
+            labelA={labelA}
+            labelB={labelB}
           />
         </div>
       )}
@@ -98,9 +110,17 @@ type DeltaTableProps = {
   heading: string;
   rows: readonly CompareDeltaRow[];
   tone: 'success' | 'danger';
+  labelA: string;
+  labelB: string;
 };
 
-function DeltaTable({ heading, rows, tone }: DeltaTableProps): JSX.Element {
+function DeltaTable({
+  heading,
+  rows,
+  tone,
+  labelA,
+  labelB,
+}: DeltaTableProps): JSX.Element {
   const { t } = useTranslation();
   const headerBg =
     tone === 'success'
@@ -128,8 +148,14 @@ function DeltaTable({ heading, rows, tone }: DeltaTableProps): JSX.Element {
               <th className="text-left px-2 py-1 font-semibold">
                 {t('compare.table.categoryCol')}
               </th>
+              <th className="text-right px-2 py-1 font-semibold" title={labelA}>
+                {labelA}
+              </th>
+              <th className="text-right px-2 py-1 font-semibold" title={labelB}>
+                {labelB}
+              </th>
               <th className="text-right px-2 py-1 font-semibold">
-                {t('compare.table.deltaCol')}
+                {t('compare.table.diffCol')}
               </th>
               <th className="text-right px-2 py-1 font-semibold">
                 {t('compare.table.percentCol')}
@@ -140,7 +166,7 @@ function DeltaTable({ heading, rows, tone }: DeltaTableProps): JSX.Element {
             {rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={3}
+                  colSpan={5}
                   className="px-2 py-2 text-center"
                   style={{ color: 'var(--color-muted)' }}
                 >
@@ -156,6 +182,8 @@ function DeltaTable({ heading, rows, tone }: DeltaTableProps): JSX.Element {
                   <td className="px-2 py-1 truncate" title={r.category}>
                     {r.category}
                   </td>
+                  <td className="px-2 py-1 text-right">{fmt(r.valueA)}</td>
+                  <td className="px-2 py-1 text-right">{fmt(r.valueB)}</td>
                   <td className="px-2 py-1 text-right">
                     {r.delta >= 0 ? '+' : ''}
                     {fmt(r.delta)}

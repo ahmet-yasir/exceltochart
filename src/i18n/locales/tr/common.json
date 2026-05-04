@@ -65,7 +65,7 @@
       "winnersHeader": "Artanlar (Top {{n}})",
       "losersHeader": "Azalanlar (Top {{n}})",
       "categoryCol": "Kategori",
-      "deltaCol": "Δ",
+      "diffCol": "Fark",
       "percentCol": "%",
       "onlyCompareMode": "Karşılaştırma tablosu yalnızca karşılaştırma modunda kullanılabilir."
     }

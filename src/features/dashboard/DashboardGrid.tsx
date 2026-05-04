@@ -25,7 +25,11 @@ type DashboardGridProps = {
 };
 
 const KPI_KIND = new Set<WidgetKind>(['kpi']);
-const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie', 'compare-table']);
+// Standard chart kinds participate in the 2-column RGL layout.
+const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
+// Compare-table widgets render in a separate full-width vertical stack
+// above the chart RGL — they're row-spanning by design (D-020 follow-up).
+const COMPARE_TABLE_KIND: WidgetKind = 'compare-table';
 
 /**
  * Estimate how many extra grid rows a widget needs to host its note without
@@ -59,6 +63,10 @@ export function DashboardGrid({
     () => widgets.filter((w) => CHART_KINDS.has(w.kind)),
     [widgets],
   );
+  const compareTableWidgets = useMemo(
+    () => widgets.filter((w) => w.kind === COMPARE_TABLE_KIND),
+    [widgets],
+  );
 
   const extraRowsById = useMemo(() => {
     const map: Record<string, number> = {};
@@ -82,6 +90,15 @@ export function DashboardGrid({
         onRemove={onRemove}
         extraRowsById={extraRowsById}
       />
+      {compareTableWidgets.length > 0 && (
+        <div className="flex flex-col gap-3">
+          {compareTableWidgets.map((w) => (
+            <div key={w.id} className="w-full" style={{ minHeight: 320 }}>
+              <Widget widget={w} filters={filters} onRemove={onRemove} />
+            </div>
+          ))}
+        </div>
+      )}
       <GridZone
         zone="chart"
         datasetId={datasetId}

@@ -65,7 +65,7 @@
       "winnersHeader": "Risers (Top {{n}})",
       "losersHeader": "Fallers (Top {{n}})",
       "categoryCol": "Category",
-      "deltaCol": "Δ",
+      "diffCol": "Diff",
       "percentCol": "%",
       "onlyCompareMode": "The comparison table is only available in compare mode."
     }
