@@ -1,7 +1,7 @@
 # Session State
 
 **Updated:** 2026-05-04
-**Current branch:** `polish/p9-followups` (tip `2e42d93`)
+**Current branch:** `polish/p9-followups` (tip `c647371`)
 **Parent branch:** `phase/09-comparison-mode` (tip `75e7f9d`, awaiting merge to master)
 **Master tip:** `c14b2fb` (post-polish — phase 8 + p8-followups merged)
 
@@ -28,8 +28,9 @@ focused commits. See `docs/phases/09-report.md` § "Polish:
 | 8 | `961183a` | Mode-locked widget kinds — disabled state + tooltip in QueryBuilderModal |
 | 1+3 | `594108b` | `CONFIG_VERSION = 2` bundles both modes + compareConfig in JSON export; Excel stays active-mode |
 | follow-up | `2e42d93` | Mode-toggle freeze in StrictMode — reverted ed57a6c's functional setters back to direct setters; dropped redundant `mode` dep on the effect (useCompare already covers it) |
+| follow-up | `c647371` | Periodic ~60s freeze in compare mode (also reproducible in prod build) — ECharts 6 deprecated `grid.containLabel` and warned on every setOption; with 4 chart widgets re-rendering, console buffer flooded and DevTools blocked the main thread. Registered `LegacyGridContainLabel` to silence the warning while preserving behaviour |
 
-## Gate at tip (`2e42d93`)
+## Gate at tip (`c647371`)
 
 - `tsc --noEmit`: 0 errors
 - `vitest run`: **236 / 236** (was 225 at Phase-9 tip, +11 net)
@@ -64,6 +65,9 @@ completion phase.
 - `src/hooks/useQueryResult.ts` — early-return latestHash invalidation; reverted to direct setters in `2e42d93` after the functional updaters double-fired in StrictMode and froze the dashboard on compare-mode toggle
 - `src/store/compare-config-store.ts` — `clear()` invalidates worker cache
 - `src/workers/query.worker.ts` — `lruInvalidate` matches `compare:` prefix too
+
+### Periodic freeze (`c647371`)
+- `src/hooks/useEChartsInstance.ts` — registered `LegacyGridContainLabel` so ECharts 6 stops emitting the `grid.containLabel` deprecation warning on every setOption (the flood was filling the DevTools console buffer and blocking the main thread after ~60 s of normal use)
 
 ### #5 (`ce022c0`)
 - `src/engine/build-compare-sql.ts` — preview branch when no metrics + no groupBy

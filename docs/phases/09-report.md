@@ -286,7 +286,35 @@ ahead of the master Phase-9 merge.
   per-mode widget persistence is functional again. No separate
   code change required beyond #4.
 
-### Gate at branch tip (`2e42d93`)
+### Periodic ~60s freeze (`c647371`)
+
+After `2e42d93` the toggle-into-compare hang was gone, but the user
+reported the dashboard would lock up again ~60 s later — both idle
+and on click, and reproducible in `npm run preview` (production
+build), so dev-mode and StrictMode were ruled out. Heap stayed
+flat at 100–150 MB so it wasn't a leak either.
+
+The console message they pasted in was the smoking gun:
+
+  [ECharts] Specified `grid.containLabel` but no
+  `use(LegacyGridContainLabel)`; use `grid.outerBounds` instead.
+
+ECharts 6 deprecated `grid.containLabel` and emits this warning on
+every `setOption` call when the legacy feature isn't registered.
+Bar/Line widgets call `setOption` whenever data, theme, options,
+seriesNames, or dateBucket change. With four chart widgets and a
+DevTools console open, the buffer fills with thousands of warnings
+inside a minute — Chrome eventually blocks the main thread keeping
+DevTools in sync, which the user perceived as a freeze.
+
+`useEChartsInstance.ts` now registers `LegacyGridContainLabel`
+alongside the other ECharts modules. Behaviour preserved (no
+call-site changes), warning silenced, freeze gone — confirmed by
+the user after a long idle / interaction session in prod build. A
+proper migration to `grid.outerBounds` is a behaviour-preserving
+follow-up worth doing eventually.
+
+### Gate at branch tip (`c647371`)
 
 - `tsc --noEmit`: 0 errors
 - `vitest run`: **236 / 236** (231 → 236, +5 across this branch:
