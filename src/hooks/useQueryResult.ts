@@ -63,25 +63,26 @@ export function useQueryResult(
   const specKey = spec ? hashSpec(spec) : null;
 
   useEffect(() => {
+    // Both bail-out branches must invalidate latestHash so any in-flight
+    // promise can't sneak a stale result in after the spec or compare
+    // config drops out from under us. Direct setters (not functional
+    // updaters) — React 18 bails on Object.is equality, and StrictMode
+    // double-invocation of functional updaters caused observed regressions.
     if (!spec) {
-      // Invalidate latestHash so any in-flight promise can't sneak a
-      // stale result in after the spec drops out from under us.
       latestHash.current = null;
-      setData((prev) => (prev === null ? prev : null));
-      setIsLoading((prev) => (prev ? false : prev));
-      setError((prev) => (prev === null ? prev : null));
+      setData(null);
+      setIsLoading(false);
+      setError(null);
       return;
     }
 
-    if (mode === 'compare' && !compareConfig) {
+    if (useCompare === false && mode === 'compare') {
       // User is in compare mode but hasn't picked periods yet — no
-      // sensible query to run. Same dispatchKey-invalidation discipline
-      // as the no-spec branch above so a previously-issued compare
-      // promise can't repaint stale rows after the user clicks Temizle.
+      // sensible query to run. Show empty state via data=null.
       latestHash.current = null;
-      setData((prev) => (prev === null ? prev : null));
-      setIsLoading((prev) => (prev ? false : prev));
-      setError((prev) => (prev === null ? prev : null));
+      setData(null);
+      setIsLoading(false);
+      setError(null);
       return;
     }
 
@@ -130,7 +131,7 @@ export function useQueryResult(
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specKey, debounceMs, generation, useCompare, compareKey, mode]);
+  }, [specKey, debounceMs, generation, useCompare, compareKey]);
 
   return { data, isLoading, error };
 }
