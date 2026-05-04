@@ -63,6 +63,25 @@ describe('pivotCompareRows', () => {
     expect(result.seriesA).toEqual([1000]);
     expect(result.seriesB).toEqual([800]);
   });
+
+  it('normalises Date category keys to YYYY-MM-DD ISO strings', () => {
+    // Mirrors the DuckDB-WASM path where DATE columns arrive as Date
+    // instances. Without normalisation, String(date) emits the
+    // Date.toString() form ("Tue Jul 02 2024 …") which downstream axis
+    // formatters can't parse — the chart shows the raw garbage label
+    // instead of the expected DD.MM.YYYY.
+    const result = pivotCompareRows(
+      [
+        { __period__: 'A', day: new Date(Date.UTC(2024, 6, 2)), metric: 5 },
+        { __period__: 'B', day: new Date(Date.UTC(2024, 6, 2)), metric: 3 },
+      ],
+      'day',
+      'metric',
+    );
+    expect(result.categories).toEqual(['2024-07-02']);
+    expect(result.seriesA).toEqual([5]);
+    expect(result.seriesB).toEqual([3]);
+  });
 });
 
 describe('summarizeCompareKpi', () => {

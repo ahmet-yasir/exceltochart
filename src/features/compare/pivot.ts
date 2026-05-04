@@ -74,6 +74,25 @@ export type CompareKpi = {
 };
 
 /**
+ * Stringify a category value for keying / display. Date instances and
+ * epoch numbers are normalised to `YYYY-MM-DD` so downstream axis
+ * formatters (chart-axis-config.formatAxisLabel /
+ * formatBucketedDate) can re-format them as DD.MM.YYYY. Without this
+ * normalisation, `String(date)` would emit
+ * `"Tue Jul 02 2024 00:00:00 GMT+0300"` which the formatters can't
+ * parse and would render verbatim on the X axis.
+ */
+function categoryKey(value: unknown): string {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    const y = value.getUTCFullYear();
+    const m = value.getUTCMonth() + 1;
+    const d = value.getUTCDate();
+    return `${y}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
+  }
+  return String(value ?? '');
+}
+
+/**
  * Pivot rows tagged with `__period__` into aligned A / B series indexed
  * by the chosen group-by column. Missing cells default to zero so the
  * chart shows a flat baseline rather than a gap; downstream code can
@@ -92,7 +111,7 @@ export function pivotCompareRows(
 
   for (const row of rows) {
     const period = row['__period__'];
-    const cat = String(row[groupByColumn] ?? '');
+    const cat = categoryKey(row[groupByColumn]);
     if (!cats.includes(cat)) cats.push(cat);
     const value = toNumber(row[metricAlias]);
     if (period === 'A') {
