@@ -133,6 +133,7 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
         onSettings={handleSettings}
         options={options}
         note={note}
+        dateBucket={effectiveBucket}
       />
     );
   })();

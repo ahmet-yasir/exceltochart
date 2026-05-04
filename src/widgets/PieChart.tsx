@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EChartsCoreOption } from 'echarts/core';
-import type { QuerySpec } from '@/types/query';
+import type { QuerySpec, DateBucket } from '@/types/query';
 import type { ChartOptions } from '@/types/widget';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { useEChartsInstance } from '@/hooks/useEChartsInstance';
@@ -11,6 +11,8 @@ import { useChartRegistration } from '@/features/export/chart-registry';
 import {
   DEFAULT_AXIS_FONT_SIZE,
   axisLabelColor,
+  formatAxisLabel,
+  formatBucketedDate,
   formatNumber,
   paletteColors,
 } from './chart-axis-config';
@@ -25,6 +27,8 @@ type PieChartWidgetProps = {
   onSettings?: (() => void) | undefined;
   options?: ChartOptions | undefined;
   note?: string | undefined;
+  /** When the label column is a bucketed date column, this is the bucket. */
+  dateBucket?: DateBucket | undefined;
 };
 
 /**
@@ -70,12 +74,19 @@ export function PieChartWidget({
   onSettings,
   options,
   note,
+  dateBucket,
 }: PieChartWidgetProps): JSX.Element {
   const { t } = useTranslation();
   const { data, isLoading, error } = useQueryResult(spec);
   const theme = useUiStore((s) => s.theme);
   const labelKey = spec.groupBy[0] ?? '';
   const isCompare = !!data?.compareMeta;
+  // Date columns arrive as JS Date instances from DuckDB-WASM; calling
+  // String() on them yields "Tue Jul 02 2024 …", which is the user-visible
+  // garbage on pie segments. Reuse the same formatters bar/line use so the
+  // segment names render as DD.MM.YYYY (or bucketed when dateBucket set).
+  const formatLabel = (value: unknown): string =>
+    dateBucket ? formatBucketedDate(value, dateBucket) : formatAxisLabel(value);
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
@@ -122,13 +133,14 @@ export function PieChartWidget({
           labelLine: { show: labelPosition === 'outside' },
           emphasis: { label: { show: true, fontWeight: 'bold' } },
           data: data.rows.map((r) => ({
-            name: String(r[labelKey] ?? ''),
+            name: formatLabel(r[labelKey]),
             value: r[metricKey] ?? 0,
           })),
         },
       ],
     };
-  }, [data, labelKey, spec.metrics, theme, options]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, labelKey, spec.metrics, theme, options, dateBucket]);
 
   const { chartRef, getInstance } = useEChartsInstance(option);
   useChartRegistration(widgetId, title, getInstance);

@@ -44,7 +44,7 @@ export function formatNumber(value: unknown): string {
 
 /**
  * Format a category value for display on chart axes.
- * Handles ISO date strings, Date objects, and epoch numbers.
+ * Handles ISO date strings, Date objects, epoch numbers, and bigint epochs.
  */
 export function formatAxisLabel(value: unknown): string {
   if (value == null) return '—';
@@ -56,18 +56,29 @@ export function formatAxisLabel(value: unknown): string {
     return value;
   }
 
-  // Date object (DuckDB DATE/TIMESTAMP)
+  // Date object (DuckDB DATE/TIMESTAMP via Arrow)
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return String(value);
     return `${pad2(value.getUTCDate())}.${pad2(value.getUTCMonth() + 1)}.${value.getUTCFullYear()}`;
   }
 
-  // Epoch number / bigint
+  // Epoch number — DuckDB TIMESTAMP can come back as a millisecond integer.
   if (typeof value === 'number' && Number.isFinite(value)) {
     const d = new Date(value);
     if (!Number.isNaN(d.getTime())) {
       return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
     }
+  }
+
+  // Epoch bigint — DuckDB DATE32 can surface as bigint days since epoch
+  // through Arrow on some builds. Number() loses precision past 2^53 but
+  // the date range we care about is well inside safe integers.
+  if (typeof value === 'bigint') {
+    const d = new Date(Number(value));
+    if (!Number.isNaN(d.getTime())) {
+      return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
+    }
+    return value.toString();
   }
 
   return String(value);

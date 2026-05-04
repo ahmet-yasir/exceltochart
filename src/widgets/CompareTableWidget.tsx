@@ -7,6 +7,7 @@ import {
   pivotCompareRows,
   type CompareDeltaRow,
 } from '@/features/compare/pivot';
+import { formatAxisLabel } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
 
 type CompareTableWidgetProps = {
@@ -174,13 +175,18 @@ function DeltaTable({
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
+              rows.map((r) => {
+                // pivotCompareRows normalises Date keys to ISO YYYY-MM-DD;
+                // formatAxisLabel turns those into DD.MM.YYYY for display
+                // (and is a no-op for plain category strings).
+                const displayCategory = formatAxisLabel(r.category);
+                return (
                 <tr
                   key={r.category}
                   style={{ borderTop: '1px solid var(--color-border)' }}
                 >
-                  <td className="px-2 py-1 truncate" title={r.category}>
-                    {r.category}
+                  <td className="px-2 py-1 truncate" title={displayCategory}>
+                    {displayCategory}
                   </td>
                   <td className="px-2 py-1 text-right">{fmt(r.valueA)}</td>
                   <td className="px-2 py-1 text-right">{fmt(r.valueB)}</td>
@@ -194,7 +200,8 @@ function DeltaTable({
                       : `${r.percent >= 0 ? '+' : ''}${(r.percent * 100).toFixed(1)}%`}
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
