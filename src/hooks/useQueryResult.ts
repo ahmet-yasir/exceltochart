@@ -64,19 +64,24 @@ export function useQueryResult(
 
   useEffect(() => {
     if (!spec) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
+      // Invalidate latestHash so any in-flight promise can't sneak a
+      // stale result in after the spec drops out from under us.
       latestHash.current = null;
+      setData((prev) => (prev === null ? prev : null));
+      setIsLoading((prev) => (prev ? false : prev));
+      setError((prev) => (prev === null ? prev : null));
       return;
     }
 
     if (mode === 'compare' && !compareConfig) {
       // User is in compare mode but hasn't picked periods yet — no
-      // sensible query to run. Show empty state via data=null.
-      setData(null);
-      setIsLoading(false);
-      setError(null);
+      // sensible query to run. Same dispatchKey-invalidation discipline
+      // as the no-spec branch above so a previously-issued compare
+      // promise can't repaint stale rows after the user clicks Temizle.
+      latestHash.current = null;
+      setData((prev) => (prev === null ? prev : null));
+      setIsLoading((prev) => (prev ? false : prev));
+      setError((prev) => (prev === null ? prev : null));
       return;
     }
 
@@ -125,7 +130,7 @@ export function useQueryResult(
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specKey, debounceMs, generation, useCompare, compareKey]);
+  }, [specKey, debounceMs, generation, useCompare, compareKey, mode]);
 
   return { data, isLoading, error };
 }

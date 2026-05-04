@@ -5,6 +5,7 @@ import {
   type ComparePeriod,
   type CompareGranularity,
 } from '@/persistence/config-db';
+import { getQueryWorker } from '@/engine/worker-client';
 
 /**
  * Active compare-mode configuration per dataset (D-020). One config
@@ -74,6 +75,14 @@ export const useCompareConfigStore = create<State>((set, get) => ({
       await configDb.compareConfigs.delete(id);
     } catch {
       // Non-fatal.
+    }
+    // Drop any cached compare-prefixed results in the worker so a
+    // subsequent Karşılaştır click can't serve stale rows from the
+    // previous period selection.
+    try {
+      await getQueryWorker().invalidateCache(id);
+    } catch {
+      // Worker may not be running yet — fine, nothing to invalidate.
     }
     set({ config: null });
   },

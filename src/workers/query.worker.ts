@@ -489,10 +489,19 @@ function lruSet(key: string, val: QueryResult): void {
   }
 }
 
-/** Invalidate all cache entries for a given dataset. */
+/**
+ * Invalidate all cache entries for a given dataset. Matches both the
+ * normal-mode key shape (`${source}:${hash}`) and the compare-mode
+ * shape (`compare:${source}:...`); callers that clear the compare
+ * config rely on the latter (D-020 follow-up).
+ */
 function lruInvalidate(source: string): void {
+  const normalPrefix = source + ':';
+  const comparePrefix = 'compare:' + source + ':';
   for (const [key] of queryCache) {
-    if (key.startsWith(source + ':')) queryCache.delete(key);
+    if (key.startsWith(normalPrefix) || key.startsWith(comparePrefix)) {
+      queryCache.delete(key);
+    }
   }
 }
 
