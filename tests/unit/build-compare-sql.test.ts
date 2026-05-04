@@ -107,11 +107,61 @@ describe('buildCompareSql', () => {
     expect(sql).toContain('ORDER BY "metric" DESC, __period__');
   });
 
-  it('does not emit a LIMIT clause', () => {
+  it('does not emit a LIMIT clause for aggregate queries', () => {
     const sql = buildCompareSql({
       spec: makeSpec({ limit: 10 }),
       config: makeConfig(),
     });
     expect(sql).not.toMatch(/\bLIMIT\b/);
+  });
+
+  describe('preview shape (no metrics + no groupBy)', () => {
+    it('emits SELECT *, ... AS __period__ instead of an aggregate', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: [], metrics: [], limit: 500 }),
+        config: makeConfig(),
+      });
+      expect(sql).toContain('SELECT *,');
+      expect(sql).toContain('AS __period__');
+      expect(sql).not.toMatch(/\bGROUP BY\b/);
+      expect(sql).not.toMatch(/\bSUM\(/);
+    });
+
+    it('honours the spec limit on preview', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: [], metrics: [], limit: 500 }),
+        config: makeConfig(),
+      });
+      expect(sql).toMatch(/\bLIMIT 500\b/);
+    });
+
+    it('keeps the period membership predicate in WHERE', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: [], metrics: [] }),
+        config: makeConfig(),
+      });
+      expect(sql).toContain(`"order_date" >= DATE '2025-03-01'`);
+      expect(sql).toContain(`"order_date" >= DATE '2024-03-01'`);
+    });
+
+    it('orders by __period__ then date so rows group visually by period', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: [], metrics: [] }),
+        config: makeConfig(),
+      });
+      expect(sql).toContain('ORDER BY __period__, "order_date"');
+    });
+
+    it('still applies user filters that target other columns', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({
+          groupBy: [],
+          metrics: [],
+          filters: [{ column: 'region', operator: 'eq', value: 'EU' }],
+        }),
+        config: makeConfig(),
+      });
+      expect(sql).toContain(`"region" = 'EU'`);
+    });
   });
 });

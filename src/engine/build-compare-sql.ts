@@ -31,6 +31,15 @@ export type CompareSqlInput = {
  * Produce the SQL that returns the two-period rowset. Period column
  * comes back as the literal string `'A'` or `'B'` so the widget layer
  * can map it onto the user's chosen labels (D-020).
+ *
+ * Two SQL shapes:
+ *   - **Preview shape** (no metrics + no groupBy): `SELECT *, ... AS
+ *     __period__ FROM ...` — used by the dashboard's data preview
+ *     table. Rows aren't aggregated; every row carries its period
+ *     tag so the table can split visually by period.
+ *   - **Aggregate shape**: `SELECT __period__, groupBy..., metrics
+ *     FROM ... GROUP BY __period__, groupBy...` — used by chart and
+ *     KPI widgets. Each (period, groupBy) cell collapses to one row.
  */
 export function buildCompareSql({ spec, config }: CompareSqlInput): string {
   const transforms = spec.transforms;
@@ -55,6 +64,31 @@ export function buildCompareSql({ spec, config }: CompareSqlInput): string {
     WHEN ${dateExpr} >= DATE '${b.start}' AND ${dateExpr} < DATE '${b.end}' THEN 'B'
   END`;
 
+  const periodPredicate = `((${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}') OR (${dateExpr} >= DATE '${b.start}' AND ${dateExpr} < DATE '${b.end}'))`;
+  const userFilters = spec.filters.filter(
+    (f: FilterExpression) => f.column !== config.dateColumn,
+  );
+  const whereParts: string[] = [periodPredicate];
+  for (const f of userFilters) whereParts.push(buildCondition(f, filterColExpr));
+  const whereClause = `WHERE ${whereParts.join(' AND ')}`;
+
+  // Preview shape — no metrics + no groupBy means the caller wants
+  // raw rows (e.g. the dashboard's data preview table). Skip the
+  // aggregate path entirely; emit `SELECT *` plus the period tag.
+  const isPreview = spec.metrics.length === 0 && spec.groupBy.length === 0;
+  if (isPreview) {
+    const previewParts: string[] = [
+      `SELECT *, ${periodCase} AS __period__`,
+      `FROM ${escId(spec.source)}`,
+      whereClause,
+      `ORDER BY __period__, ${dateExpr}`,
+    ];
+    if (spec.limit && spec.limit > 0) {
+      previewParts.push(`LIMIT ${Math.floor(spec.limit)}`);
+    }
+    return previewParts.join(' ');
+  }
+
   // SELECT projections: __period__, group-by columns, then metrics.
   const selectCols: string[] = [`${periodCase} AS __period__`];
   for (const col of spec.groupBy) {
@@ -75,20 +109,11 @@ export function buildCompareSql({ spec, config }: CompareSqlInput): string {
   const parts: string[] = [
     `SELECT ${selectCols.join(', ')}`,
     `FROM ${escId(spec.source)}`,
+    // WHERE — period membership is mandatory; filters from the spec ANDed
+    // in. Filters that target the comparison's date column are dropped
+    // (the period windows replace them) to avoid contradictory predicates.
+    whereClause,
   ];
-
-  // WHERE — period membership is mandatory; filters from the spec ANDed in.
-  // Filters that target the comparison's date column are dropped (the
-  // period windows replace them) to avoid contradictory predicates.
-  const periodPredicate = `((${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}') OR (${dateExpr} >= DATE '${b.start}' AND ${dateExpr} < DATE '${b.end}'))`;
-  const userFilters = spec.filters.filter(
-    (f: FilterExpression) => f.column !== config.dateColumn,
-  );
-  const conditions: string[] = [periodPredicate];
-  for (const f of userFilters) {
-    conditions.push(buildCondition(f, filterColExpr));
-  }
-  parts.push(`WHERE ${conditions.join(' AND ')}`);
 
   // GROUP BY — period plus spec's groupBy.
   const groupByCols: string[] = ['__period__'];
