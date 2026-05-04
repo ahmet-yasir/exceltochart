@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { Aggregation } from '@/types/query';
 import type { ColumnMeta } from '@/types/dataset';
 import type { WidgetConfig, WidgetKind } from '@/types/widget';
@@ -10,6 +11,7 @@ import {
 } from '@/engine/widget-spec';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useModeStore } from '@/store/mode-store';
+import type { DashboardMode } from '@/persistence/config-db';
 
 type QueryBuilderModalProps = {
   open: boolean;
@@ -19,16 +21,30 @@ type QueryBuilderModalProps = {
   onAdd: (cfg: WidgetConfig) => void;
 };
 
-const NORMAL_KIND_OPTIONS: { value: WidgetKind; label: string }[] = [
-  { value: 'kpi', label: 'KPI' },
-  { value: 'bar', label: 'Bar' },
-  { value: 'line', label: 'Çizgi' },
-  { value: 'pie', label: 'Pasta' },
-];
+type KindOption = {
+  value: WidgetKind;
+  label: string;
+  /** Modes where this kind is selectable. Other modes show it disabled. */
+  availableIn: ReadonlyArray<DashboardMode>;
+};
 
-/** Extra kinds that are only meaningful in compare mode (D-020). */
-const COMPARE_ONLY_KINDS: { value: WidgetKind; label: string }[] = [
-  { value: 'compare-table', label: 'Karşılaştırma Tablosu' },
+/**
+ * Every kind we render — visible in both modes, but disabled (with a
+ * tooltip explaining why) in modes where the kind isn't applicable.
+ * `pie` is normal-only because the pivoted A/B aggregate doesn't fit
+ * a pie's single-series model; `compare-table` is compare-only because
+ * its rows are deltas across the two configured periods.
+ */
+const ALL_KIND_OPTIONS: ReadonlyArray<KindOption> = [
+  { value: 'kpi', label: 'KPI', availableIn: ['normal', 'compare'] },
+  { value: 'bar', label: 'Bar', availableIn: ['normal', 'compare'] },
+  { value: 'line', label: 'Çizgi', availableIn: ['normal', 'compare'] },
+  { value: 'pie', label: 'Pasta', availableIn: ['normal'] },
+  {
+    value: 'compare-table',
+    label: 'Karşılaştırma Tablosu',
+    availableIn: ['compare'],
+  },
 ];
 
 const MULTI_CAPABLE_KINDS: WidgetKind[] = ['bar', 'line'];
@@ -63,13 +79,25 @@ export function QueryBuilderModal({
   onAdd,
 }: QueryBuilderModalProps): JSX.Element | null {
   const trapRef = useFocusTrap(open);
+  const { t } = useTranslation();
   const mode = useModeStore((s) => s.mode);
-  const KIND_OPTIONS = useMemo(
+  type RenderableKind = KindOption & {
+    disabled: boolean;
+    /** Tooltip explaining the disabled state — empty when enabled. */
+    title: string;
+  };
+  const KIND_OPTIONS = useMemo<ReadonlyArray<RenderableKind>>(
     () =>
-      mode === 'compare'
-        ? [...NORMAL_KIND_OPTIONS, ...COMPARE_ONLY_KINDS]
-        : NORMAL_KIND_OPTIONS,
-    [mode],
+      ALL_KIND_OPTIONS.map((opt) => {
+        const enabled = opt.availableIn.includes(mode);
+        const title = enabled
+          ? ''
+          : mode === 'compare'
+          ? t('compare.disabledInCompare')
+          : t('compare.disabledInNormal');
+        return { ...opt, disabled: !enabled, title };
+      }),
+    [mode, t],
   );
   const [kind, setKind] = useState<WidgetKind>('bar');
   const [groupBy, setGroupBy] = useState<string>(columns[0]?.name ?? '');
@@ -220,23 +248,34 @@ export function QueryBuilderModal({
             Widget türü
           </label>
           <div className="flex gap-1 flex-wrap">
-            {KIND_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setKind(opt.value)}
-                className="flex-1 min-w-[70px] text-xs px-2 py-1 rounded"
-                style={{
-                  background:
-                    kind === opt.value ? 'var(--color-accent)' : 'transparent',
-                  color:
-                    kind === opt.value ? 'white' : 'var(--color-fg)',
-                  border: '1px solid var(--color-border)',
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {KIND_OPTIONS.map((opt) => {
+              const active = kind === opt.value && !opt.disabled;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={opt.disabled}
+                  title={opt.title}
+                  aria-disabled={opt.disabled}
+                  onClick={() => {
+                    if (!opt.disabled) setKind(opt.value);
+                  }}
+                  className="flex-1 min-w-[70px] text-xs px-2 py-1 rounded disabled:cursor-not-allowed"
+                  style={{
+                    background: active ? 'var(--color-accent)' : 'transparent',
+                    color: active
+                      ? 'white'
+                      : opt.disabled
+                      ? 'var(--color-muted)'
+                      : 'var(--color-fg)',
+                    border: '1px solid var(--color-border)',
+                    opacity: opt.disabled ? 0.45 : 1,
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 

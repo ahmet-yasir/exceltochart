@@ -60,6 +60,8 @@
     "noDataA": "{{label}} için bu aralıkta veri bulunamadı.",
     "noDataB": "{{label}} için bu aralıkta veri bulunamadı.",
     "noDataBoth": "Seçilen iki dönemde de veri bulunamadı.",
+    "disabledInCompare": "Karşılaştırma modunda kullanılamaz — normal moda geçin.",
+    "disabledInNormal": "Yalnızca karşılaştırma modunda kullanılabilir.",
     "table": {
       "kindLabel": "Karşılaştırma Tablosu",
       "winnersHeader": "Artanlar (Top {{n}})",

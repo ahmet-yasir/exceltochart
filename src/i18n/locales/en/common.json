@@ -60,6 +60,8 @@
     "noDataA": "No data found for {{label}} in this range.",
     "noDataB": "No data found for {{label}} in this range.",
     "noDataBoth": "No data found in either selected period.",
+    "disabledInCompare": "Not available in compare mode — switch to normal mode.",
+    "disabledInNormal": "Only available in compare mode.",
     "table": {
       "kindLabel": "Comparison Table",
       "winnersHeader": "Risers (Top {{n}})",
