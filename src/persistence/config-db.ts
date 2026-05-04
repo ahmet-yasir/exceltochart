@@ -129,13 +129,21 @@ export type ValueGroupingsEntry = {
  * v4: adds `pinnedFilters` table (user-pinned filter columns, Phase 6).
  * v5: adds `columnOverrides` table (manual column-type overrides, Phase 6).
  * v6: adds `valueGroupings` table (synonym maps + numeric bins, Phase 6).
- * v7: comparison mode (Phase 9, D-020). `kpiLayouts`, `chartLayouts`,
- *     `pinnedFilters` move to a compound `[datasetId+mode]` primary key
- *     and gain a `mode` field. `widgets` rows gain a `mode` field with a
- *     compound `[datasetId+mode]` index for fast per-mode loads. New
- *     `compareConfigs` table holds (date column + granularity) per
- *     dataset. The v7 upgrade walks every existing row and stamps it
- *     with `mode = 'normal'` — no data loss.
+ * v7: comparison mode (Phase 9, D-020). Adds `compareConfigs` table and
+ *     stamps every existing widget row with `mode = 'normal'` via a
+ *     `[datasetId+mode]` compound index. The original v7 attempted to
+ *     change the primary key of `kpiLayouts` / `chartLayouts` /
+ *     `pinnedFilters` from `datasetId` to a synthetic `key`, but
+ *     IndexedDB does not allow keyPath changes on existing object stores
+ *     (Dexie throws `UpgradeError: Not yet support for changing primary
+ *     key`). v7 was rolled back to keep PKs unchanged; the per-mode key
+ *     migration moved into v8–v11 using the canonical Dexie temp-backup
+ *     drop-recreate pattern.
+ * v8–v11: per-mode synthetic-key migration for layouts and pinned filters.
+ *     v8 backs the three tables up into temp stores, v9 drops them, v10
+ *     recreates them with the new PK and restores from backup, v11
+ *     cleans the temp stores. Fresh installs jump directly to v11's
+ *     end-state so no upgrade callbacks run.
  * The legacy `layouts` table was dropped in v2 — v1 data is discarded
  * on upgrade (acceptable: no production data yet; Phase 7 introduces
  * proper migration).
@@ -192,38 +200,22 @@ class ConfigDB extends Dexie {
       columnOverrides: 'datasetId',
       valueGroupings: 'datasetId',
     });
-    // v7 — comparison mode (D-020). Layouts and pinnedFilters move to a
-    // synthetic `key` PK; widgets gain a `mode` field with a compound
-    // [datasetId+mode] index. The upgrade rewrites every existing row
-    // with `mode = 'normal'` so prior dashboards land verbatim in
-    // normal mode after the upgrade.
+    // v7 — comparison mode (D-020). Adds `compareConfigs` and the
+    // [datasetId+mode] index on widgets. PKs of layouts / pinnedFilters
+    // stay as `datasetId`; the synthetic-key migration moved to v8–v11
+    // because IndexedDB rejects keyPath changes on existing stores.
     this.version(7)
       .stores({
-        kpiLayouts: 'key, datasetId, [datasetId+mode]',
-        chartLayouts: 'key, datasetId, [datasetId+mode]',
+        kpiLayouts: 'datasetId',
+        chartLayouts: 'datasetId',
         preferences: 'key',
         widgets: 'id, datasetId, [datasetId+mode]',
-        pinnedFilters: 'key, datasetId, [datasetId+mode]',
+        pinnedFilters: 'datasetId',
         columnOverrides: 'datasetId',
         valueGroupings: 'datasetId',
         compareConfigs: 'datasetId',
       })
       .upgrade(async (tx) => {
-        const stampMode = async (
-          name: 'kpiLayouts' | 'chartLayouts' | 'pinnedFilters',
-        ): Promise<void> => {
-          const rows = await tx.table(name).toArray();
-          for (const row of rows) {
-            // Pre-v7 PK was `datasetId`; clear it (re-derived via `key`).
-            const datasetId = String(row.datasetId);
-            const key = layoutKey(datasetId, 'normal');
-            await tx.table(name).delete(datasetId);
-            await tx.table(name).put({ ...row, key, mode: 'normal' });
-          }
-        };
-        await stampMode('kpiLayouts');
-        await stampMode('chartLayouts');
-        await stampMode('pinnedFilters');
         await tx
           .table('widgets')
           .toCollection()
@@ -231,6 +223,82 @@ class ConfigDB extends Dexie {
             if (typeof w.mode !== 'string') w.mode = 'normal';
           });
       });
+
+    // v8 — back layout / pinned data into temp stores so v10 can restore
+    // it after the PK swap. Dexie can't change a keyPath in place, so
+    // the canonical pattern is backup → drop → recreate → restore.
+    this.version(8)
+      .stores({
+        _v8_kpiBackup: '++_id',
+        _v8_chartBackup: '++_id',
+        _v8_pinnedBackup: '++_id',
+      })
+      .upgrade(async (tx) => {
+        const backup = async (
+          src: 'kpiLayouts' | 'chartLayouts' | 'pinnedFilters',
+          dst: '_v8_kpiBackup' | '_v8_chartBackup' | '_v8_pinnedBackup',
+        ): Promise<void> => {
+          try {
+            const rows = await tx.table(src).toArray();
+            if (rows.length > 0) await tx.table(dst).bulkAdd(rows);
+          } catch {
+            // Source may be empty / missing on a fresh-install pre-v8 → skip.
+          }
+        };
+        await backup('kpiLayouts', '_v8_kpiBackup');
+        await backup('chartLayouts', '_v8_chartBackup');
+        await backup('pinnedFilters', '_v8_pinnedBackup');
+      });
+
+    // v9 — drop the three tables so v10 can recreate them with the new PK.
+    this.version(9).stores({
+      kpiLayouts: null,
+      chartLayouts: null,
+      pinnedFilters: null,
+    });
+
+    // v10 — recreate with the per-mode synthetic key + restore from backup.
+    // Restored rows are stamped with `mode = 'normal'` so they re-attach
+    // to the normal-mode dashboard, matching the original v7 intent.
+    this.version(10)
+      .stores({
+        kpiLayouts: 'key, datasetId, [datasetId+mode]',
+        chartLayouts: 'key, datasetId, [datasetId+mode]',
+        pinnedFilters: 'key, datasetId, [datasetId+mode]',
+      })
+      .upgrade(async (tx) => {
+        const restore = async (
+          backup: '_v8_kpiBackup' | '_v8_chartBackup' | '_v8_pinnedBackup',
+          target: 'kpiLayouts' | 'chartLayouts' | 'pinnedFilters',
+        ): Promise<void> => {
+          try {
+            const rows = await tx.table(backup).toArray();
+            for (const row of rows) {
+              const r = row as Record<string, unknown> & { _id?: number };
+              delete r._id;
+              const datasetId = String(r.datasetId ?? '');
+              if (!datasetId) continue;
+              const mode: DashboardMode =
+                r.mode === 'compare' ? 'compare' : 'normal';
+              r.mode = mode;
+              r.key = layoutKey(datasetId, mode);
+              await tx.table(target).put(r);
+            }
+          } catch {
+            // Best effort — don't block the upgrade on restore failure.
+          }
+        };
+        await restore('_v8_kpiBackup', 'kpiLayouts');
+        await restore('_v8_chartBackup', 'chartLayouts');
+        await restore('_v8_pinnedBackup', 'pinnedFilters');
+      });
+
+    // v11 — drop the temp backup stores now that data has been restored.
+    this.version(11).stores({
+      _v8_kpiBackup: null,
+      _v8_chartBackup: null,
+      _v8_pinnedBackup: null,
+    });
   }
 }
 

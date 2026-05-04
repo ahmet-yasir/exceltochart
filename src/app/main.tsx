@@ -28,12 +28,42 @@ async function loadStoredLocale(): Promise<void> {
   }
 }
 
+/**
+ * Recover from a poisoned IndexedDB schema. The v7 → v11 PK migration
+ * (D-020 follow-up) targets users who upgraded from v6; users who landed
+ * on the original-buggy v7 (PK = `key`) before the rollback have a disk
+ * schema that no declared version matches. Wiping is a safe last resort:
+ * config data regenerates and dashboards can be re-imported from JSON.
+ */
+async function ensureConfigDbOpens(): Promise<void> {
+  try {
+    await configDb.open();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isPkChange = msg.includes('changing primary key');
+    const isVersionMismatch = msg.includes('VersionError');
+    if (!isPkChange && !isVersionMismatch) {
+      console.error('configDb open failed (non-recoverable)', err);
+      return;
+    }
+    console.warn('[config-db] schema poisoned; wiping for recovery:', msg);
+    try {
+      await configDb.delete();
+      await configDb.open();
+    } catch (recoverErr) {
+      console.error('[config-db] recovery wipe failed', recoverErr);
+    }
+  }
+}
+
 // Hydrate theme + locale + mode from IndexedDB before first paint, then render.
-void Promise.all([
-  initUiStore(),
-  loadStoredLocale(),
-  initModeStore(),
-]).then(() => {
+void ensureConfigDbOpens().then(() =>
+  Promise.all([
+    initUiStore(),
+    loadStoredLocale(),
+    initModeStore(),
+  ]),
+).then(() => {
   createRoot(rootEl).render(
     <StrictMode>
       <App />
