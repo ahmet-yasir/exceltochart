@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import type { ColumnMeta } from '@/types/dataset';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useModeStore } from '@/store/mode-store';
 import { planImport, type ColumnResolution } from './import-config';
 import { rankCandidates } from './column-match';
 import { performImport } from './apply';
@@ -50,7 +49,6 @@ export function ImportReviewModal({
   onImported,
 }: Props): JSX.Element | null {
   const trapRef = useFocusTrap(open);
-  const mode = useModeStore((s) => s.mode);
   const plan = useMemo(
     () => planImport(config, currentColumns),
     [config, currentColumns],
@@ -136,7 +134,7 @@ export function ImportReviewModal({
     setBusy(true);
     setError(null);
     try {
-      await performImport(targetDatasetId, mode, config, resolutions);
+      await performImport(targetDatasetId, config, resolutions);
       onImported();
       onClose();
     } catch (err) {

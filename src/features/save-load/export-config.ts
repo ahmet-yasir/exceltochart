@@ -1,31 +1,45 @@
 /**
  * Pure builders for the dashboard-config export DTO.
  *
- * The UI pulls `widgets` / `pinnedFilters` / `columnOverrides` /
- * `valueGroupings` from their respective stores and `layouts` from
- * Dexie, then calls `buildConfig` to produce the on-disk shape.
+ * The UI pulls per-mode `widgets` / `pinnedFilters` from their
+ * stores and `layouts` from Dexie, then calls `buildConfig` to
+ * produce the on-disk shape. Both modes (normal + compare) are
+ * always exported so the bundle restores the full dashboard
+ * regardless of which mode the user is currently viewing.
  *
  * Kept store-free so it's trivially testable.
  */
 import type {
   DashboardConfig,
   DashboardLayoutItem,
+  DashboardModeSlice,
+  SerializedCompareConfig,
 } from '@/types/dashboard-config';
 import { CONFIG_VERSION } from '@/types/dashboard-config';
 import type { ColumnMeta, ColumnOverrides } from '@/types/dataset';
 import type { ColumnTransform } from '@/types/query';
 import type { WidgetConfig } from '@/types/widget';
+import type { CompareConfigEntry } from '@/persistence/config-db';
 
-export type BuildConfigInput = {
-  currentColumns: ColumnMeta[];
+export type ModeSliceInput = {
   widgets: WidgetConfig[];
   pinnedFilters: string[];
-  columnOverrides: ColumnOverrides;
-  valueGroupings: Record<string, ColumnTransform>;
   layouts: {
     kpi: DashboardLayoutItem[];
     chart: DashboardLayoutItem[];
   };
+};
+
+export type BuildConfigInput = {
+  currentColumns: ColumnMeta[];
+  modes: {
+    normal: ModeSliceInput;
+    compare: ModeSliceInput;
+  };
+  columnOverrides: ColumnOverrides;
+  valueGroupings: Record<string, ColumnTransform>;
+  /** Active compare-mode configuration (null when never set up). */
+  compareConfig: CompareConfigEntry | null;
 };
 
 /**
@@ -35,7 +49,6 @@ export type BuildConfigInput = {
  * to the source dataset's id — the importing session assigns its own.
  */
 export function buildConfig(input: BuildConfigInput): DashboardConfig {
-  const widgets = input.widgets.map(stripDatasetId);
   return {
     version: CONFIG_VERSION,
     exportedAt: new Date().toISOString(),
@@ -44,20 +57,32 @@ export function buildConfig(input: BuildConfigInput): DashboardConfig {
       sqlType: c.sqlType,
       ...(c.displayFormat ? { displayFormat: c.displayFormat } : {}),
     })),
-    widgets,
-    pinnedFilters: [...input.pinnedFilters],
+    modes: {
+      normal: cloneSlice(input.modes.normal),
+      compare: cloneSlice(input.modes.compare),
+    },
     columnOverrides: { ...input.columnOverrides },
     valueGroupings: cloneTransforms(input.valueGroupings),
-    layouts: {
-      kpi: input.layouts.kpi.map((item) => ({ ...item })),
-      chart: input.layouts.chart.map((item) => ({ ...item })),
-    },
+    compareConfig: input.compareConfig
+      ? serializeCompareConfig(input.compareConfig)
+      : null,
   };
 }
 
 /** Serialize to a pretty-printed JSON string ready for download. */
 export function serializeConfig(config: DashboardConfig): string {
   return JSON.stringify(config, null, 2);
+}
+
+function cloneSlice(slice: ModeSliceInput): DashboardModeSlice {
+  return {
+    widgets: slice.widgets.map(stripDatasetId),
+    pinnedFilters: [...slice.pinnedFilters],
+    layouts: {
+      kpi: slice.layouts.kpi.map((item) => ({ ...item })),
+      chart: slice.layouts.chart.map((item) => ({ ...item })),
+    },
+  };
 }
 
 /**
@@ -97,4 +122,15 @@ function cloneTransforms(
     }
   }
   return out;
+}
+
+function serializeCompareConfig(
+  cfg: CompareConfigEntry,
+): SerializedCompareConfig {
+  return {
+    dateColumn: cfg.dateColumn,
+    granularity: cfg.granularity,
+    periodA: { ...cfg.periodA },
+    periodB: { ...cfg.periodB },
+  };
 }

@@ -4,6 +4,7 @@ import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
 import { useModeStore } from '@/store/mode-store';
+import { useCompareConfigStore } from '@/store/compare-config-store';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { configDb } from '@/persistence/config-db';
 import { getQueryWorker } from '@/engine/worker-client';
@@ -21,10 +22,9 @@ export function SaveLoadButtons(): JSX.Element | null {
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
   const applyOverrides = useDatasetStore((s) => s.applyOverrides);
   const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
-  const widgets = useWidgetsStore((s) => s.widgets);
   const loadWidgets = useWidgetsStore((s) => s.loadForDataset);
-  const pinnedColumns = usePinnedFiltersStore((s) => s.columns);
   const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
+  const loadCompareConfig = useCompareConfigStore((s) => s.loadForDataset);
   const mode = useModeStore((s) => s.mode);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -39,10 +39,7 @@ export function SaveLoadButtons(): JSX.Element | null {
     try {
       const { json } = await exportDashboard({
         datasetId: activeId,
-        mode,
         currentColumns: entry.columns,
-        widgets,
-        pinnedFilters: pinnedColumns,
         columnOverrides: entry.overrides ?? {},
         valueGroupings: entry.valueGroupings ?? {},
       });
@@ -76,11 +73,13 @@ export function SaveLoadButtons(): JSX.Element | null {
 
   async function handleImported(): Promise<void> {
     if (!entry || !activeId) return;
-    // Reload everything that changed: widgets store, pinned filters
-    // store, column overrides (typed view rebuild), and the
-    // value-groupings slice on the dataset entry.
+    // Reload everything that changed for the active mode (widgets +
+    // pinned filters); the inactive mode rehydrates next time the
+    // user toggles into it. Also reload the compare config so the
+    // banner / panel reflect any imported period selection.
     await loadWidgets(activeId, entry.columns, mode);
     await loadPinned(activeId, mode, {});
+    await loadCompareConfig(activeId);
     // Apply imported column overrides — this rebuilds the typed view so
     // column types match what the exported config expects. Without this,
     // value groupings on override-dependent columns silently fail.

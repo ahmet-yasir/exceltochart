@@ -1,7 +1,7 @@
 /**
  * Side-effectful glue between the pure save-load logic and the rest
- * of the app: reads the current state for export, and writes an
- * `AppliedImport` back through Dexie + stores.
+ * of the app: reads BOTH dashboard modes' state for export, and
+ * writes an `AppliedImport` back through Dexie + stores.
  *
  * Kept out of the pure modules so the export/import logic stays
  * trivially unit-testable.
@@ -12,7 +12,7 @@ import {
   type DashboardMode,
 } from '@/persistence/config-db';
 import type { DashboardLayoutItem } from '@/types/dashboard-config';
-import { buildConfig, serializeConfig } from './export-config';
+import { buildConfig, serializeConfig, type ModeSliceInput } from './export-config';
 import { applyImport, type AppliedImport } from './import-config';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import type { ColumnResolution } from './import-config';
@@ -44,31 +44,49 @@ async function readZoneLayout(
   }
 }
 
+async function readModeSlice(
+  datasetId: string,
+  mode: DashboardMode,
+): Promise<ModeSliceInput> {
+  const [widgets, pinnedEntry, kpiLayout, chartLayout] = await Promise.all([
+    configDb.widgets
+      .where('[datasetId+mode]')
+      .equals([datasetId, mode])
+      .toArray()
+      .catch(() => [] as WidgetConfig[]),
+    configDb.pinnedFilters.get(layoutKey(datasetId, mode)).catch(() => undefined),
+    readZoneLayout('kpi', datasetId, mode),
+    readZoneLayout('chart', datasetId, mode),
+  ]);
+  return {
+    widgets,
+    pinnedFilters: pinnedEntry?.columns ?? [],
+    layouts: { kpi: kpiLayout, chart: chartLayout },
+  };
+}
+
 /**
  * Build + serialize a dashboard config for the given dataset.
- * Caller is responsible for triggering the file download.
+ * Bundles BOTH modes (normal + compare) so the on-disk JSON is
+ * self-contained (D-020 follow-up).
  */
 export async function exportDashboard(params: {
   datasetId: string;
-  /** Active dashboard mode at export time (D-020). */
-  mode: DashboardMode;
   currentColumns: ColumnMeta[];
-  widgets: WidgetConfig[];
-  pinnedFilters: string[];
   columnOverrides: ColumnOverrides;
   valueGroupings: Record<string, ColumnTransform>;
 }): Promise<{ json: string; config: DashboardConfig }> {
-  const [kpiLayout, chartLayout] = await Promise.all([
-    readZoneLayout('kpi', params.datasetId, params.mode),
-    readZoneLayout('chart', params.datasetId, params.mode),
+  const [normal, compare, compareConfig] = await Promise.all([
+    readModeSlice(params.datasetId, 'normal'),
+    readModeSlice(params.datasetId, 'compare'),
+    configDb.compareConfigs.get(params.datasetId).catch(() => undefined),
   ]);
   const config = buildConfig({
     currentColumns: params.currentColumns,
-    widgets: params.widgets,
-    pinnedFilters: params.pinnedFilters,
+    modes: { normal, compare },
     columnOverrides: params.columnOverrides,
     valueGroupings: params.valueGroupings,
-    layouts: { kpi: kpiLayout, chart: chartLayout },
+    compareConfig: compareConfig ?? null,
   });
   return { json: serializeConfig(config), config };
 }
@@ -92,13 +110,14 @@ export function downloadJson(filename: string, json: string): void {
 }
 
 /**
- * Persist an `AppliedImport` result through Dexie. Fully replaces the
- * target dataset's widgets / pinned filters / overrides / groupings /
- * layouts — the UI is expected to reload stores after this resolves.
+ * Persist an `AppliedImport` result through Dexie. Replaces BOTH
+ * modes' widgets / pinned filters / layouts and the compare config.
+ * Column overrides + value groupings are dataset-scope (apply across
+ * modes equally). The UI is expected to reload its stores after this
+ * resolves.
  */
 export async function persistImport(
   targetDatasetId: string,
-  mode: DashboardMode,
   applied: AppliedImport,
 ): Promise<void> {
   await configDb.transaction(
@@ -110,31 +129,48 @@ export async function persistImport(
       configDb.valueGroupings,
       configDb.kpiLayouts,
       configDb.chartLayouts,
+      configDb.compareConfigs,
     ],
     async () => {
-      // Replace only the active mode's widgets — the other mode's data
-      // (D-020) stays untouched so import doesn't blast normal mode
-      // when the user is configuring compare, or vice versa.
-      const existing = await configDb.widgets
-        .where('[datasetId+mode]')
-        .equals([targetDatasetId, mode])
-        .primaryKeys();
-      if (existing.length > 0) {
-        await configDb.widgets.bulkDelete(existing);
+      for (const mode of ['normal', 'compare'] as const) {
+        const slice = applied.modes[mode];
+        // Drop any existing widgets for this (dataset, mode) pair so we
+        // don't merge stale ones with the imported set.
+        const existing = await configDb.widgets
+          .where('[datasetId+mode]')
+          .equals([targetDatasetId, mode])
+          .primaryKeys();
+        if (existing.length > 0) {
+          await configDb.widgets.bulkDelete(existing);
+        }
+        if (slice.widgets.length > 0) {
+          await configDb.widgets.bulkPut(
+            slice.widgets.map((w) => ({ ...w, mode })),
+          );
+        }
+        await configDb.pinnedFilters.put({
+          key: layoutKey(targetDatasetId, mode),
+          datasetId: targetDatasetId,
+          mode,
+          columns: slice.pinnedFilters,
+          updatedAt: Date.now(),
+        });
+        const now = Date.now();
+        await configDb.kpiLayouts.put({
+          key: layoutKey(targetDatasetId, mode),
+          datasetId: targetDatasetId,
+          mode,
+          layouts: JSON.stringify({ lg: slice.layouts.kpi }),
+          updatedAt: now,
+        });
+        await configDb.chartLayouts.put({
+          key: layoutKey(targetDatasetId, mode),
+          datasetId: targetDatasetId,
+          mode,
+          layouts: JSON.stringify({ lg: slice.layouts.chart }),
+          updatedAt: now,
+        });
       }
-      if (applied.widgets.length > 0) {
-        await configDb.widgets.bulkPut(
-          applied.widgets.map((w) => ({ ...w, mode })),
-        );
-      }
-
-      await configDb.pinnedFilters.put({
-        key: layoutKey(targetDatasetId, mode),
-        datasetId: targetDatasetId,
-        mode,
-        columns: applied.pinnedFilters,
-        updatedAt: Date.now(),
-      });
 
       // Column overrides and value groupings live at dataset scope
       // (not mode scope) because they describe the data's shape, not
@@ -151,21 +187,20 @@ export async function persistImport(
         updatedAt: Date.now(),
       });
 
-      const now = Date.now();
-      await configDb.kpiLayouts.put({
-        key: layoutKey(targetDatasetId, mode),
-        datasetId: targetDatasetId,
-        mode,
-        layouts: JSON.stringify({ lg: applied.layouts.kpi }),
-        updatedAt: now,
-      });
-      await configDb.chartLayouts.put({
-        key: layoutKey(targetDatasetId, mode),
-        datasetId: targetDatasetId,
-        mode,
-        layouts: JSON.stringify({ lg: applied.layouts.chart }),
-        updatedAt: now,
-      });
+      if (applied.compareConfig) {
+        await configDb.compareConfigs.put({
+          datasetId: targetDatasetId,
+          dateColumn: applied.compareConfig.dateColumn,
+          granularity: applied.compareConfig.granularity,
+          periodA: { ...applied.compareConfig.periodA },
+          periodB: { ...applied.compareConfig.periodB },
+          updatedAt: Date.now(),
+        });
+      } else {
+        // Keep compare-config consistent with the imported bundle —
+        // an export with no compareConfig should restore an empty one.
+        await configDb.compareConfigs.delete(targetDatasetId);
+      }
     },
   );
 }
@@ -175,11 +210,10 @@ export async function persistImport(
  */
 export async function performImport(
   targetDatasetId: string,
-  mode: DashboardMode,
   config: DashboardConfig,
   resolutions: ColumnResolution[],
 ): Promise<AppliedImport> {
   const applied = applyImport(config, resolutions, targetDatasetId);
-  await persistImport(targetDatasetId, mode, applied);
+  await persistImport(targetDatasetId, applied);
   return applied;
 }
