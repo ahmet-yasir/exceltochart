@@ -165,7 +165,8 @@ only ever live in compare-mode dashboards.
 **Awaiting `proceed`** to close Phase 9:
 
 1. `git checkout master && git merge --no-ff phase/09-comparison-mode`
-2. `git tag phase-09-complete`
+2. *(merge or fast-forward `polish/p9-followups` if not already in)*
+3. `git tag phase-09-complete`
 
 After merge, the natural follow-up is the pre-existing i18n
 completion phase. All three originally-deferred items
@@ -173,3 +174,123 @@ completion phase. All three originally-deferred items
 this branch.
 
 Do **not** merge before user types `proceed`.
+
+---
+
+## Polish: `polish/p9-followups` — 8 user-reported fixes
+
+Branch tip: `594108b`. Bug list came from a single user smoke pass
+after Phase 9 step 7. All eight items closed; branch is gate-green
+(tsc 0, vitest 236 / 236, eslint 0, build ok) and ready to merge
+ahead of the master Phase-9 merge.
+
+### Fixes landed
+
+1. **Re-import `UpgradeError: Not yet support for changing primary
+   key` (`12be6b7`).** v7 originally swapped the PK of layout /
+   pinned tables from `datasetId` to a synthetic `key`. IndexedDB
+   rejects keyPath changes on existing object stores so the v7
+   upgrade callback never even ran for v6 users — every Dexie touch
+   afterwards (including the import flow) surfaced the error
+   verbatim. Rolled v7 back to v6 PKs; moved the per-mode key
+   migration into the canonical Dexie pattern: v8 backs up to temp
+   stores, v9 drops, v10 recreates with the new PK + restores from
+   backup, v11 cleans the temp stores. Fresh installs jump straight
+   to v11 end-state (no callbacks). Added a boot-time recovery in
+   `main.tsx` that wipes Dexie if `open()` still fails (covers users
+   who hit the original-buggy v7 before the rollback).
+
+2. **Compare → Temizle freezes the dashboard (`ed57a6c`).** Three
+   compounding issues: (a) `useQueryResult`'s early-return paths
+   left `latestHash.current` pinned to the prior dispatchKey so a
+   late compare promise repainted stale data over the cleared
+   state; (b) `setData / setIsLoading / setError` fired
+   unconditionally even when values hadn't changed, causing a
+   widget render storm; (c) `clear()` left the worker's LRU full of
+   `compare:${dataset}:...` entries that `lruInvalidate` didn't
+   match. Reset `latestHash.current = null` on early returns;
+   wrapped each setter in a same-value bail; extended
+   `lruInvalidate` to evict the compare prefix and called
+   `invalidateCache` from `clear()`.
+
+3. **Data preview empty in compare mode + needs to split by period
+   (`ce022c0`).** The dashboard preview spec passes empty `metrics`
+   + empty `groupBy`; `buildCompareSql` was forcing it through the
+   aggregate path and returning a 2-row "GROUP BY __period__"
+   rowset. Added a preview branch that emits `SELECT *,
+   ${periodCase} AS __period__ FROM ... WHERE (period membership)
+   ORDER BY __period__, date` and honours the spec limit. The
+   DataTable already promotes `__period__` to the first column in
+   compare mode (Phase 9 step 4), so rows now group visually by
+   period A vs period B with no UI change. 5 new tests cover the
+   preview shape.
+
+4. **Compare-mode chart date format (`69551cb`).** DuckDB-WASM
+   returns DATE columns as JS `Date` instances. `pivotCompareRows`
+   was keying categories with `String(value)` which for Dates
+   emits `"Tue Jul 02 2024 00:00:00 GMT+0300"` — the chart-axis
+   formatters can't parse that and rendered the raw string on the
+   X axis. Convert Date instances to `YYYY-MM-DD` inside
+   `categoryKey` so `formatAxisLabel / formatBucketedDate` can
+   re-format them downstream.
+
+5. **Karşılaştırma Tablosu redesign (`a003aae`).** Per user
+   feedback, Δ-only columns aren't enough. Each side of the
+   winners / losers split now renders five columns:
+   `Kategori | <labelA> | <labelB> | Fark | %`. Period column
+   headers come from `compareMeta` so the table mirrors the
+   active selection. Compare-tables also no longer participate in
+   the chart 2-column RGL — they render in a dedicated full-width
+   vertical stack between the KPI zone and the chart RGL so both
+   side-by-side delta tables have room for the wider 5-col shape.
+
+6. **Mode-locked widget kinds with tooltip (`961183a`).** Pie was
+   always offered even though the A/B aggregate doesn't fit a
+   single-series pie; Karşılaştırma Tablosu only appeared in
+   compare mode (so users in normal mode never saw the kind
+   exists). Show every kind in both modes; mark mode-incompatible
+   ones disabled with a `title` tooltip + ARIA hint
+   (`compare.disabledInCompare` / `compare.disabledInNormal`).
+
+7. **Multi-mode dashboard JSON export (`594108b`, also covers
+   #1).** `DashboardConfig` bumped to v2: widgets / pinned filters
+   / layouts now nest under `modes: { normal, compare }`, and a
+   top-level `compareConfig` carries the period selection. Column
+   overrides + value groupings stay dataset-scope. v1 inputs are
+   accepted on import and migrated inline (legacy slice → modes.
+   normal, modes.compare empty, no compareConfig). The new
+   `apply.exportDashboard` reads both modes' Dexie state in
+   parallel; `persistImport` writes both modes inside one
+   transaction and restores the compareConfig (or deletes when
+   the bundle has none). 20 tests on this file (was 15) including
+   v1 → v2 migration and compareConfig remap coverage.
+
+8. **Excel export remains active-mode only.** Verified — already
+   the case via `useModeStore` + `useWidgetsStore.getState().widgets`
+   selection in `ExcelExportButton.tsx`. No code change needed.
+
+### Indirect resolutions
+
+- **#1 widget-reset on mode switch:** the v6 → buggy-v7 path was
+  silently making the `[datasetId+mode]` index unusable, so
+  `widgets-store.loadForDataset` returned `[]` and re-seeded
+  defaults. Fixing #4's schema migration restores the index, so
+  per-mode widget persistence is functional again. No separate
+  code change required beyond #4.
+
+### Gate at branch tip (`594108b`)
+
+- `tsc --noEmit`: 0 errors
+- `vitest run`: **236 / 236** (231 → 236, +5 across this branch:
+  pivot Date 1, compare-SQL preview 5, export-import remap 2,
+  -3 reorganised in the export-import rewrite)
+- `eslint`: 0 errors (also fixed a pre-existing baseline `Buffer`
+  no-undef in `tests/unit/build-export-workbook.test.ts` while
+  here)
+- `npm run build`: ok (~10s)
+
+### Out of scope (still deferred)
+
+- i18n full string sweep — own future phase per Phase-8 carry-over.
+  This polish branch added ~4 i18n keys (`compare.disabledIn*`,
+  `compare.table.diffCol`).

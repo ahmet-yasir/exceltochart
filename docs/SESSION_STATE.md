@@ -1,93 +1,96 @@
 # Session State
 
-**Updated:** 2026-04-29
-**Current branch:** `phase/09-comparison-mode` (tip `cd49de2` after follow-ups + report update)
+**Updated:** 2026-05-04
+**Current branch:** `polish/p9-followups` (tip `594108b`)
+**Parent branch:** `phase/09-comparison-mode` (tip `75e7f9d`, awaiting merge to master)
 **Master tip:** `c14b2fb` (post-polish — phase 8 + p8-followups merged)
 
 ## Phase status
 
 - **Phases 1 — 8:** ✅ all merged. Tags `phase-01-complete` … `phase-08-complete`.
 - **Polish: Phase 8 follow-ups:** ✅ merged (no tag — polish branch).
-- **Phase 9 — Comparison Mode:** ✅ **full scope shipped on branch, awaiting merge**
+- **Phase 9 — Comparison Mode:** ✅ shipped on `phase/09-comparison-mode`, awaiting merge.
+- **Polish: Phase 9 follow-ups:** ✅ **shipped on `polish/p9-followups`, awaiting merge.**
 
-## Phase 9 — shipped
+## Polish: `polish/p9-followups` — what landed (this session)
 
-See `docs/phases/09-report.md` for the full write-up. Recap:
+User reported 8 issues after Phase 9 shipped. All closed across 7
+focused commits. See `docs/phases/09-report.md` § "Polish:
+`polish/p9-followups`" for the full write-up.
 
-1. ✅ Mode-aware data model + sidebar toggle (`a833a43`)
-2. ✅ Compare config panel — explicit Period A vs B (`5add73a`)
-3. ✅ Compare SQL + worker RPC (`d498371`)
-4. ✅ Widget rendering — two series + KPI delta + table period col (`2181d7d`)
-5. ✅ Sparse-data inline hint (`412f72b`)
-6. ✅ Compare-mode export polish — period column on sheet 2 (`1eb7434`)
-7. ✅ Karşılaştırma Tablosu widget kind (`cd49de2`)
+| # | Commit | Issue |
+|---|---|---|
+| 4 | `12be6b7` | Re-import `UpgradeError: Not yet support for changing primary key` — rewrote v7 → v8/9/10/11 PK migration the canonical Dexie way + boot-time recovery wipe |
+| 6 | `ed57a6c` | Compare → Temizle freezes — invalidate `latestHash`, conditional setters, evict `compare:` cache prefix |
+| 5 | `ce022c0` | Data preview empty in compare — `buildCompareSql` preview branch (`SELECT *` + period tag) |
+| 2 | `69551cb` | Compare chart date format — pivot stringifies Date → ISO `YYYY-MM-DD` |
+| 7 | `a003aae` | Karşılaştırma Tablosu — 5 cols (Cat / A / B / Fark / %); full-width section above chart RGL |
+| 8 | `961183a` | Mode-locked widget kinds — disabled state + tooltip in QueryBuilderModal |
+| 1+3 | `594108b` | `CONFIG_VERSION = 2` bundles both modes + compareConfig in JSON export; Excel stays active-mode |
 
-## Gate at tip
+## Gate at tip (`594108b`)
 
-- `tsc`: 0 errors
-- `vitest`: **225 / 225** green (183 → 225, +42)
+- `tsc --noEmit`: 0 errors
+- `vitest run`: **236 / 236** (was 225 at Phase-9 tip, +11 net)
 - `eslint`: 0 errors
-- `build`: ok
-
-## Out of phase-9 scope (still deferred)
-
-- **i18n full sweep** — own future phase (carry-over from Phase 8).
+- `npm run build`: ok
 
 ## Next concrete action
 
-**Awaiting `proceed`** to merge Phase 9:
+**Awaiting `proceed`** to merge:
 
-1. `git checkout master && git merge --no-ff phase/09-comparison-mode`
-2. `git tag phase-09-complete`
+1. `git checkout phase/09-comparison-mode && git merge --ff-only polish/p9-followups`
+2. `git checkout master && git merge --no-ff phase/09-comparison-mode`
+3. `git tag phase-09-complete`
+
+After merge, the natural follow-up is the pre-existing i18n
+completion phase.
 
 ## Open future work
 
-- `polish/winners-losers-widget`
-- `polish/compare-export`
+- `polish/winners-losers-widget` — superseded by p9-followups #7 (Karşılaştırma Tablosu redesign)
+- `polish/compare-export` — superseded by p9-followups #1+#3
 - i18n completion phase
 - Operational verification (Lighthouse, 1M-row stress)
 
 ## Files touched this session
 
-### Step 1 (data model)
-- `src/persistence/config-db.ts` — v7 schema + upgrade
-- `src/store/mode-store.ts` (new)
-- `src/store/widgets-store.ts`, `src/store/pinned-filters-store.ts` —
-  mode-aware
-- `src/features/dashboard/use-persisted-layout.ts` — mode param
-- `src/features/save-load/apply.ts` — thread mode through
-- `src/components/ModeToggle.tsx` (new)
-- `src/types/widget.ts` — required `mode` field
-- `src/app/App.tsx`, `src/app/main.tsx` — wire toggle + boot
-- `tests/unit/mode-store.test.ts` (new, 5)
+### #4 (`12be6b7`)
+- `src/persistence/config-db.ts` — v7 PK rollback, v8/9/10/11 backup→drop→recreate→cleanup
+- `src/app/main.tsx` — boot-time `ensureConfigDbOpens` recovery wipe
 
-### Step 2 (config panel)
-- `src/features/compare/CompareConfigPanel.tsx` (new)
-- `src/features/compare/format-period.ts` (new)
-- `src/store/compare-config-store.ts` (new)
-- `src/persistence/config-db.ts` — `CompareConfigEntry` with
-  `periodA` / `periodB`
-- `src/workers/query.worker.ts` — `getDateColumnYearRange` RPC
-- i18n: `mode.panel.*`, `mode.month.*`, `mode.quarter.*`,
-  `mode.half.*`
-- `tests/unit/format-period.test.ts` (new, 6)
+### #6 (`ed57a6c`)
+- `src/hooks/useQueryResult.ts` — early-return latestHash invalidation + conditional setters
+- `src/store/compare-config-store.ts` — `clear()` invalidates worker cache
+- `src/workers/query.worker.ts` — `lruInvalidate` matches `compare:` prefix too
 
-### Step 3 (SQL + RPC)
-- `src/engine/build-compare-sql.ts` (new)
-- `src/engine/compare-bounds.ts` (new)
-- `src/workers/query.worker.ts` — `executeCompareQuery` RPC
-- `src/types/query.ts` — `QueryResult.compareMeta`
-- `tests/unit/compare-bounds.test.ts` (new, 9)
-- `tests/unit/build-compare-sql.test.ts` (new, 11)
+### #5 (`ce022c0`)
+- `src/engine/build-compare-sql.ts` — preview branch when no metrics + no groupBy
+- `tests/unit/build-compare-sql.test.ts` — 5 new preview tests
 
-### Step 4 (widget rendering)
-- `src/features/compare/pivot.ts` (new)
-- `src/hooks/useQueryResult.ts` — compare dispatch
-- `src/widgets/{BarChart,LineChart,KpiCard,PieChart,DataTable}.tsx`
-- i18n: `compare.pieUnsupported`
-- `tests/unit/compare-pivot.test.ts` (new, 8)
+### #2 (`69551cb`)
+- `src/features/compare/pivot.ts` — `categoryKey` ISO-stringifies Date
+- `tests/unit/compare-pivot.test.ts` — 1 new Date test
 
-### Docs
-- `docs/phases/09-plan.md` (existed; mid-phase note about UX
-  revision lives in this report)
-- `docs/phases/09-report.md` (new)
+### #7 (`a003aae`)
+- `src/widgets/CompareTableWidget.tsx` — 5-col layout with period labels from compareMeta
+- `src/features/dashboard/DashboardGrid.tsx` — split compare-tables into full-width stack
+- `src/i18n/locales/{tr,en}/common.json` — `compare.table.diffCol`
+
+### #8 (`961183a`)
+- `src/features/query-builder/QueryBuilderModal.tsx` — disabled state + title tooltip per mode
+- `src/i18n/locales/{tr,en}/common.json` — `compare.disabledInCompare`, `compare.disabledInNormal`
+
+### #1+#3 (`594108b`)
+- `src/types/dashboard-config.ts` — v2 shape (`modes`, `compareConfig`, `LegacyDashboardConfigV1`)
+- `src/features/save-load/export-config.ts` — both-modes builder + compareConfig serialization
+- `src/features/save-load/import-config.ts` — v1 → v2 inline migration; per-mode applyImport
+- `src/features/save-load/apply.ts` — exportDashboard reads both modes; persistImport writes both
+- `src/features/save-load/SaveLoadButtons.tsx` — drops per-mode reads (apply now handles)
+- `src/features/save-load/ImportReviewModal.tsx` — performImport signature lost mode arg
+- `tests/unit/export-import-config.test.ts` — rewritten for new shape (15 → 20 tests)
+- `tests/unit/build-export-workbook.test.ts` — Buffer import (eslint baseline cleanup)
+
+### Docs (this commit)
+- `docs/phases/09-report.md` — appended polish section
+- `docs/SESSION_STATE.md` — this file
