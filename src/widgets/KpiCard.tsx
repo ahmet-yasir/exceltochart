@@ -1,5 +1,6 @@
 import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
+import { summarizeCompareKpi } from '@/features/compare/pivot';
 import { WidgetContainer } from './WidgetContainer';
 
 type KpiCardProps = {
@@ -18,6 +19,11 @@ type KpiCardProps = {
 /**
  * Single-metric display: big number with optional label.
  * Expects the query to return exactly one row with one metric.
+ *
+ * Compare mode (D-020): renders period A's value as the headline plus
+ * a delta line ("Δ +200 · +25% vs Mart 2024"). Up/down arrow + green/red
+ * coloring follows the delta sign; magnitude only suppresses % when
+ * period B is zero.
  */
 export function KpiCard({
   title,
@@ -28,10 +34,38 @@ export function KpiCard({
   note,
 }: KpiCardProps): JSX.Element {
   const { data, isLoading, error } = useQueryResult(spec);
-
   const metricAlias = spec.metrics[0]?.alias ?? 'value';
+  const compare = data?.compareMeta;
+
+  const compareSummary = compare
+    ? summarizeCompareKpi(data!.rows, metricAlias)
+    : null;
+
   const raw = data?.rows[0]?.[metricAlias];
-  const value = typeof raw === 'number' ? raw : Number(raw);
+  const fallbackValue = typeof raw === 'number' ? raw : Number(raw);
+
+  const headline = compareSummary
+    ? compareSummary.valueA
+    : Number.isFinite(fallbackValue)
+      ? fallbackValue
+      : null;
+
+  const deltaColor =
+    compareSummary?.delta == null
+      ? 'var(--color-muted)'
+      : compareSummary.delta > 0
+        ? 'var(--color-success, #16a34a)'
+        : compareSummary.delta < 0
+          ? 'var(--color-danger)'
+          : 'var(--color-muted)';
+  const arrow =
+    compareSummary?.delta == null
+      ? ''
+      : compareSummary.delta > 0
+        ? '▲'
+        : compareSummary.delta < 0
+          ? '▼'
+          : '·';
 
   return (
     <WidgetContainer
@@ -49,8 +83,35 @@ export function KpiCard({
               className="text-3xl font-bold tabular-nums"
               style={{ color: 'var(--color-fg)' }}
             >
-              {Number.isFinite(value) ? format(value) : '—'}
+              {headline != null && Number.isFinite(headline)
+                ? format(headline)
+                : '—'}
             </span>
+            {compare && compareSummary && (
+              <div className="flex flex-col items-center gap-0.5 mt-1">
+                <span
+                  className="text-sm font-semibold tabular-nums"
+                  style={{ color: deltaColor }}
+                >
+                  {arrow}{' '}
+                  {compareSummary.delta == null
+                    ? '—'
+                    : `${compareSummary.delta >= 0 ? '+' : ''}${format(
+                        compareSummary.delta,
+                      )}`}
+                  {compareSummary.percent != null &&
+                    `  ·  ${compareSummary.percent >= 0 ? '+' : ''}${(
+                      compareSummary.percent * 100
+                    ).toFixed(1)}%`}
+                </span>
+                <span
+                  className="text-[10px]"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  {compare.labelA} vs {compare.labelB}
+                </span>
+              </div>
+            )}
           </>
         ) : (
           <span

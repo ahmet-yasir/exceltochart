@@ -19,6 +19,7 @@ describe('buildSpec', () => {
     const widget: WidgetConfig = {
       id: 'w1',
       datasetId,
+      mode: 'normal',
       kind: 'kpi',
       title: 'Total revenue',
       metric: { column: 'revenue', aggregation: 'sum' },
@@ -40,6 +41,7 @@ describe('buildSpec', () => {
     const widget: WidgetConfig = {
       id: 'w2',
       datasetId,
+      mode: 'normal',
       kind: 'bar',
       title: 'Revenue by city',
       groupBy: 'city',
@@ -59,6 +61,7 @@ describe('buildSpec', () => {
     const widget: WidgetConfig = {
       id: 'w3',
       datasetId,
+      mode: 'normal',
       kind: 'line',
       title: 'Top 25',
       groupBy: 'city',
@@ -73,6 +76,7 @@ describe('buildSpec', () => {
     const widget: WidgetConfig = {
       id: 'w4',
       datasetId,
+      mode: 'normal',
       kind: 'pie',
       title: 'Missing group',
       metric: { column: 'revenue', aggregation: 'sum' },

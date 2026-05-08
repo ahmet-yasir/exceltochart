@@ -1,22 +1,29 @@
 import { create } from 'zustand';
-import { configDb } from '@/persistence/config-db';
+import { configDb, type DashboardMode } from '@/persistence/config-db';
 import type { WidgetConfig } from '@/types/widget';
 import type { ColumnMeta } from '@/types/dataset';
 
 type WidgetsState = {
-  /** Widgets belonging to the currently-loaded dataset. */
+  /** Widgets belonging to the currently-loaded (dataset, mode) pair. */
   widgets: WidgetConfig[];
   /** Which dataset `widgets` corresponds to (null until first load). */
   datasetId: string | null;
-  /** True once `loadForDataset` finishes for the current dataset. */
+  /** Which mode `widgets` corresponds to (null until first load). */
+  mode: DashboardMode | null;
+  /** True once `loadForDataset` finishes for the current (dataset, mode). */
   loaded: boolean;
 
   /**
-   * Switch to a dataset and populate `widgets` from IndexedDB.
-   * Seeds the default dashboard (2 KPI + 3 charts) on first load of
-   * a dataset that has no persisted widgets.
+   * Switch to a (dataset, mode) pair and populate `widgets` from
+   * IndexedDB. Seeds the default dashboard on first load of a
+   * normal-mode dataset that has no persisted widgets — compare-mode
+   * starts empty so the user picks a date column first (D-020).
    */
-  loadForDataset: (id: string, columns: ColumnMeta[]) => Promise<void>;
+  loadForDataset: (
+    id: string,
+    columns: ColumnMeta[],
+    mode: DashboardMode,
+  ) => Promise<void>;
   addWidget: (cfg: WidgetConfig) => Promise<void>;
   updateWidget: (id: string, patch: Partial<WidgetConfig>) => Promise<void>;
   removeWidget: (id: string) => Promise<void>;
@@ -62,6 +69,7 @@ function migrateLegacyKinds(
 export function buildDefaultWidgets(
   datasetId: string,
   columns: ColumnMeta[],
+  mode: DashboardMode = 'normal',
 ): WidgetConfig[] {
   const first = columns[0];
   const second = columns[1] ?? columns[0];
@@ -74,6 +82,7 @@ export function buildDefaultWidgets(
     {
       id: genId('kpi'),
       datasetId,
+      mode,
       kind: 'kpi',
       title: `Unique ${groupCol}`,
       metric: { column: groupCol, aggregation: 'count_distinct' },
@@ -81,6 +90,7 @@ export function buildDefaultWidgets(
     {
       id: genId('bar'),
       datasetId,
+      mode,
       kind: 'bar',
       title: `Top ${groupCol} (Bar)`,
       groupBy: groupCol,
@@ -90,6 +100,7 @@ export function buildDefaultWidgets(
     {
       id: genId('line'),
       datasetId,
+      mode,
       kind: 'line',
       title: `Top ${groupCol} (Line)`,
       groupBy: groupCol,
@@ -99,6 +110,7 @@ export function buildDefaultWidgets(
     {
       id: genId('pie'),
       datasetId,
+      mode,
       kind: 'pie',
       title: `${groupCol} Distribution`,
       groupBy: groupCol,
@@ -111,13 +123,17 @@ export function buildDefaultWidgets(
 export const useWidgetsStore = create<WidgetsState>((set, get) => ({
   widgets: [],
   datasetId: null,
+  mode: null,
   loaded: false,
 
-  loadForDataset: async (id, columns) => {
-    set({ loaded: false, datasetId: id, widgets: [] });
+  loadForDataset: async (id, columns, mode) => {
+    set({ loaded: false, datasetId: id, mode, widgets: [] });
     let existing: WidgetConfig[] = [];
     try {
-      existing = await configDb.widgets.where('datasetId').equals(id).toArray();
+      existing = await configDb.widgets
+        .where('[datasetId+mode]')
+        .equals([id, mode])
+        .toArray();
     } catch {
       existing = [];
     }
@@ -131,13 +147,16 @@ export const useWidgetsStore = create<WidgetsState>((set, get) => ({
           // Non-fatal: in-memory migration is still applied.
         }
       }
-      // Guard against switching datasets mid-await.
-      if (get().datasetId !== id) return;
+      // Guard against switching datasets / modes mid-await.
+      if (get().datasetId !== id || get().mode !== mode) return;
       set({ widgets: migrated.all, loaded: true });
       return;
     }
 
-    const defaults = buildDefaultWidgets(id, columns);
+    // Compare mode starts empty — the user configures the date column +
+    // granularity before adding widgets (D-020 §Step 2).
+    const defaults =
+      mode === 'normal' ? buildDefaultWidgets(id, columns, mode) : [];
     if (defaults.length > 0) {
       try {
         await configDb.widgets.bulkPut(defaults);
@@ -145,7 +164,7 @@ export const useWidgetsStore = create<WidgetsState>((set, get) => ({
         // Non-fatal: fall back to in-memory defaults.
       }
     }
-    if (get().datasetId !== id) return;
+    if (get().datasetId !== id || get().mode !== mode) return;
     set({ widgets: defaults, loaded: true });
   },
 
@@ -182,5 +201,6 @@ export const useWidgetsStore = create<WidgetsState>((set, get) => ({
     set({ widgets: get().widgets.filter((w) => w.id !== id) });
   },
 
-  clear: () => set({ widgets: [], datasetId: null, loaded: false }),
+  clear: () =>
+    set({ widgets: [], datasetId: null, mode: null, loaded: false }),
 }));

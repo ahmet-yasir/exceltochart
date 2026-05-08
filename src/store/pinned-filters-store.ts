@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { configDb } from '@/persistence/config-db';
+import {
+  configDb,
+  layoutKey,
+  type DashboardMode,
+} from '@/persistence/config-db';
 import type { FilterExpression, FilterOperator } from '@/types/query';
 
 /**
@@ -19,11 +23,13 @@ export type SlotDraft = {
 };
 
 type PinnedFiltersState = {
-  /** Ordered list of pinned column names for the active dataset. */
+  /** Ordered list of pinned column names for the active (dataset, mode). */
   columns: string[];
   /** Which dataset `columns`/`drafts` correspond to (null until first load). */
   datasetId: string | null;
-  /** True once `loadForDataset` finishes for the current dataset. */
+  /** Which mode the loaded `columns` belong to (D-020). */
+  mode: DashboardMode | null;
+  /** True once `loadForDataset` finishes for the current (dataset, mode). */
   loaded: boolean;
   /**
    * Per-column draft state, keyed by column name. `null` draft means "this
@@ -35,6 +41,7 @@ type PinnedFiltersState = {
   /** Hydrate `columns` from IndexedDB and seed `drafts` from committed filters. */
   loadForDataset: (
     id: string,
+    mode: DashboardMode,
     initialDrafts: Record<string, SlotDraft | null>,
   ) => Promise<void>;
 
@@ -54,29 +61,39 @@ type PinnedFiltersState = {
 export const usePinnedFiltersStore = create<PinnedFiltersState>((set, get) => ({
   columns: [],
   datasetId: null,
+  mode: null,
   loaded: false,
   drafts: {},
 
-  loadForDataset: async (id, initialDrafts) => {
-    set({ loaded: false, datasetId: id, columns: [], drafts: initialDrafts });
+  loadForDataset: async (id, mode, initialDrafts) => {
+    set({
+      loaded: false,
+      datasetId: id,
+      mode,
+      columns: [],
+      drafts: initialDrafts,
+    });
     let entry: { columns: string[] } | undefined;
     try {
-      entry = await configDb.pinnedFilters.get(id);
+      entry = await configDb.pinnedFilters.get(layoutKey(id, mode));
     } catch {
       entry = undefined;
     }
-    // Guard against switching datasets mid-await.
-    if (get().datasetId !== id) return;
+    // Guard against switching datasets / modes mid-await.
+    if (get().datasetId !== id || get().mode !== mode) return;
     set({ columns: entry?.columns ?? [], loaded: true });
   },
 
   setColumns: async (next) => {
     const id = get().datasetId;
-    if (!id) return;
+    const mode = get().mode;
+    if (!id || !mode) return;
     set({ columns: next });
     try {
       await configDb.pinnedFilters.put({
+        key: layoutKey(id, mode),
         datasetId: id,
+        mode,
         columns: next,
         updatedAt: Date.now(),
       });
@@ -91,7 +108,13 @@ export const usePinnedFiltersStore = create<PinnedFiltersState>((set, get) => ({
   resetDrafts: (initial) => set({ drafts: initial }),
 
   clear: () =>
-    set({ columns: [], datasetId: null, loaded: false, drafts: {} }),
+    set({
+      columns: [],
+      datasetId: null,
+      mode: null,
+      loaded: false,
+      drafts: {},
+    }),
 }));
 
 /**

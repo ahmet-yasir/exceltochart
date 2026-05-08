@@ -21,6 +21,11 @@ import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DevPanel } from '@/components/DevPanel';
+import { useModeStore } from '@/store/mode-store';
+import { ModeToggle } from '@/components/ModeToggle';
+import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
+import { formatPeriod } from '@/features/compare/format-period';
+import { useCompareConfigStore } from '@/store/compare-config-store';
 import { DataTable } from '@/widgets/DataTable';
 import { configDb } from '@/persistence/config-db';
 import type { QuerySpec } from '@/types/query';
@@ -40,26 +45,36 @@ export function App(): JSX.Element {
 
   const widgets = useWidgetsStore((s) => s.widgets);
   const widgetsDatasetId = useWidgetsStore((s) => s.datasetId);
+  const widgetsMode = useWidgetsStore((s) => s.mode);
   const loadForDataset = useWidgetsStore((s) => s.loadForDataset);
   const addWidget = useWidgetsStore((s) => s.addWidget);
   const removeWidget = useWidgetsStore((s) => s.removeWidget);
   const clearWidgets = useWidgetsStore((s) => s.clear);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
+  const mode = useModeStore((s) => s.mode);
+  const compareConfig = useCompareConfigStore((s) => s.config);
 
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
 
   const [builderOpen, setBuilderOpen] = useState(false);
 
-  // Load / seed widgets when the active dataset changes.
+  // Load / seed widgets when the active (dataset, mode) changes.
   useEffect(() => {
     if (!activeEntry) {
       clearWidgets();
       return;
     }
-    if (widgetsDatasetId !== activeEntry.id) {
-      void loadForDataset(activeEntry.id, activeEntry.columns);
+    if (widgetsDatasetId !== activeEntry.id || widgetsMode !== mode) {
+      void loadForDataset(activeEntry.id, activeEntry.columns, mode);
     }
-  }, [activeEntry, widgetsDatasetId, loadForDataset, clearWidgets]);
+  }, [
+    activeEntry,
+    widgetsDatasetId,
+    widgetsMode,
+    mode,
+    loadForDataset,
+    clearWidgets,
+  ]);
 
   // Prime value groupings from Dexie once per active dataset so charts
   // render with mapped labels even before the user opens the editor.
@@ -165,6 +180,15 @@ export function App(): JSX.Element {
               style={{ borderColor: 'var(--color-border)' }}
             />
 
+            <SidebarSection title={t('mode.label')}>
+              <ModeToggle />
+            </SidebarSection>
+
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: 'var(--color-border)' }}
+            />
+
             <SidebarSection title={t('sidebar.section.widget')}>
               <button
                 type="button"
@@ -254,6 +278,55 @@ export function App(): JSX.Element {
             exceltocharts
           </h1>
         </header>
+
+        {/* Compare-mode banner + config panel (D-020). Banner shows the
+            active comparison labels once configured ("Mart 2025 vs Mart
+            2024"); the panel below it lets the user pick / change them. */}
+        {mode === 'compare' && activeEntry && (
+          <>
+            <div
+              role="status"
+              className="mb-3 px-3 py-2 rounded text-xs flex items-center gap-2 flex-wrap"
+              style={{
+                background:
+                  'color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))',
+                border: '1px solid var(--color-accent)',
+                color: 'var(--color-fg)',
+              }}
+            >
+              {compareConfig ? (
+                <>
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded font-semibold"
+                    style={{ background: 'var(--color-accent)', color: '#fff' }}
+                  >
+                    {formatPeriod(t, compareConfig.granularity, compareConfig.periodA)}
+                  </span>
+                  <span style={{ color: 'var(--color-muted)' }}>vs</span>
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded font-semibold"
+                    style={{
+                      background:
+                        'color-mix(in srgb, #d97706 80%, var(--color-bg))',
+                      color: '#fff',
+                    }}
+                  >
+                    {formatPeriod(t, compareConfig.granularity, compareConfig.periodB)}
+                  </span>
+                  <span
+                    className="text-[10px]"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    · {compareConfig.dateColumn}
+                  </span>
+                </>
+              ) : (
+                t('mode.compareBanner')
+              )}
+            </div>
+            <CompareConfigPanel />
+          </>
+        )}
 
         {/* Widget dashboard */}
         {activeEntry && tableSpec ? (

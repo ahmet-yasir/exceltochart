@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { Buffer } from 'node:buffer';
 import ExcelJS from 'exceljs';
 import { buildExportWorkbook } from '@/engine/build-export-workbook';
 import type { QuerySpec, WidgetExportSpec } from '@/types/query';

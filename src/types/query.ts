@@ -114,6 +114,19 @@ export type QueryResult = {
   rows: QueryResultRow[];
   rowCount: number;
   durationMs: number;
+  /**
+   * Compare-mode metadata. Present iff the worker ran a compare-mode
+   * query (D-020). Each row in `rows` carries a `__period__` field
+   * with value `'A'` or `'B'`; the labels here are user-facing
+   * (e.g. "Mart 2025") so widgets can render legends without
+   * re-deriving them.
+   */
+  compareMeta?: {
+    labelA: string;
+    labelB: string;
+    /** Date column the comparison is anchored to. */
+    dateColumn: string;
+  };
 };
 
 /** Single distinct-value entry with its observed frequency. */
@@ -191,6 +204,23 @@ export type WidgetExportSpec = {
   groupByColumn: string;
   /** SQL type of the group-by column, used for date formatting. */
   groupByColumnSqlType?: string;
+  /**
+   * When set, the export pipeline runs the spec through
+   * {@link buildCompareSql} instead of the normal builder so the
+   * exported sheet matches what the user sees in compare mode (D-020).
+   * `labels` are the localized period strings — they replace the raw
+   * 'A' / 'B' tags in the rendered "Dönem" column.
+   */
+  compare?: {
+    config: {
+      dateColumn: string;
+      granularity: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+      periodA: { year: number; sub?: number };
+      periodB: { year: number; sub?: number };
+    };
+    labelA: string;
+    labelB: string;
+  };
 };
 
 /** A snapshotted ECharts widget, packaged for sheet-3 image embed. */

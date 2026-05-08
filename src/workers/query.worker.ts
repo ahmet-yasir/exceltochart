@@ -34,6 +34,7 @@ import type {
   ExportRowCountResult,
   ExportFilteredRowsResult,
 } from '@/types/query';
+import type { CompareConfigEntry } from '@/persistence/config-db';
 import { hashSpec } from '@/engine/spec-hash';
 import { runProfileWithConnection, type ColumnProfile } from '@/engine/profiler';
 import { buildDistinctValuesSql } from '@/engine/distinct-values';
@@ -41,6 +42,7 @@ import { buildOverrideExpr } from '@/engine/column-overrides';
 import { escId } from '@/engine/sql-utils';
 import { buildExportSql, buildExportCountSql } from '@/engine/export-sql';
 import { buildSql } from '@/engine/build-sql';
+import { buildCompareSql } from '@/engine/build-compare-sql';
 import {
   buildExportWorkbook,
   type WidgetExportData,
@@ -487,10 +489,19 @@ function lruSet(key: string, val: QueryResult): void {
   }
 }
 
-/** Invalidate all cache entries for a given dataset. */
+/**
+ * Invalidate all cache entries for a given dataset. Matches both the
+ * normal-mode key shape (`${source}:${hash}`) and the compare-mode
+ * shape (`compare:${source}:...`); callers that clear the compare
+ * config rely on the latter (D-020 follow-up).
+ */
 function lruInvalidate(source: string): void {
+  const normalPrefix = source + ':';
+  const comparePrefix = 'compare:' + source + ':';
   for (const [key] of queryCache) {
-    if (key.startsWith(source + ':')) queryCache.delete(key);
+    if (key.startsWith(normalPrefix) || key.startsWith(comparePrefix)) {
+      queryCache.delete(key);
+    }
   }
 }
 
@@ -584,6 +595,27 @@ export type QueryWorkerApi = {
    * Cheap to call — reads from the in-worker counters.
    */
   getMetrics(): Promise<WorkerMetrics>;
+  /**
+   * Min / max year of `dateColumn` in `datasetId`. Used by the
+   * compare-mode config UI to populate year dropdowns (D-020).
+   * Returns `null` when the column has no non-null values.
+   */
+  getDateColumnYearRange(
+    datasetId: string,
+    dateColumn: string,
+  ): Promise<{ min: number; max: number } | null>;
+  /**
+   * Compare-mode counterpart of {@link executeQuery}. Same spec, but
+   * the underlying SQL filters to the union of `config.periodA` and
+   * `config.periodB` and tags every row with `__period__: 'A' | 'B'`
+   * (D-020). The returned {@link QueryResult} carries `compareMeta`
+   * with the localized labels the widget should render.
+   */
+  executeCompareQuery(
+    spec: QuerySpec,
+    config: CompareConfigEntry,
+    labels: { labelA: string; labelB: string },
+  ): Promise<QueryResult>;
 };
 
 /** Snapshot of the worker's per-session counters (D-029). */
@@ -799,10 +831,36 @@ const api: QueryWorkerApi = {
 
     // Sheet 2 — per-widget aggregated data. Reuses the worker's cached
     // query path so a chart that's already on screen is a free hit.
+    // When the widget carries a `compare` block (D-020), route through
+    // buildCompareSql so the exported sheet matches the on-screen
+    // two-period rendering.
     const widgetData: WidgetExportData[] = [];
     for (const w of req.widgets ?? []) {
-      const qr = await executeQueryInner(h, w.spec);
-      widgetData.push({ widget: w, rows: qr.rows });
+      if (w.compare) {
+        const sql = buildCompareSql({
+          spec: w.spec,
+          config: {
+            datasetId: w.spec.source,
+            dateColumn: w.compare.config.dateColumn,
+            granularity: w.compare.config.granularity,
+            periodA: w.compare.config.periodA,
+            periodB: w.compare.config.periodB,
+            updatedAt: 0,
+          },
+        });
+        const result = await h.conn.query(sql);
+        const rows = result.toArray().map((row) => {
+          const json = row.toJSON() as Record<string, unknown>;
+          for (const k of Object.keys(json)) {
+            if (typeof json[k] === 'bigint') json[k] = Number(json[k]);
+          }
+          return json;
+        });
+        widgetData.push({ widget: w, rows });
+      } else {
+        const qr = await executeQueryInner(h, w.spec);
+        widgetData.push({ widget: w, rows: qr.rows });
+      }
     }
 
     const buffer = await buildExportWorkbook({
@@ -821,6 +879,58 @@ const api: QueryWorkerApi = {
       durations: [...metrics.durations],
       cacheSize: queryCache.size,
     };
+  },
+
+  async getDateColumnYearRange(datasetId, dateColumn) {
+    const h = await ensureDuckDb();
+    const sql = `SELECT MIN(EXTRACT(YEAR FROM ${escId(dateColumn)})) AS min_y, MAX(EXTRACT(YEAR FROM ${escId(dateColumn)})) AS max_y FROM ${escId(datasetId)} WHERE ${escId(dateColumn)} IS NOT NULL`;
+    const result = await h.conn.query(sql);
+    const row = result.toArray()[0]?.toJSON() as
+      | { min_y: unknown; max_y: unknown }
+      | undefined;
+    if (!row) return null;
+    const min = typeof row.min_y === 'bigint' ? Number(row.min_y) : Number(row.min_y);
+    const max = typeof row.max_y === 'bigint' ? Number(row.max_y) : Number(row.max_y);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+    return { min, max };
+  },
+
+  async executeCompareQuery(spec, config, labels) {
+    const h = await ensureDuckDb();
+    // Cache key prefix `compare:` keeps these results separate from
+    // the normal-mode cache so the same spec can coexist in both
+    // modes without collision (D-020).
+    const cacheKey = `compare:${spec.source}:${hashSpec(spec)}:${config.periodA.year}-${config.periodA.sub ?? 0}:${config.periodB.year}-${config.periodB.sub ?? 0}:${config.granularity}:${config.dateColumn}`;
+    const cached = lruGet(cacheKey);
+    if (cached) return cached;
+
+    const sql = buildCompareSql({ spec, config });
+    const t0 = performance.now();
+    const result = await h.conn.query(sql);
+    const durationMs = Math.round(performance.now() - t0);
+    recordDuration(durationMs);
+
+    const rows: QueryResultRow[] = result.toArray().map((row) => {
+      const json = row.toJSON() as Record<string, unknown>;
+      for (const k of Object.keys(json)) {
+        if (typeof json[k] === 'bigint') json[k] = Number(json[k]);
+      }
+      return json;
+    });
+
+    const qr: QueryResult = {
+      specHash: hashSpec(spec),
+      rows,
+      rowCount: rows.length,
+      durationMs,
+      compareMeta: {
+        labelA: labels.labelA,
+        labelB: labels.labelB,
+        dateColumn: config.dateColumn,
+      },
+    };
+    lruSet(cacheKey, qr);
+    return qr;
   },
 };
 

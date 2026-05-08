@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useTableVisibilityStore } from '@/store/table-vis-store';
+import { useModeStore } from '@/store/mode-store';
+import { useCompareConfigStore } from '@/store/compare-config-store';
 import { getQueryWorker } from '@/engine/worker-client';
 import { buildSpec, AGGREGATION_LABELS } from '@/engine/widget-spec';
+import { formatPeriod } from '@/features/compare/format-period';
 import { listCharts } from './chart-registry';
 import type {
   ChartImage,
@@ -11,6 +15,8 @@ import type {
   WidgetExportSpec,
 } from '@/types/query';
 import type { WidgetConfig, WidgetKind } from '@/types/widget';
+import type { CompareConfigEntry } from '@/persistence/config-db';
+import type { TFunction } from 'i18next';
 
 /**
  * Excel export trigger. Two visual variants:
@@ -37,9 +43,12 @@ export function ExcelExportButton({
 }: {
   variant?: Variant;
 }): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const filters = useDatasetStore((s) => s.filters);
+  const mode = useModeStore((s) => s.mode);
+  const compareConfig = useCompareConfigStore((s) => s.config);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,7 +90,13 @@ export function ExcelExportButton({
       }
 
       const visibleColumns = pickVisibleColumns(activeId, entry.columns.map((c) => c.name));
-      const widgetSpecs = buildWidgetExportSpecs(activeId);
+      const compareForExport =
+        mode === 'compare' && compareConfig ? compareConfig : null;
+      const widgetSpecs = buildWidgetExportSpecs(
+        activeId,
+        compareForExport,
+        t,
+      );
       const chartImages = snapshotChartImages();
 
       const req: ExportRequest = {
@@ -169,7 +184,11 @@ function pickVisibleColumns(datasetId: string, all: string[]): string[] {
  * the worker uses for sheet 2. KPI widgets are skipped — they have no
  * group-by and don't belong on the chart-data sheet.
  */
-function buildWidgetExportSpecs(datasetId: string): WidgetExportSpec[] {
+function buildWidgetExportSpecs(
+  datasetId: string,
+  compareConfig: CompareConfigEntry | null,
+  t: TFunction,
+): WidgetExportSpec[] {
   const widgetsState = useWidgetsStore.getState();
   if (widgetsState.datasetId !== datasetId) return [];
 
@@ -198,6 +217,18 @@ function buildWidgetExportSpecs(datasetId: string): WidgetExportSpec[] {
       groupByColumn: w.groupBy,
     };
     if (groupByColumnSqlType) item.groupByColumnSqlType = groupByColumnSqlType;
+    if (compareConfig) {
+      item.compare = {
+        config: {
+          dateColumn: compareConfig.dateColumn,
+          granularity: compareConfig.granularity,
+          periodA: compareConfig.periodA,
+          periodB: compareConfig.periodB,
+        },
+        labelA: formatPeriod(t, compareConfig.granularity, compareConfig.periodA),
+        labelB: formatPeriod(t, compareConfig.granularity, compareConfig.periodB),
+      };
+    }
     out.push(item);
   }
   return out;

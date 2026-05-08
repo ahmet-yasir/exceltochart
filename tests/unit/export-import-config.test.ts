@@ -21,6 +21,7 @@ const col = (name: string, sqlType: string = 'VARCHAR'): ColumnMeta => ({
 const widget = (over: Partial<WidgetConfig> = {}): WidgetConfig => ({
   id: 'w1',
   datasetId: 'source-ds',
+  mode: 'normal',
   kind: 'bar',
   title: 'By Region',
   groupBy: 'region',
@@ -29,10 +30,23 @@ const widget = (over: Partial<WidgetConfig> = {}): WidgetConfig => ({
 });
 
 function baseConfig(over: Partial<DashboardConfig> = {}): DashboardConfig {
-  return buildConfig({
+  const built = buildConfig({
     currentColumns: [col('region'), col('revenue', 'DOUBLE'), col('year', 'BIGINT')],
-    widgets: [widget()],
-    pinnedFilters: ['region'],
+    modes: {
+      normal: {
+        widgets: [widget()],
+        pinnedFilters: ['region'],
+        layouts: {
+          kpi: [],
+          chart: [{ i: 'w1', x: 0, y: 0, w: 4, h: 3 }],
+        },
+      },
+      compare: {
+        widgets: [],
+        pinnedFilters: [],
+        layouts: { kpi: [], chart: [] },
+      },
+    },
     columnOverrides: { year: { type: 'text' } },
     valueGroupings: {
       region: {
@@ -42,20 +56,18 @@ function baseConfig(over: Partial<DashboardConfig> = {}): DashboardConfig {
         fallback: 'as_is',
       },
     },
-    layouts: {
-      kpi: [],
-      chart: [{ i: 'w1', x: 0, y: 0, w: 4, h: 3 }],
-    },
-    ...over,
+    compareConfig: null,
   });
+  return { ...built, ...over };
 }
 
 describe('buildConfig / serializeConfig', () => {
   it('produces a versioned DTO with cloned arrays', () => {
     const c = baseConfig();
     expect(c.version).toBe(CONFIG_VERSION);
-    expect(c.widgets).toHaveLength(1);
-    expect(c.widgets[0]!.datasetId).toBe('__EXPORTED__');
+    expect(c.modes.normal.widgets).toHaveLength(1);
+    expect(c.modes.normal.widgets[0]!.datasetId).toBe('__EXPORTED__');
+    expect(c.modes.compare.widgets).toHaveLength(0);
   });
 
   it('serializes to parseable JSON', () => {
@@ -68,6 +80,35 @@ describe('buildConfig / serializeConfig', () => {
   it('exportedAt is a valid ISO string', () => {
     const c = baseConfig();
     expect(Number.isNaN(Date.parse(c.exportedAt))).toBe(false);
+  });
+
+  it('serializes a saved compareConfig when supplied', () => {
+    const c = buildConfig({
+      currentColumns: [col('order_date', 'DATE')],
+      modes: {
+        normal: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+        compare: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+      },
+      columnOverrides: {},
+      valueGroupings: {},
+      compareConfig: {
+        datasetId: 'source-ds',
+        dateColumn: 'order_date',
+        granularity: 'monthly',
+        periodA: { year: 2025, sub: 3 },
+        periodB: { year: 2024, sub: 3 },
+        updatedAt: 12345,
+      },
+    });
+    expect(c.compareConfig).toMatchObject({
+      dateColumn: 'order_date',
+      granularity: 'monthly',
+      periodA: { year: 2025, sub: 3 },
+      periodB: { year: 2024, sub: 3 },
+    });
+    // datasetId + updatedAt are intentionally stripped — they're rebound on import.
+    expect(c.compareConfig as unknown as Record<string, unknown>).not.toHaveProperty('datasetId');
+    expect(c.compareConfig as unknown as Record<string, unknown>).not.toHaveProperty('updatedAt');
   });
 });
 
@@ -93,11 +134,30 @@ describe('parseConfig', () => {
     expect(() => parseConfig(JSON.stringify(broken))).toThrow(/Desteklenmeyen/);
   });
 
-  it('rejects missing required fields', () => {
+  it('rejects v2 missing required fields', () => {
     const c = baseConfig();
-    const { widgets: _, ...rest } = c;
-    void _;
+    const { modes: _drop, ...rest } = c;
+    void _drop;
     expect(() => parseConfig(JSON.stringify(rest))).toThrow(/eksik alan/);
+  });
+
+  it('migrates a v1 (legacy single-mode) bundle into v2 modes.normal', () => {
+    const legacy = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      sourceColumns: [col('region')],
+      widgets: [widget()],
+      pinnedFilters: ['region'],
+      columnOverrides: {},
+      valueGroupings: {},
+      layouts: { kpi: [], chart: [{ i: 'w1', x: 0, y: 0, w: 4, h: 3 }] },
+    };
+    const parsed = parseConfig(JSON.stringify(legacy));
+    expect(parsed.version).toBe(CONFIG_VERSION);
+    expect(parsed.modes.normal.widgets).toHaveLength(1);
+    expect(parsed.modes.normal.pinnedFilters).toEqual(['region']);
+    expect(parsed.modes.compare.widgets).toEqual([]);
+    expect(parsed.compareConfig).toBeNull();
   });
 });
 
@@ -125,10 +185,39 @@ describe('planImport', () => {
     const missing = plan.needsReview.find((r) => r.source.name === 'revenue')!;
     expect(missing.candidates).toHaveLength(0);
   });
+
+  it('also collects columns referenced by the compare slice and compareConfig', () => {
+    const c = buildConfig({
+      currentColumns: [col('order_date', 'DATE'), col('region')],
+      modes: {
+        normal: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+        compare: {
+          widgets: [
+            widget({ id: 'cw', mode: 'compare', groupBy: 'region', metric: { column: 'amount', aggregation: 'sum' } }),
+          ],
+          pinnedFilters: ['region'],
+          layouts: { kpi: [], chart: [] },
+        },
+      },
+      columnOverrides: {},
+      valueGroupings: {},
+      compareConfig: {
+        datasetId: 'source-ds',
+        dateColumn: 'order_date',
+        granularity: 'monthly',
+        periodA: { year: 2025, sub: 3 },
+        periodB: { year: 2024, sub: 3 },
+        updatedAt: 0,
+      },
+    });
+    const plan = planImport(c, [col('order_date', 'DATE'), col('region'), col('amount', 'DOUBLE')]);
+    const auto = plan.autoResolved.map((r) => r.from).sort();
+    expect(auto).toEqual(['amount', 'order_date', 'region']);
+  });
 });
 
 describe('applyImport', () => {
-  it('remaps widget columns and assigns the target datasetId', () => {
+  it('remaps widget columns and assigns the target datasetId per mode', () => {
     const c = baseConfig();
     const result = applyImport(
       c,
@@ -139,9 +228,10 @@ describe('applyImport', () => {
       ],
       'target-ds',
     );
-    expect(result.widgets).toHaveLength(1);
-    const w = result.widgets[0]!;
+    expect(result.modes.normal.widgets).toHaveLength(1);
+    const w = result.modes.normal.widgets[0]!;
     expect(w.datasetId).toBe('target-ds');
+    expect(w.mode).toBe('normal');
     expect(w.groupBy).toBe('Region');
     expect(w.metric.column).toBe('Revenues');
   });
@@ -157,7 +247,7 @@ describe('applyImport', () => {
       ],
       'target-ds',
     );
-    expect(result.widgets).toHaveLength(0);
+    expect(result.modes.normal.widgets).toHaveLength(0);
     expect(result.droppedWidgets).toHaveLength(1);
     expect(result.droppedWidgets[0]!.reason).toContain('revenue');
   });
@@ -173,7 +263,7 @@ describe('applyImport', () => {
       ],
       'target-ds',
     );
-    expect(result.pinnedFilters).toEqual(['Region']);
+    expect(result.modes.normal.pinnedFilters).toEqual(['Region']);
     expect(Object.keys(result.columnOverrides)).toEqual(['yr']);
     expect(Object.keys(result.valueGroupings)).toEqual(['Region']);
     const transform = result.valueGroupings.Region!;
@@ -182,12 +272,23 @@ describe('applyImport', () => {
 
   it('filters layout items down to surviving widgets', () => {
     const c = baseConfig({
-      layouts: {
-        kpi: [],
-        chart: [
-          { i: 'w1', x: 0, y: 0, w: 4, h: 3 },
-          { i: 'orphan', x: 4, y: 0, w: 4, h: 3 },
-        ],
+      modes: {
+        normal: {
+          widgets: [widget()],
+          pinnedFilters: ['region'],
+          layouts: {
+            kpi: [],
+            chart: [
+              { i: 'w1', x: 0, y: 0, w: 4, h: 3 },
+              { i: 'orphan', x: 4, y: 0, w: 4, h: 3 },
+            ],
+          },
+        },
+        compare: {
+          widgets: [],
+          pinnedFilters: [],
+          layouts: { kpi: [], chart: [] },
+        },
       },
     });
     const result = applyImport(
@@ -199,6 +300,58 @@ describe('applyImport', () => {
       ],
       'target-ds',
     );
-    expect(result.layouts.chart.map((i) => i.i)).toEqual(['w1']);
+    expect(result.modes.normal.layouts.chart.map((i) => i.i)).toEqual(['w1']);
+  });
+
+  it('remaps the compare-mode date column when the user maps it', () => {
+    const c = buildConfig({
+      currentColumns: [col('order_date', 'DATE')],
+      modes: {
+        normal: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+        compare: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+      },
+      columnOverrides: {},
+      valueGroupings: {},
+      compareConfig: {
+        datasetId: 'source-ds',
+        dateColumn: 'order_date',
+        granularity: 'yearly',
+        periodA: { year: 2025 },
+        periodB: { year: 2024 },
+        updatedAt: 0,
+      },
+    });
+    const result = applyImport(
+      c,
+      [{ kind: 'map', from: 'order_date', to: 'OrderDate' }],
+      'target-ds',
+    );
+    expect(result.compareConfig?.dateColumn).toBe('OrderDate');
+  });
+
+  it('drops the compare config when the user skipped its date column', () => {
+    const c = buildConfig({
+      currentColumns: [col('order_date', 'DATE')],
+      modes: {
+        normal: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+        compare: { widgets: [], pinnedFilters: [], layouts: { kpi: [], chart: [] } },
+      },
+      columnOverrides: {},
+      valueGroupings: {},
+      compareConfig: {
+        datasetId: 'source-ds',
+        dateColumn: 'order_date',
+        granularity: 'yearly',
+        periodA: { year: 2025 },
+        periodB: { year: 2024 },
+        updatedAt: 0,
+      },
+    });
+    const result = applyImport(
+      c,
+      [{ kind: 'skip', from: 'order_date' }],
+      'target-ds',
+    );
+    expect(result.compareConfig).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import {
 import { usePersistedLayout } from './use-persisted-layout';
 import { Widget } from './Widget';
 import type { LayoutZone } from '@/persistence/config-db';
+import { useModeStore } from '@/store/mode-store';
 import type { WidgetConfig, WidgetKind } from '@/types/widget';
 import type { FilterExpression } from '@/types/query';
 
@@ -24,7 +25,11 @@ type DashboardGridProps = {
 };
 
 const KPI_KIND = new Set<WidgetKind>(['kpi']);
+// Standard chart kinds participate in the 2-column RGL layout.
 const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
+// Compare-table widgets render in a separate full-width vertical stack
+// above the chart RGL — they're row-spanning by design (D-020 follow-up).
+const COMPARE_TABLE_KIND: WidgetKind = 'compare-table';
 
 /**
  * Estimate how many extra grid rows a widget needs to host its note without
@@ -49,12 +54,17 @@ export function DashboardGrid({
   onRemove,
   footer,
 }: DashboardGridProps): JSX.Element {
+  const mode = useModeStore((s) => s.mode);
   const kpiWidgets = useMemo(
     () => widgets.filter((w) => KPI_KIND.has(w.kind)),
     [widgets],
   );
   const chartWidgets = useMemo(
     () => widgets.filter((w) => CHART_KINDS.has(w.kind)),
+    [widgets],
+  );
+  const compareTableWidgets = useMemo(
+    () => widgets.filter((w) => w.kind === COMPARE_TABLE_KIND),
     [widgets],
   );
 
@@ -71,6 +81,7 @@ export function DashboardGrid({
       <GridZone
         zone="kpi"
         datasetId={datasetId}
+        mode={mode}
         cols={KPI_COLS}
         rowHeight={60}
         margin={[12, 8]}
@@ -79,9 +90,19 @@ export function DashboardGrid({
         onRemove={onRemove}
         extraRowsById={extraRowsById}
       />
+      {compareTableWidgets.length > 0 && (
+        <div className="flex flex-col gap-3">
+          {compareTableWidgets.map((w) => (
+            <div key={w.id} className="w-full" style={{ minHeight: 320 }}>
+              <Widget widget={w} filters={filters} onRemove={onRemove} />
+            </div>
+          ))}
+        </div>
+      )}
       <GridZone
         zone="chart"
         datasetId={datasetId}
+        mode={mode}
         cols={CHART_COLS}
         rowHeight={80}
         margin={[6, 6]}
@@ -98,6 +119,7 @@ export function DashboardGrid({
 type GridZoneProps = {
   zone: LayoutZone;
   datasetId: string | null;
+  mode: 'normal' | 'compare';
   cols: Record<GridBreakpoint, number>;
   rowHeight: number;
   margin: readonly [number, number];
@@ -110,6 +132,7 @@ type GridZoneProps = {
 function GridZone({
   zone,
   datasetId,
+  mode,
   cols,
   rowHeight,
   margin,
@@ -124,6 +147,7 @@ function GridZone({
   });
   const { layouts, onLayoutChange, loaded } = usePersistedLayout(
     datasetId,
+    mode,
     zone,
     widgetIds,
     extraRowsById,

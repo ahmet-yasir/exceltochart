@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useModeStore } from '@/store/mode-store';
 import {
   draftsEqual,
   initialDrafts,
@@ -30,9 +31,11 @@ export function PinnedFilterBar(): JSX.Element | null {
   const pinnedCols = usePinnedFiltersStore((s) => s.columns);
   const drafts = usePinnedFiltersStore((s) => s.drafts);
   const pinnedDatasetId = usePinnedFiltersStore((s) => s.datasetId);
+  const pinnedMode = usePinnedFiltersStore((s) => s.mode);
   const loadForDataset = usePinnedFiltersStore((s) => s.loadForDataset);
   const resetDrafts = usePinnedFiltersStore((s) => s.resetDrafts);
   const clear = usePinnedFiltersStore((s) => s.clear);
+  const mode = useModeStore((s) => s.mode);
 
   const columns: ColumnMeta[] = useMemo(
     () => (activeId ? datasets.get(activeId)?.columns ?? [] : []),
@@ -45,16 +48,25 @@ export function PinnedFilterBar(): JSX.Element | null {
     return m;
   }, [columns]);
 
-  // Hydrate pinned columns from IndexedDB whenever the active dataset
-  // changes. `filters` is NOT a dep — we seed drafts once per dataset.
+  // Hydrate pinned columns from IndexedDB whenever the active
+  // (dataset, mode) changes. `filters` is NOT a dep — we seed drafts
+  // once per (dataset, mode).
   useEffect(() => {
     if (!activeId) {
       clear();
       return;
     }
-    if (pinnedDatasetId === activeId) return;
-    void loadForDataset(activeId, initialDrafts(filters, []));
-  }, [activeId, pinnedDatasetId, loadForDataset, clear, filters]);
+    if (pinnedDatasetId === activeId && pinnedMode === mode) return;
+    void loadForDataset(activeId, mode, initialDrafts(filters, []));
+  }, [
+    activeId,
+    pinnedDatasetId,
+    pinnedMode,
+    mode,
+    loadForDataset,
+    clear,
+    filters,
+  ]);
 
   // Seed missing draft entries when the pinned column list grows. We do
   // NOT overwrite existing drafts — that would clobber in-flight edits.

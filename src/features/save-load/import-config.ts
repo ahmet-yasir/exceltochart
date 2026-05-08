@@ -3,15 +3,18 @@
  *
  * Flow:
  *  1. `parseConfig(json)` — JSON → DashboardConfig; rejects unknown
- *     versions or malformed shapes with a friendly error.
+ *     versions or malformed shapes with a friendly error. v1 (single
+ *     mode) bundles are auto-migrated into the v2 shape with the
+ *     legacy slice landing in `modes.normal` and an empty compare
+ *     side.
  *  2. `planImport(config, currentColumns)` — diffs required columns
- *     against the current dataset's columns. Columns present verbatim
- *     are auto-resolved; missing ones are listed with ranked
- *     candidates (never auto-applied — D-022).
+ *     across BOTH modes against the current dataset's columns.
+ *     Columns present verbatim are auto-resolved; missing ones are
+ *     listed with ranked candidates (never auto-applied — D-022).
  *  3. `applyImport(config, resolutions, targetDatasetId)` — rewrites
- *     widgets / overrides / value-groupings / pinned filters to the
- *     resolved column names, dropping widgets whose required columns
- *     the user chose to skip.
+ *     widgets / overrides / value-groupings / pinned filters /
+ *     layouts to the resolved column names per mode, dropping
+ *     widgets whose required columns the user chose to skip.
  *
  * No side effects. Callers persist the result through the usual
  * stores + Dexie.
@@ -19,11 +22,14 @@
 import type {
   DashboardConfig,
   DashboardLayoutItem,
+  DashboardModeSlice,
+  LegacyDashboardConfigV1,
 } from '@/types/dashboard-config';
-import { CONFIG_VERSION } from '@/types/dashboard-config';
+import { CONFIG_VERSION, LEGACY_CONFIG_VERSION } from '@/types/dashboard-config';
 import type { ColumnMeta, ColumnOverrides } from '@/types/dataset';
 import type { ColumnTransform } from '@/types/query';
 import type { WidgetConfig } from '@/types/widget';
+import type { DashboardMode } from '@/persistence/config-db';
 import { rankCandidates, type MatchCandidate } from './column-match';
 
 /** Per-column decision the user (or the planner) made during review. */
@@ -43,16 +49,26 @@ export type ImportPlan = {
   }>;
 };
 
-/** Output of `applyImport`. */
-export type AppliedImport = {
+/** Per-mode slice produced by `applyImport`. */
+export type AppliedModeSlice = {
   widgets: WidgetConfig[];
   pinnedFilters: string[];
-  columnOverrides: ColumnOverrides;
-  valueGroupings: Record<string, ColumnTransform>;
   layouts: {
     kpi: DashboardLayoutItem[];
     chart: DashboardLayoutItem[];
   };
+};
+
+/** Output of `applyImport`. */
+export type AppliedImport = {
+  modes: {
+    normal: AppliedModeSlice;
+    compare: AppliedModeSlice;
+  };
+  columnOverrides: ColumnOverrides;
+  valueGroupings: Record<string, ColumnTransform>;
+  /** Compare-mode period selection (null when not present in the bundle). */
+  compareConfig: DashboardConfig['compareConfig'];
   /** Widgets dropped because at least one required column was skipped. */
   droppedWidgets: Array<{ id: string; title: string; reason: string }>;
 };
@@ -60,7 +76,8 @@ export type AppliedImport = {
 /**
  * Parse and validate JSON. Narrows to `DashboardConfig` on success;
  * throws `Error` with a user-friendly message on failure so the UI
- * can surface it verbatim.
+ * can surface it verbatim. v1 inputs are auto-migrated into the v2
+ * bundle shape so the rest of the pipeline only ever sees v2.
  */
 export function parseConfig(json: string): DashboardConfig {
   let raw: unknown;
@@ -73,6 +90,9 @@ export function parseConfig(json: string): DashboardConfig {
     throw new Error('Dosya içeriği bir JSON nesnesi değil.');
   }
   const obj = raw as Record<string, unknown>;
+  if (obj.version === LEGACY_CONFIG_VERSION) {
+    return migrateV1ToV2(obj as unknown as LegacyDashboardConfigV1);
+  }
   if (obj.version !== CONFIG_VERSION) {
     throw new Error(
       `Desteklenmeyen sürüm: ${String(obj.version)}. Beklenen: ${CONFIG_VERSION}.`,
@@ -80,15 +100,14 @@ export function parseConfig(json: string): DashboardConfig {
   }
   // Minimal structural checks — full shape is trusted once `version` matches
   // the current schema. Stricter validation becomes a runtime migration
-  // when Phase 8 adds the next config version.
+  // when the next config version ships.
   const required: Array<keyof DashboardConfig> = [
     'exportedAt',
     'sourceColumns',
-    'widgets',
-    'pinnedFilters',
+    'modes',
     'columnOverrides',
     'valueGroupings',
-    'layouts',
+    'compareConfig',
   ];
   for (const k of required) {
     if (!(k in obj)) {
@@ -104,8 +123,8 @@ export function planImport(
   currentColumns: readonly ColumnMeta[],
 ): ImportPlan {
   const referenced = collectReferencedColumns(config);
-  const bySourceName = new Map<string, ColumnMeta>();
-  for (const c of config.sourceColumns) bySourceName.set(c.name, c);
+  const sourceByName = new Map<string, ColumnMeta>();
+  for (const c of config.sourceColumns) sourceByName.set(c.name, c);
   const currentByName = new Map<string, ColumnMeta>();
   for (const c of currentColumns) currentByName.set(c.name, c);
 
@@ -118,7 +137,7 @@ export function planImport(
       continue;
     }
     // Missing — surface candidates.
-    const source: ColumnMeta = bySourceName.get(colName) ?? {
+    const source: ColumnMeta = sourceByName.get(colName) ?? {
       name: colName,
       sqlType: 'VARCHAR',
     };
@@ -147,26 +166,39 @@ export function applyImport(
     else skipped.add(r.from);
   }
 
-  const widgets: WidgetConfig[] = [];
   const dropped: AppliedImport['droppedWidgets'] = [];
 
-  for (const w of config.widgets) {
-    const required = widgetRequiredColumns(w);
-    const bad = required.find((c) => skipped.has(c));
-    if (bad) {
-      dropped.push({
-        id: w.id,
-        title: w.title,
-        reason: `Atlanan kolon: "${bad}"`,
-      });
-      continue;
+  const applyMode = (
+    slice: DashboardModeSlice,
+    mode: DashboardMode,
+  ): AppliedModeSlice => {
+    const widgets: WidgetConfig[] = [];
+    for (const w of slice.widgets) {
+      const required = widgetRequiredColumns(w);
+      const bad = required.find((c) => skipped.has(c));
+      if (bad) {
+        dropped.push({
+          id: w.id,
+          title: w.title,
+          reason: `Atlanan kolon: "${bad}" (${mode})`,
+        });
+        continue;
+      }
+      widgets.push(remapWidget(w, remap, targetDatasetId, mode));
     }
-    widgets.push(remapWidget(w, remap, targetDatasetId));
-  }
-
-  const pinnedFilters = config.pinnedFilters
-    .filter((c) => !skipped.has(c))
-    .map((c) => remap.get(c) ?? c);
+    const pinnedFilters = slice.pinnedFilters
+      .filter((c) => !skipped.has(c))
+      .map((c) => remap.get(c) ?? c);
+    const keptIds = new Set(widgets.map((w) => w.id));
+    return {
+      widgets,
+      pinnedFilters,
+      layouts: {
+        kpi: slice.layouts.kpi.filter((item) => keptIds.has(item.i)),
+        chart: slice.layouts.chart.filter((item) => keptIds.has(item.i)),
+      },
+    };
+  };
 
   const columnOverrides: ColumnOverrides = {};
   for (const [col, override] of Object.entries(config.columnOverrides)) {
@@ -182,20 +214,27 @@ export function applyImport(
     valueGroupings[next] = remapTransformColumn(transform, remap);
   }
 
-  // Layouts reference widget ids, not column names. Filter to surviving
-  // widgets so stale positions don't linger in Dexie.
-  const keptIds = new Set(widgets.map((w) => w.id));
-  const layouts = {
-    kpi: config.layouts.kpi.filter((item) => keptIds.has(item.i)),
-    chart: config.layouts.chart.filter((item) => keptIds.has(item.i)),
-  };
+  // Remap the compare-config date column too (it might have been renamed
+  // across exports). Drop the config when the user skipped that column.
+  let compareConfig: AppliedImport['compareConfig'] = null;
+  if (config.compareConfig) {
+    const dateCol = config.compareConfig.dateColumn;
+    if (!skipped.has(dateCol)) {
+      compareConfig = {
+        ...config.compareConfig,
+        dateColumn: remap.get(dateCol) ?? dateCol,
+      };
+    }
+  }
 
   return {
-    widgets,
-    pinnedFilters,
+    modes: {
+      normal: applyMode(config.modes.normal, 'normal'),
+      compare: applyMode(config.modes.compare, 'compare'),
+    },
     columnOverrides,
     valueGroupings,
-    layouts,
+    compareConfig,
     droppedWidgets: dropped,
   };
 }
@@ -206,12 +245,15 @@ export function applyImport(
 
 function collectReferencedColumns(config: DashboardConfig): string[] {
   const seen = new Set<string>();
-  for (const w of config.widgets) {
-    for (const c of widgetRequiredColumns(w)) seen.add(c);
+  for (const slice of [config.modes.normal, config.modes.compare]) {
+    for (const w of slice.widgets) {
+      for (const c of widgetRequiredColumns(w)) seen.add(c);
+    }
+    for (const c of slice.pinnedFilters) seen.add(c);
   }
-  for (const c of config.pinnedFilters) seen.add(c);
   for (const c of Object.keys(config.columnOverrides)) seen.add(c);
   for (const c of Object.keys(config.valueGroupings)) seen.add(c);
+  if (config.compareConfig) seen.add(config.compareConfig.dateColumn);
   return [...seen];
 }
 
@@ -226,11 +268,13 @@ function remapWidget(
   w: WidgetConfig,
   remap: Map<string, string>,
   targetDatasetId: string,
+  mode: DashboardMode,
 ): WidgetConfig {
   const col = (c: string): string => remap.get(c) ?? c;
   const next: WidgetConfig = {
     ...w,
     datasetId: targetDatasetId,
+    mode,
     metric: {
       ...w.metric,
       column: col(w.metric.column),
@@ -265,5 +309,35 @@ function remapTransformColumn(
     column: next,
     bins: t.bins.map((b) => ({ ...b })),
     ...(t.otherLabel !== undefined ? { otherLabel: t.otherLabel } : {}),
+  };
+}
+
+/**
+ * Migrate a v1 (single-mode) bundle into the v2 shape: legacy slice
+ * lands in `modes.normal`, compare slice is empty, no compare config.
+ * Performed inline during parse so the rest of the pipeline only ever
+ * deals with v2.
+ */
+function migrateV1ToV2(legacy: LegacyDashboardConfigV1): DashboardConfig {
+  const emptyCompareSlice: DashboardModeSlice = {
+    widgets: [],
+    pinnedFilters: [],
+    layouts: { kpi: [], chart: [] },
+  };
+  return {
+    version: CONFIG_VERSION,
+    exportedAt: legacy.exportedAt,
+    sourceColumns: legacy.sourceColumns,
+    modes: {
+      normal: {
+        widgets: legacy.widgets,
+        pinnedFilters: legacy.pinnedFilters,
+        layouts: legacy.layouts,
+      },
+      compare: emptyCompareSlice,
+    },
+    columnOverrides: legacy.columnOverrides,
+    valueGroupings: legacy.valueGroupings,
+    compareConfig: null,
   };
 }

@@ -85,7 +85,27 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   const columns = useMemo(() => {
     if (!data || data.rows.length === 0) return [];
     const keys = Object.keys(data.rows[0]!);
-    return keys.map((key) => {
+    const compare = data.compareMeta;
+
+    // In compare mode, push __period__ to the front and render it with
+    // the user-facing labels ("Mart 2025") rather than 'A' / 'B'.
+    const ordered = compare
+      ? ['__period__', ...keys.filter((k) => k !== '__period__')]
+      : keys;
+
+    return ordered.map((key) => {
+      if (key === '__period__' && compare) {
+        return columnHelper.accessor((row) => row[key], {
+          id: key,
+          header: 'Dönem',
+          cell: (info) => {
+            const v = info.getValue();
+            if (v === 'A') return compare.labelA;
+            if (v === 'B') return compare.labelB;
+            return '—';
+          },
+        });
+      }
       const sqlType = columnTypes?.get(key) ?? '';
       const dateCol = isDateType(sqlType);
       return columnHelper.accessor((row) => row[key], {

@@ -54,5 +54,74 @@
     "label": "Language",
     "tr": "Türkçe",
     "en": "English"
+  },
+  "compare": {
+    "pieUnsupported": "Pie charts are not supported in compare mode — switch chart kind (bar / line).",
+    "noDataA": "No data found for {{label}} in this range.",
+    "noDataB": "No data found for {{label}} in this range.",
+    "noDataBoth": "No data found in either selected period.",
+    "disabledInCompare": "Not available in compare mode — switch to normal mode.",
+    "disabledInNormal": "Only available in compare mode.",
+    "table": {
+      "kindLabel": "Comparison Table",
+      "winnersHeader": "Risers (Top {{n}})",
+      "losersHeader": "Fallers (Top {{n}})",
+      "categoryCol": "Category",
+      "diffCol": "Diff",
+      "percentCol": "%",
+      "onlyCompareMode": "The comparison table is only available in compare mode."
+    }
+  },
+  "mode": {
+    "label": "Mode",
+    "normal": "Normal",
+    "compare": "Compare",
+    "compareBanner": "Compare mode — no periods selected",
+    "granularity": {
+      "monthly": "Monthly",
+      "quarterly": "Quarter",
+      "semiannual": "Half-year",
+      "yearly": "Yearly"
+    },
+    "panel": {
+      "title": "Period Comparison",
+      "dateColumn": "Date column",
+      "periodA": "Period A",
+      "periodB": "Period B",
+      "yearA": "Year A",
+      "yearB": "Year B",
+      "year": "Year",
+      "month": "Month",
+      "quarter": "Quarter",
+      "halfyear": "Half-year",
+      "vs": "vs",
+      "compare": "Compare",
+      "clear": "Clear",
+      "noDateColumns": "No date column in this dataset. Mark a column as date in column settings."
+    },
+    "month": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "quarter": {
+      "1": "Q1 (Jan-Mar)",
+      "2": "Q2 (Apr-Jun)",
+      "3": "Q3 (Jul-Sep)",
+      "4": "Q4 (Oct-Dec)"
+    },
+    "half": {
+      "1": "H1 (Jan-Jun)",
+      "2": "H2 (Jul-Dec)"
+    }
   }
 }

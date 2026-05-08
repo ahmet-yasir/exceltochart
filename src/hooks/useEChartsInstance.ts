@@ -8,10 +8,16 @@ import {
   LegendComponent,
   TitleComponent,
 } from 'echarts/components';
+import { LegacyGridContainLabel } from 'echarts/features';
 import { useUiStore } from '@/store/ui-store';
 import { CHART_PALETTES } from '@/themes/theme-config';
 
 // Register only the parts we use — tree-shakes the rest.
+// LegacyGridContainLabel keeps `grid.containLabel: true` working under
+// ECharts 6 without the deprecation warning. ECharts logs that warning
+// on every setOption call when the feature isn't registered, which
+// floods the DevTools console and eventually freezes the page when the
+// console buffer grows under repeated chart re-renders.
 echarts.use([
   CanvasRenderer,
   BarChart,
@@ -21,6 +27,7 @@ echarts.use([
   TooltipComponent,
   LegendComponent,
   TitleComponent,
+  LegacyGridContainLabel,
 ]);
 
 export type EChartsClickParams = {

@@ -54,5 +54,74 @@
     "label": "Dil",
     "tr": "Türkçe",
     "en": "English"
+  },
+  "compare": {
+    "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi).",
+    "noDataA": "{{label}} için bu aralıkta veri bulunamadı.",
+    "noDataB": "{{label}} için bu aralıkta veri bulunamadı.",
+    "noDataBoth": "Seçilen iki dönemde de veri bulunamadı.",
+    "disabledInCompare": "Karşılaştırma modunda kullanılamaz — normal moda geçin.",
+    "disabledInNormal": "Yalnızca karşılaştırma modunda kullanılabilir.",
+    "table": {
+      "kindLabel": "Karşılaştırma Tablosu",
+      "winnersHeader": "Artanlar (Top {{n}})",
+      "losersHeader": "Azalanlar (Top {{n}})",
+      "categoryCol": "Kategori",
+      "diffCol": "Fark",
+      "percentCol": "%",
+      "onlyCompareMode": "Karşılaştırma tablosu yalnızca karşılaştırma modunda kullanılabilir."
+    }
+  },
+  "mode": {
+    "label": "Mod",
+    "normal": "Normal",
+    "compare": "Karşılaştırma",
+    "compareBanner": "Karşılaştırma modu — dönemler seçilmedi",
+    "granularity": {
+      "monthly": "Aylık",
+      "quarterly": "Çeyrek",
+      "semiannual": "Yarıyıl",
+      "yearly": "Yıllık"
+    },
+    "panel": {
+      "title": "Dönem Karşılaştırması",
+      "dateColumn": "Tarih sütunu",
+      "periodA": "Dönem A",
+      "periodB": "Dönem B",
+      "yearA": "Yıl A",
+      "yearB": "Yıl B",
+      "year": "Yıl",
+      "month": "Ay",
+      "quarter": "Çeyrek",
+      "halfyear": "Yarıyıl",
+      "vs": "vs",
+      "compare": "Karşılaştır",
+      "clear": "Temizle",
+      "noDateColumns": "Bu veri setinde tarih sütunu yok. Sütun ayarlarından bir sütunu tarih olarak işaretleyin."
+    },
+    "month": {
+      "1": "Ocak",
+      "2": "Şubat",
+      "3": "Mart",
+      "4": "Nisan",
+      "5": "Mayıs",
+      "6": "Haziran",
+      "7": "Temmuz",
+      "8": "Ağustos",
+      "9": "Eylül",
+      "10": "Ekim",
+      "11": "Kasım",
+      "12": "Aralık"
+    },
+    "quarter": {
+      "1": "Q1 (Oca-Mar)",
+      "2": "Q2 (Nis-Haz)",
+      "3": "Q3 (Tem-Eyl)",
+      "4": "Q4 (Eki-Ara)"
+    },
+    "half": {
+      "1": "H1 (Oca-Haz)",
+      "2": "H2 (Tem-Ara)"
+    }
   }
 }
