@@ -11,8 +11,7 @@
       "filterSettings": "Filtre ayarları",
       "dataSettings": "Veri ayarları",
       "dashboard": "Pano",
-      "appearance": "Görünüm",
-      "storage": "Depolama"
+      "preferences": "Tercihler"
     }
   },
   "upload": {

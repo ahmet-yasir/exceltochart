@@ -18,7 +18,6 @@ import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
-import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DevPanel } from '@/components/DevPanel';
 import { useModeStore } from '@/store/mode-store';
@@ -241,18 +240,9 @@ export function App(): JSX.Element {
           style={{ borderColor: 'var(--color-border)' }}
         />
 
-        <SidebarSection title={t('sidebar.section.appearance')}>
+        <SidebarSection title={t('sidebar.section.preferences')}>
           <ThemeSwitcher />
           <LanguageSwitcher />
-        </SidebarSection>
-
-        <div
-          className="my-1 border-t"
-          style={{ borderColor: 'var(--color-border)' }}
-        />
-
-        <SidebarSection title={t('sidebar.section.storage')}>
-          <StorageQuotaPanel />
         </SidebarSection>
 
         <div className="mt-auto pt-3 pb-2 px-1">
