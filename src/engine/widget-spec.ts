@@ -88,6 +88,9 @@ export function buildSpec(
     !!groupByColumnSqlType &&
     isDateType(groupByColumnSqlType);
 
+  // `widget.limit === 0` is the explicit "unlimited" sentinel — surfaces
+  // in the Query Builder as a "Limitsiz" checkbox. Anything else (or
+  // undefined) falls back to DEFAULT_CHART_LIMIT.
   const spec: QuerySpec = {
     source: widget.datasetId,
     filters,
@@ -96,8 +99,10 @@ export function buildSpec(
     sort: isTimeAxis
       ? [{ column: widget.groupBy!, direction: 'asc' }]
       : [{ column: WIDGET_METRIC_ALIAS, direction: 'desc' }],
-    limit: widget.limit ?? DEFAULT_CHART_LIMIT,
   };
+  if (widget.limit !== 0) {
+    spec.limit = widget.limit ?? DEFAULT_CHART_LIMIT;
+  }
 
   if (isTimeAxis) {
     spec.groupByBuckets = {

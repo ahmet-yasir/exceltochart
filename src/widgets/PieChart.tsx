@@ -81,6 +81,27 @@ export function PieChartWidget({
   const theme = useUiStore((s) => s.theme);
   const labelKey = spec.groupBy[0] ?? '';
   const isCompare = !!data?.compareMeta;
+  const showTotal = options?.pieShowTotal === true;
+  const totalValue = useMemo<number | null>(() => {
+    if (!showTotal || !data) return null;
+    const metricKey = spec.metrics[0]?.alias ?? '';
+    let sum = 0;
+    let any = false;
+    for (const r of data.rows) {
+      const raw = r[metricKey];
+      const n =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'bigint'
+            ? Number(raw)
+            : Number(raw);
+      if (Number.isFinite(n)) {
+        sum += n;
+        any = true;
+      }
+    }
+    return any ? sum : null;
+  }, [showTotal, data, spec.metrics]);
   // Date columns arrive as JS Date instances from DuckDB-WASM; calling
   // String() on them yields "Tue Jul 02 2024 …", which is the user-visible
   // garbage on pie segments. Reuse the same formatters bar/line use so the
@@ -167,7 +188,24 @@ export function PieChartWidget({
             {t('compare.pieUnsupported')}
           </div>
         ) : (
-          <div ref={chartRef} className="w-full h-full" />
+          <>
+            <div ref={chartRef} className="w-full h-full" />
+            {totalValue != null && (
+              <div
+                className="absolute top-1 left-2 text-[11px] px-2 py-0.5 rounded tabular-nums"
+                style={{
+                  background:
+                    'color-mix(in srgb, var(--color-bg) 75%, transparent)',
+                  color: 'var(--color-fg)',
+                  border: '1px solid var(--color-border)',
+                }}
+                aria-label="Toplam"
+                title="Toplam"
+              >
+                Toplam: {formatNumber(totalValue)}
+              </div>
+            )}
+          </>
         )}
       </div>
     </WidgetContainer>

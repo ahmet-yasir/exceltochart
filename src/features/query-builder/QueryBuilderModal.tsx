@@ -372,21 +372,47 @@ export function QueryBuilderModal({
               />
             )}
 
-            {/* Limit — charts only */}
+            {/* Limit — charts only. `limit === 0` means unlimited; the
+                checkbox toggles that sentinel without losing the previous
+                numeric value. */}
             {kind !== 'kpi' && (
               <div>
-                <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
+                <label
+                  className="block text-xs mb-1"
+                  style={{ color: 'var(--color-muted)' }}
+                >
                   Satır limiti
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={limit}
-                  onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full text-xs p-1 rounded"
-                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={limit === 0 ? '' : limit}
+                    disabled={limit === 0}
+                    onChange={(e) =>
+                      setLimit(Math.max(1, Number(e.target.value) || 1))
+                    }
+                    className="flex-1 text-xs p-1 rounded disabled:opacity-50"
+                    style={{
+                      border: '1px solid var(--color-border)',
+                      background: 'var(--color-bg)',
+                    }}
+                  />
+                  <label
+                    className="flex items-center gap-1 text-xs cursor-pointer shrink-0"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={limit === 0}
+                      onChange={(e) =>
+                        setLimit(e.target.checked ? 0 : DEFAULT_CHART_LIMIT)
+                      }
+                    />
+                    Limitsiz
+                  </label>
+                </div>
               </div>
             )}
           </>

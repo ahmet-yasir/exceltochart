@@ -179,18 +179,39 @@ export function WidgetSettingsModal({
           />
         </Field>
 
-        {/* Row limit — charts only */}
+        {/* Row limit — charts only. `limit === 0` is the unlimited
+            sentinel; the checkbox flips that without losing the previous
+            numeric value, matching the QueryBuilder Add modal. */}
         {isChart && (
           <Field label="Satır limiti">
-            <input
-              type="number"
-              min={1}
-              max={500}
-              value={limit}
-              onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
-              className="w-full text-xs p-1.5 rounded"
-              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={limit === 0 ? '' : limit}
+                disabled={limit === 0}
+                onChange={(e) =>
+                  setLimit(Math.max(1, Number(e.target.value) || 1))
+                }
+                className="flex-1 text-xs p-1.5 rounded disabled:opacity-50"
+                style={{
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-bg)',
+                }}
+              />
+              <label
+                className="flex items-center gap-1 text-xs cursor-pointer shrink-0"
+                style={{ color: 'var(--color-muted)' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={limit === 0}
+                  onChange={(e) => setLimit(e.target.checked ? 0 : 10)}
+                />
+                Limitsiz
+              </label>
+            </div>
           </Field>
         )}
 
@@ -388,6 +409,12 @@ export function WidgetSettingsModal({
                   label="Donut (iç boşluk)"
                   checked={opts.donut !== false}
                   onChange={(v) => updateOpt('donut', v)}
+                />
+
+                <Toggle
+                  label="Toplam veri sayısını göster (sol üst)"
+                  checked={opts.pieShowTotal === true}
+                  onChange={(v) => updateOpt('pieShowTotal', v)}
                 />
               </>
             )}

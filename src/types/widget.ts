@@ -45,6 +45,11 @@ export type ChartOptions = {
   pieLabelPosition?: 'outside' | 'inside';
   /** Show as donut (inner radius). Default true. */
   donut?: boolean;
+  /**
+   * Render a small "Toplam: N" overlay in the pie chart's top-left
+   * corner showing the sum of all segment values. Default false.
+   */
+  pieShowTotal?: boolean;
 
   // Bar-specific
   /** Show bar values on top. Default false. */
