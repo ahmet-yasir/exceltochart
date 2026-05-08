@@ -42,6 +42,7 @@ export default [
         MutationObserver: 'readonly',
         JSX: 'readonly',
         setTimeout: 'readonly',
+        indexedDB: 'readonly',
         clearTimeout: 'readonly',
         performance: 'readonly',
         requestAnimationFrame: 'readonly',

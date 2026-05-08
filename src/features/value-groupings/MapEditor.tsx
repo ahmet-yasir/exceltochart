@@ -27,10 +27,12 @@ export function MapEditor({
   const [mapping, setMapping] = useState<Record<string, string>>(
     () => ({ ...(value?.mapping ?? {}) }),
   );
-  const [fallback, setFallback] = useState<'as_is' | 'other'>(
-    value?.fallback ?? 'as_is',
-  );
-  const [otherLabel, setOtherLabel] = useState<string>(value?.otherLabel ?? '');
+  // Fallback / otherLabel UI was removed in Phase 10 step 6. The fields stay
+  // in the persisted shape so older dashboards round-trip unchanged, but the
+  // editor no longer exposes a way to pick "Diğer" or rename the fallback —
+  // users said the section was clutter. New groupings default to `as_is`.
+  const fallback: 'as_is' | 'other' = value?.fallback ?? 'as_is';
+  const otherLabel = value?.otherLabel ?? '';
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [newLabel, setNewLabel] = useState('');
@@ -42,8 +44,6 @@ export function MapEditor({
   // Re-seed when switching column (props.value changes with column).
   useEffect(() => {
     setMapping({ ...(value?.mapping ?? {}) });
-    setFallback(value?.fallback ?? 'as_is');
-    setOtherLabel(value?.otherLabel ?? '');
     setSelected(new Set());
     setNewLabel('');
     setSearch('');
@@ -151,16 +151,6 @@ export function MapEditor({
     }
     setMapping(next);
     emit(next, fallback, otherLabel);
-  }
-
-  function setFallbackMode(next: 'as_is' | 'other'): void {
-    setFallback(next);
-    emit(mapping, next, otherLabel);
-  }
-
-  function setOtherLabelText(next: string): void {
-    setOtherLabel(next);
-    emit(mapping, fallback, next);
   }
 
   // Existing values side: every distinct value plus any source that was
@@ -377,41 +367,6 @@ export function MapEditor({
         </div>
       </div>
 
-      <fieldset className="flex flex-col gap-1">
-        <legend
-          className="text-[10px] uppercase"
-          style={{ color: 'var(--color-muted)' }}
-        >
-          Eşlenmeyen değerler
-        </legend>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="fallback"
-            checked={fallback === 'as_is'}
-            onChange={() => setFallbackMode('as_is')}
-          />
-          Olduğu gibi bırak
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="fallback"
-            checked={fallback === 'other'}
-            onChange={() => setFallbackMode('other')}
-          />
-          <span>"Diğer" olarak etiketle:</span>
-          <input
-            type="text"
-            value={otherLabel}
-            onChange={(e) => setOtherLabelText(e.target.value)}
-            disabled={fallback !== 'other'}
-            placeholder="Diğer"
-            className="flex-1 p-1 rounded text-xs"
-            style={{ border: '1px solid var(--color-border)' }}
-          />
-        </label>
-      </fieldset>
     </div>
   );
 }
