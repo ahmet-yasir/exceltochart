@@ -17,6 +17,7 @@ import {
   paletteColors,
 } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 
 type PieChartWidgetProps = {
   /** Widget id, used by the chart-registry for whole-dashboard PDF export. */
@@ -77,7 +78,7 @@ export function PieChartWidget({
   dateBucket,
 }: PieChartWidgetProps): JSX.Element {
   const { t } = useTranslation();
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const theme = useUiStore((s) => s.theme);
   const labelKey = spec.groupBy[0] ?? '';
   const isCompare = !!data?.compareMeta;
@@ -175,7 +176,10 @@ export function PieChartWidget({
       onSettings={onSettings}
       note={note}
       titleBarExtra={
-        <ChartExportButton title={title} getInstance={getInstance} />
+        <div className="flex items-center gap-1.5">
+          <ReloadButton onReload={reload} disabled={isLoading} />
+          <ChartExportButton title={title} getInstance={getInstance} />
+        </div>
       }
     >
       <div className="relative w-full h-full min-h-[200px]">

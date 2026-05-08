@@ -9,6 +9,7 @@ import {
 } from '@/features/compare/pivot';
 import { formatAxisLabel } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 
 type CompareTableWidgetProps = {
   title: string;
@@ -44,7 +45,7 @@ export function CompareTableWidget({
   note,
 }: CompareTableWidgetProps): JSX.Element {
   const { t } = useTranslation();
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const groupBy = spec.groupBy[0] ?? '';
   const metricAlias = spec.metrics[0]?.alias ?? 'metric';
 
@@ -72,6 +73,7 @@ export function CompareTableWidget({
       onRemove={onRemove}
       onSettings={onSettings}
       note={note}
+      titleBarExtra={<ReloadButton onReload={reload} disabled={isLoading} />}
     >
       {!data?.compareMeta ? (
         <div

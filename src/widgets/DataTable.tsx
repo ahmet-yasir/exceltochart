@@ -15,6 +15,7 @@ import { useDatasetStore } from '@/store/dataset-store';
 import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 
 /**
  * Stable reference for the "no visibility set yet" case. Returning a fresh
@@ -64,7 +65,7 @@ function isDateType(sqlType: string): boolean {
  * Column visibility toggle integrated into the title bar.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
   const columnVisibility = useTableVisibilityStore(
     (s) => s.visibility[spec.source] ?? EMPTY_VISIBILITY,
@@ -147,6 +148,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
 
   const titleBarExtra = (
     <div className="flex items-center gap-1.5">
+      <ReloadButton onReload={reload} disabled={isLoading} />
       <ExcelExportButton variant="compact" />
       <ColumnVisibilityDropdown table={table} />
     </div>

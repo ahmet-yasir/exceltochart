@@ -2,6 +2,7 @@ import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { summarizeCompareKpi } from '@/features/compare/pivot';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 
 type KpiCardProps = {
   title: string;
@@ -33,7 +34,7 @@ export function KpiCard({
   onSettings,
   note,
 }: KpiCardProps): JSX.Element {
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const metricAlias = spec.metrics[0]?.alias ?? 'value';
   const compare = data?.compareMeta;
 
@@ -75,6 +76,7 @@ export function KpiCard({
       onRemove={onRemove}
       onSettings={onSettings}
       note={note}
+      titleBarExtra={<ReloadButton onReload={reload} disabled={isLoading} />}
     >
       <div className="flex flex-col items-center justify-center h-full gap-1 p-4">
         {data ? (

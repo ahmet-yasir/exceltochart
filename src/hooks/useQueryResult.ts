@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QuerySpec, QueryResult } from '@/types/query';
 import { hashSpec } from '@/engine/spec-hash';
@@ -15,6 +21,12 @@ type UseQueryResultReturn = {
   data: QueryResult | null;
   isLoading: boolean;
   error: string | null;
+  /**
+   * Re-fetch the current spec, bypassing both the worker LRU and the
+   * widget-local cache. Wired to the per-widget reload button (Phase
+   * 10 step 3) for the "bazen grafikler eksik yükleniyor" UX nudge.
+   */
+  reload: () => void;
 };
 
 /**
@@ -54,6 +66,12 @@ export function useQueryResult(
     getWorkerGeneration,
   );
 
+  // Reload counter — bumped by the public `reload()` callback to force
+  // a re-fetch even when the spec hash and worker generation are stable.
+  // Threading it into `dispatchKey` makes the cached-result short-circuit
+  // miss exactly once per reload click; subsequent renders settle.
+  const [reloadKey, setReloadKey] = useState(0);
+
   const mode = useModeStore((s) => s.mode);
   const compareConfig = useCompareConfigStore((s) => s.config);
   const useCompare = mode === 'compare' && compareConfig !== null;
@@ -88,8 +106,8 @@ export function useQueryResult(
 
     const currentHash = hashSpec(spec);
     const dispatchKey = useCompare
-      ? `compare:${currentHash}|${compareKey}`
-      : currentHash;
+      ? `compare:${currentHash}|${compareKey}|r${reloadKey}`
+      : `${currentHash}|r${reloadKey}`;
     latestHash.current = dispatchKey;
 
     // Don't re-fetch if we already have this result from the live worker.
@@ -131,7 +149,23 @@ export function useQueryResult(
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specKey, debounceMs, generation, useCompare, compareKey]);
+  }, [specKey, debounceMs, generation, useCompare, compareKey, reloadKey]);
 
-  return { data, isLoading, error };
+  const reload = useCallback(() => {
+    if (spec) {
+      // Drop the worker's cached result for this dataset so the next
+      // fetch hits DuckDB fresh — the user's reload click is meant to
+      // recover from "bazen grafikler eksik yükleniyor", which is
+      // typically a stale cache hit, not a connectivity issue.
+      getQueryWorker()
+        .invalidateCache(spec.source)
+        .catch(() => {
+          // Worker may not have spawned yet — nothing to invalidate.
+        });
+    }
+    setReloadKey((k) => k + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specKey]);
+
+  return { data, isLoading, error, reload };
 }

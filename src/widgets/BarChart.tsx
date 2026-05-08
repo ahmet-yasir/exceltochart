@@ -21,6 +21,7 @@ import {
   getYNameGap,
 } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 import { pivotCompareRows } from '@/features/compare/pivot';
 import { CompareEmptyHint } from '@/features/compare/CompareEmptyHint';
 
@@ -54,7 +55,7 @@ export function BarChartWidget({
   seriesNames,
   dateBucket,
 }: BarChartWidgetProps): JSX.Element {
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const theme = useUiStore((s) => s.theme);
   const categoryKey = spec.groupBy[0] ?? '';
   const compareInfo = useMemo(() => {
@@ -197,7 +198,10 @@ export function BarChartWidget({
       onSettings={onSettings}
       note={note}
       titleBarExtra={
-        <ChartExportButton title={title} getInstance={getInstance} />
+        <div className="flex items-center gap-1.5">
+          <ReloadButton onReload={reload} disabled={isLoading} />
+          <ChartExportButton title={title} getInstance={getInstance} />
+        </div>
       }
     >
       <div className="relative w-full h-full min-h-[200px]">
