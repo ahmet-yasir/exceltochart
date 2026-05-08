@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useUiStore } from '@/store/ui-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
@@ -24,7 +25,8 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
   const lastConfig = useImportConfigStore((s) => s.lastConfig);
   const mode = useModeStore((s) => s.mode);
 
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((s) => s.activeModal === 'column-match');
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
 
   const entry = useMemo(
     () => (activeId ? datasets.get(activeId) : undefined),
@@ -51,7 +53,7 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setActiveModal('column-match')}
         disabled={!hasConfig}
         className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2 disabled:opacity-40"
         style={{
@@ -70,7 +72,7 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
       {open && lastConfig && (
         <ImportReviewModal
           open
-          onClose={() => setOpen(false)}
+          onClose={() => setActiveModal(null)}
           config={lastConfig}
           targetDatasetId={activeId}
           currentColumns={entry.columns}

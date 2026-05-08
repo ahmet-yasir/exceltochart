@@ -5,6 +5,7 @@ import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
 import { useModeStore } from '@/store/mode-store';
 import { useCompareConfigStore } from '@/store/compare-config-store';
+import { useUiStore } from '@/store/ui-store';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { configDb } from '@/persistence/config-db';
 import { getQueryWorker } from '@/engine/worker-client';
@@ -26,6 +27,9 @@ export function SaveLoadButtons(): JSX.Element | null {
   const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
   const loadCompareConfig = useCompareConfigStore((s) => s.loadForDataset);
   const mode = useModeStore((s) => s.mode);
+
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
+  const importModalOpen = useUiStore((s) => s.activeModal === 'import-review');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState<DashboardConfig | null>(null);
@@ -63,6 +67,7 @@ export function SaveLoadButtons(): JSX.Element | null {
       const text = await file.text();
       const config = parseConfig(text);
       setImporting(config);
+      setActiveModal('import-review');
       // Store configuration so 'Eşleşmeleri kontrol et' can reopen later.
       useImportConfigStore.getState().setLastConfig(config);
     } catch (err) {
@@ -150,10 +155,13 @@ export function SaveLoadButtons(): JSX.Element | null {
         </span>
       )}
 
-      {importing && (
+      {importing && importModalOpen && (
         <ImportReviewModal
           open
-          onClose={() => setImporting(null)}
+          onClose={() => {
+            setImporting(null);
+            setActiveModal(null);
+          }}
           config={importing}
           targetDatasetId={activeId}
           currentColumns={entry.columns}

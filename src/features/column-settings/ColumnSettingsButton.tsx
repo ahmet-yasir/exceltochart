@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useUiStore } from '@/store/ui-store';
 import { ColumnSettingsModal } from './ColumnSettingsModal';
 
 /**
@@ -9,7 +10,8 @@ import { ColumnSettingsModal } from './ColumnSettingsModal';
 export function ColumnSettingsButton(): JSX.Element | null {
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((s) => s.activeModal === 'column-settings');
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
 
   const entry = useMemo(
     () => (activeId ? datasets.get(activeId) : undefined),
@@ -26,7 +28,7 @@ export function ColumnSettingsButton(): JSX.Element | null {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setActiveModal('column-settings')}
         className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2"
         style={{
           color: 'var(--color-accent)',
@@ -51,7 +53,7 @@ export function ColumnSettingsButton(): JSX.Element | null {
           datasetId={entry.id}
           columns={entry.columns}
           current={entry.overrides ?? {}}
-          onClose={() => setOpen(false)}
+          onClose={() => setActiveModal(null)}
         />
       )}
     </>

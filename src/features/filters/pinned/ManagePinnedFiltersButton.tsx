@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useUiStore } from '@/store/ui-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { ManagePinnedFiltersModal } from './ManagePinnedFiltersModal';
 
@@ -12,7 +13,8 @@ export function ManagePinnedFiltersButton(): JSX.Element | null {
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const pinnedCols = usePinnedFiltersStore((s) => s.columns);
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((s) => s.activeModal === 'pinned-filters');
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
 
   const columns = useMemo(
     () => (activeId ? datasets.get(activeId)?.columns ?? [] : []),
@@ -25,7 +27,7 @@ export function ManagePinnedFiltersButton(): JSX.Element | null {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setActiveModal('pinned-filters')}
         className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
         style={{
           color: 'var(--color-accent)',
@@ -38,7 +40,7 @@ export function ManagePinnedFiltersButton(): JSX.Element | null {
         <ManagePinnedFiltersModal
           columns={columns}
           pinned={pinnedCols}
-          onClose={() => setOpen(false)}
+          onClose={() => setActiveModal(null)}
         />
       )}
     </>

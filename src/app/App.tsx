@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { useDatasetStore } from '@/store/dataset-store';
@@ -53,8 +53,8 @@ export function App(): JSX.Element {
   const compareConfig = useCompareConfigStore((s) => s.config);
 
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
-
-  const [builderOpen, setBuilderOpen] = useState(false);
+  const builderOpen = useUiStore((s) => s.activeModal === 'query-builder');
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
 
   // Load / seed widgets when the active (dataset, mode) changes.
   useEffect(() => {
@@ -189,7 +189,7 @@ export function App(): JSX.Element {
             <SidebarSection title={t('sidebar.section.widget')}>
               <button
                 type="button"
-                onClick={() => setBuilderOpen(true)}
+                onClick={() => setActiveModal('query-builder')}
                 className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
                 style={{
                   color: 'var(--color-accent)',
@@ -363,7 +363,7 @@ export function App(): JSX.Element {
       {activeEntry && (
         <QueryBuilderModal
           open={builderOpen}
-          onClose={() => setBuilderOpen(false)}
+          onClose={() => setActiveModal(null)}
           datasetId={activeEntry.id}
           columns={activeEntry.columns}
           onAdd={handleAddWidget}
