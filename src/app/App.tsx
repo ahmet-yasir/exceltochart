@@ -19,7 +19,6 @@ import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { DevPanel } from '@/components/DevPanel';
 import { useModeStore } from '@/store/mode-store';
 import { ModeToggle } from '@/components/ModeToggle';
 import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
@@ -135,7 +134,6 @@ export function App(): JSX.Element {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <DevPanel />
       {/* Skip-to-content link — visible only on keyboard focus, lets
           screen-reader / keyboard users jump past the sidebar. */}
       <a
