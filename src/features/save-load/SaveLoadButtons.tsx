@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { sanitizeFileName } from '@/lib/sanitize-filename';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
@@ -48,7 +49,8 @@ export function SaveLoadButtons(): JSX.Element | null {
         valueGroupings: entry.valueGroupings ?? {},
       });
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      downloadJson(`dashboard-${stamp}.json`, json);
+      const base = sanitizeFileName(effectiveDashboardName(entry)) || 'dashboard';
+      downloadJson(`${base}-${stamp}.json`, json);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
       setError(`Dışa aktarma başarısız: ${msg}`);

@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
@@ -258,13 +258,14 @@ export function App(): JSX.Element {
         style={{ transition: 'margin-left 0.25s ease' }}
       >
         {/* Compact header */}
-        <header className="flex items-center justify-between mb-4 pl-10">
+        <header className="flex items-center gap-3 mb-4 pl-10">
           <h1
-            className="text-lg font-semibold"
+            className="text-lg font-semibold shrink-0"
             style={{ color: 'var(--color-fg)' }}
           >
             exceltocharts
           </h1>
+          {activeEntry && <DashboardNameInput entry={activeEntry} />}
         </header>
 
         {/* Compare-mode banner + config panel (D-020). Banner shows the
@@ -370,5 +371,64 @@ export function App(): JSX.Element {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Inline-editable dashboard label rendered next to the app title.
+ * Local state mirrors the entry so typing is responsive; commits to
+ * the store on blur / Enter. Empty submission falls back to the file
+ * basename so users can always see *something*.
+ */
+function DashboardNameInput({
+  entry,
+}: {
+  entry: { id: string; fileName: string; dashboardName?: string };
+}): JSX.Element {
+  const setDashboardName = useDatasetStore((s) => s.setDashboardName);
+  const effective = effectiveDashboardName(entry);
+  const [draft, setDraft] = useState(effective);
+
+  // Re-seed local draft when switching datasets or after an external
+  // setDashboardName call (e.g. persisted name loaded post-upload).
+  useEffect(() => {
+    setDraft(effective);
+  }, [effective]);
+
+  const commit = (): void => {
+    const next = draft.trim();
+    // Only persist when the user actually changed something — avoid
+    // writing the file-basename default back into Dexie on every blur.
+    if (next === effective) return;
+    setDashboardName(entry.id, next);
+  };
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(effective);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      placeholder={effective}
+      aria-label="Pano adı"
+      title="Pano adı"
+      className="text-sm px-2 py-1 rounded flex-1 min-w-0 max-w-md"
+      style={{
+        background: 'transparent',
+        color: 'var(--color-fg)',
+        border: '1px solid transparent',
+      }}
+      onFocus={(e) =>
+        (e.currentTarget.style.borderColor = 'var(--color-border)')
+      }
+    />
   );
 }

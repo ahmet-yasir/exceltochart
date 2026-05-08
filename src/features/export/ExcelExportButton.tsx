@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { sanitizeFileName } from '@/lib/sanitize-filename';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { useModeStore } from '@/store/mode-store';
@@ -107,7 +108,7 @@ export function ExcelExportButton({
       };
 
       const { buffer } = await api.exportFilteredRows(req);
-      triggerDownload(buffer, entry.fileName);
+      triggerDownload(buffer, effectiveDashboardName(entry));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
       showError(`Excel'e aktarma başarısız: ${msg}`);
@@ -279,16 +280,16 @@ function readCssVar(name: string, fallback: string): string {
   return v.length > 0 ? v : fallback;
 }
 
-function triggerDownload(buffer: ArrayBuffer, sourceFileName: string): void {
+function triggerDownload(buffer: ArrayBuffer, dashboardName: string): void {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  const base = sourceFileName.replace(/\.[^.]+$/, '') || 'dashboard';
+  const base = sanitizeFileName(dashboardName) || 'dashboard';
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${base}-dashboard-${stamp}.xlsx`;
+  a.download = `${base}-${stamp}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

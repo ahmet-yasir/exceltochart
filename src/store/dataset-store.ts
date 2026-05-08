@@ -7,6 +7,25 @@ import type {
 } from '@/types/dataset';
 import type { ColumnTransform, FilterExpression } from '@/types/query';
 import type { ColumnProfile } from '@/engine/profiler';
+import { configDb } from '@/persistence/config-db';
+
+const DASHBOARD_NAME_KEY_PREFIX = 'dashboardName:';
+
+/** Strip the file extension off a filename to get a sensible default name. */
+export function defaultDashboardName(fileName: string): string {
+  return fileName.replace(/\.[^.]+$/, '') || fileName;
+}
+
+/** Resolve the effective name: user-set value, otherwise the file basename. */
+export function effectiveDashboardName(entry: {
+  dashboardName?: string;
+  fileName: string;
+}): string {
+  const trimmed = entry.dashboardName?.trim();
+  return trimmed && trimmed.length > 0
+    ? trimmed
+    : defaultDashboardName(entry.fileName);
+}
 
 /**
  * Per-dataset entry in the registry.
@@ -23,6 +42,13 @@ export type DatasetEntry = {
   overrides?: ColumnOverrides;
   /** Per-column value transforms (synonym maps + numeric bins). */
   valueGroupings?: Record<string, ColumnTransform>;
+  /**
+   * User-editable dashboard label. Defaults to the file basename on
+   * upload (set in `addDataset`). Surfaces in the page header and
+   * drives export filenames (Excel / JSON / PDF). Persisted via the
+   * Dexie preferences table under the key `dashboardName:${id}`.
+   */
+  dashboardName?: string;
 };
 
 type DatasetState = {
@@ -76,6 +102,13 @@ type DatasetState = {
   ) => void;
   /** Update lifecycle status (loading/error). */
   setStatus: (next: DatasetStatus) => void;
+  /**
+   * Update the user-facing dashboard name for a dataset. Empty / whitespace-
+   * only strings reset the entry's name (callers fall back to the file
+   * basename). Persistence is fire-and-forget through the preferences table
+   * so a Dexie hiccup never blocks the UI.
+   */
+  setDashboardName: (id: string, name: string) => void;
 
   // --- Filter actions ---
   /** Add a filter. Same-column drill-down filters are merged with OR via 'in'. */
@@ -212,6 +245,25 @@ export const useDatasetStore = create<DatasetState>((set) => ({
     }),
 
   setStatus: (next) => set({ status: next }),
+
+  setDashboardName: (id, name) =>
+    set((state) => {
+      const existing = state.datasets.get(id);
+      if (!existing) return state;
+      const trimmed = name.trim();
+      const next = new Map(state.datasets);
+      const { dashboardName: _drop, ...rest } = existing;
+      void _drop;
+      const updated: DatasetEntry =
+        trimmed.length > 0
+          ? { ...rest, dashboardName: trimmed }
+          : rest;
+      next.set(id, updated);
+      // Fire-and-forget persistence — never block the UI on Dexie.
+      const key = `${DASHBOARD_NAME_KEY_PREFIX}${id}`;
+      void configDb.preferences.put({ key, value: trimmed });
+      return { datasets: next };
+    }),
 
   addFilter: (filter) =>
     set((state) => {

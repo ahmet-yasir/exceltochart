@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { sanitizeFileName } from '@/lib/sanitize-filename';
 import type { FilterExpression } from '@/types/query';
 import { listCharts } from './chart-registry';
 
@@ -70,7 +71,10 @@ export function DashboardPdfButton(): JSX.Element | null {
       });
 
       drawCoverPage(doc, {
-        fileName: entry.fileName,
+        // Cover page shows the user-chosen dashboard label so a re-imported
+        // file with a custom name reads sensibly. Falls back to the file
+        // basename via effectiveDashboardName.
+        fileName: effectiveDashboardName(entry),
         rowCount: entry.rowCount,
         chartCount: snapshots.length,
         filters,
@@ -84,9 +88,8 @@ export function DashboardPdfButton(): JSX.Element | null {
       }
 
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      const base =
-        entry.fileName.replace(/\.[^.]+$/, '') || 'dashboard';
-      doc.save(`${base}-dashboard-${stamp}.pdf`);
+      const base = sanitizeFileName(effectiveDashboardName(entry)) || 'dashboard';
+      doc.save(`${base}-${stamp}.pdf`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
       setError(`PDF oluşturma başarısız: ${msg}`);

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getQueryWorker } from '@/engine/worker-client';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useStorageStore } from '@/store/storage-store';
+import { configDb } from '@/persistence/config-db';
 
 /**
  * File picker that hands the selected file to the query worker for
@@ -14,6 +15,7 @@ export function UploadButton(): JSX.Element {
   const setStatus = useDatasetStore((s) => s.setStatus);
   const addDataset = useDatasetStore((s) => s.addDataset);
   const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
+  const setDashboardName = useDatasetStore((s) => s.setDashboardName);
   const storageStatus = useStorageStore((s) => s.estimate.status);
   const refreshStorage = useStorageStore((s) => s.refresh);
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,18 @@ export function UploadButton(): JSX.Element {
       const api = getQueryWorker();
       const preview = await api.loadFile(file);
       addDataset(preview, file.name);
+
+      // Pull any previously-saved dashboard name for this dataset id —
+      // datasetIds are deterministic from the file name (Phase 1) so a
+      // re-upload of the same file restores the user's chosen label.
+      configDb.preferences
+        .get(`dashboardName:${preview.datasetId}`)
+        .then((pref) => {
+          if (pref?.value) setDashboardName(preview.datasetId, pref.value);
+        })
+        .catch((err: unknown) => {
+          console.warn('dashboardName load failed', err);
+        });
 
       // Profile runs in the background — UI stays responsive while it
       // populates. Failure is non-fatal (UI falls back to raw types).
