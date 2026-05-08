@@ -1,9 +1,21 @@
 ---
 name: Phase 10 — Post-brief Fixes & UX
-status: DRAFT — awaiting user clarification on Q1–Q3
+status: locked — Q1/Q2/Q3 answered, awaiting `go` to start Step 1.1
 branch: phase/10-fixes
 base: master @ 5e6a1ba (post phase-09-complete)
 ---
+
+## Resolved questions
+
+- **Q1 = (a):** Sidebar cleanup (Steps 8.1–8.4) and drop zone (Step
+  11) ship now — they're cleanups any future design will inherit.
+- **Q2 = (a):** Multi-sheet Excel — each sheet owns its own
+  dashboard. Switching sheets swaps the active dataset; widgets,
+  layouts, and pinned filters persist per-sheet under the same
+  `(datasetId, mode)` key already used by the persistence layer.
+- **Q3 = deferred:** Picking the new app name parks until later.
+  Step 12 stays in the plan, executes only after the user supplies
+  the name.
 
 # Phase 10 plan — Post-brief fixes & UX
 
@@ -161,44 +173,28 @@ on direction before code changes.
 
 ---
 
-## Open questions before I commit work
+## Locked sequencing (Q1 = a, Q2 = a, Q3 = deferred)
 
-- **Q1 (sol menü timing):** "Yeni ara yüz tasarımı daha sonra
-  yapılacak ara yüz değişikliklerini ona göre yap" — should I:
-  (a) Do Steps 8 + 11 now since they're cleanup that any design
-      will inherit (remove FPS / depolama / fix modal stacking),
-  (b) Hold all UI changes until the design lands?
-- **Q2 (multi-sheet behaviour):** When user switches sheets in
-  the same workbook:
-  (a) Each sheet is its own dashboard (widgets reset per sheet);
-  (b) Widgets follow the user across sheets (same widget set
-      runs on each sheet's data).
-  Option (a) is simpler; (b) is closer to "tek panodan işlem".
-- **Q3 (yeni isim):** Do you want me to suggest names, or are you
-  bringing one? Either way I'll wait for the final string before
-  touching package.json / index.html.
+1. **Step 1.1** UpgradeError on Apply (Dexie blocker)
+2. **Step 1.2** Pasta tarih (close-out from Phase 9 follow-up)
+3. **Step 6** Değer gruplama "eşleşmeyen değerler" kaldır
+4. **Step 8.1** Depolama paneli kaldır (sidebar)
+5. **Step 8.2** Sağ üst FPS / DevPanel overlay kaldır
+6. **Step 8.3** Tek modal kuralı (yeni modal açılınca öncekini kapat)
+7. **Step 8.4** "Görünüm" → "Tercihler" başlık değişimi
+8. **Step 5**  Dashboard isimlendirme (header + export filename)
+9. **Step 2**  Pasta — limitsiz seçeneği + toplam veri sayısı opsiyonu
+10. **Step 3** Grafiklerde reload butonu + investigate root cause
+11. **Step 1.3** Compare bar/line tarih hizalama (period-relative offset)
+12. **Step 4** PDF export Türkçe karakter (font embed)
+13. **Step 7** Data preview "tümü kaldır" UX
+14. **Step 11** Giriş ekranına drop zone
+15. **Step 9** i18n kapsamlı denetim — `docs/i18n-audit.md` ile takip
+16. **Step 10** Çoklu Excel sayfası (per-sheet dashboards, Q2 = a)
+17. **Step 12** Yeni uygulama ismi (kullanıcı ismi getirince)
 
-## Sequencing proposal
-
-If Q1 = (a), Q2 = (a), Q3 = "I'll bring one", I'd do:
-
-1. Step 1.1 (UpgradeError) — blocker
-2. Step 1.2 (pie date) — quick close-out
-3. Step 6 (değer gruplama UI) — trivial alongside #1.1
-4. Step 8.1 + 8.2 (depolama / FPS removal) — trivial
-5. Step 8.3 (single-modal) — small
-6. Step 8.4 (Tercihler rename) — i18n key tweak
-7. Step 5 (dashboard isimlendirme)
-8. Step 2 + 3 (pasta opts + reload)
-9. Step 1.3 (compare bar/line alignment) — bigger SQL change
-10. Step 4 (PDF Türkçe)
-11. Step 7 (data preview UX)
-12. Step 11 (drop zone)
-13. Step 9 (i18n audit) — biggest, last so other steps' new strings are caught
-14. Step 10 (multi-sheet) — biggest scope change
-15. Step 12 (rename) when name decided
-
-If Q1 = (b), Steps 8 + 11 + 5 wait for the design.
+Each step lands as one or more focused commits per the brief's 8.3
+discipline. Phase gates only at the end (full report + tag).
 
 ## Definition of done for Phase 10
 
