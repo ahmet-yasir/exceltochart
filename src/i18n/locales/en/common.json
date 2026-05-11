@@ -12,6 +12,16 @@
       "dataSettings": "Data settings",
       "dashboard": "Dashboard",
       "preferences": "Preferences"
+    },
+    "button": {
+      "managePinnedFilters": "Manage filter columns",
+      "columnSettings": "Column settings",
+      "valueGroupings": "Value grouping",
+      "columnMatchCheck": "Check column mappings",
+      "columnMatchCheckEnabled": "Check column mappings against the last imported config",
+      "columnMatchCheckDisabled": "No config has been imported yet",
+      "exportJson": "Export dashboard (.json)",
+      "importJson": "Import dashboard (.json)"
     }
   },
   "upload": {

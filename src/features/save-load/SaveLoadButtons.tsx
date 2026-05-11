@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { sanitizeFileName } from '@/lib/sanitize-filename';
 import { useWidgetsStore } from '@/store/widgets-store';
@@ -19,6 +20,7 @@ import { ImportReviewModal } from './ImportReviewModal';
  * import a JSON file into the current dataset (via review modal).
  */
 export function SaveLoadButtons(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
@@ -127,7 +129,7 @@ export function SaveLoadButtons(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        Panoyu dışa aktar (.json)
+        {t('sidebar.button.exportJson')}
       </button>
       <button
         type="button"
@@ -138,7 +140,7 @@ export function SaveLoadButtons(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        Panoyu içe aktar (.json)
+        {t('sidebar.button.importJson')}
       </button>
       <input
         ref={fileInputRef}

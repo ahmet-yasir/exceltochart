@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useUiStore } from '@/store/ui-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
@@ -10,6 +11,7 @@ import { ManagePinnedFiltersModal } from './ManagePinnedFiltersModal';
  * be dropped anywhere without prop drilling.
  */
 export function ManagePinnedFiltersButton(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const pinnedCols = usePinnedFiltersStore((s) => s.columns);
@@ -34,7 +36,7 @@ export function ManagePinnedFiltersButton(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        Sütunları Yönet
+        {t('sidebar.button.managePinnedFilters')}
       </button>
       {open && (
         <ManagePinnedFiltersModal

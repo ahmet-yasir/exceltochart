@@ -12,6 +12,16 @@
       "dataSettings": "Veri ayarları",
       "dashboard": "Pano",
       "preferences": "Tercihler"
+    },
+    "button": {
+      "managePinnedFilters": "Sütunları Yönet",
+      "columnSettings": "Sütun ayarları",
+      "valueGroupings": "Değer gruplama",
+      "columnMatchCheck": "Eşleşmeleri kontrol et",
+      "columnMatchCheckEnabled": "Son içe aktarılan config ile sütun eşleşmelerini kontrol et",
+      "columnMatchCheckDisabled": "Henüz bir config içe aktarılmadı",
+      "exportJson": "Panoyu dışa aktar (.json)",
+      "importJson": "Panoyu içe aktar (.json)"
     }
   },
   "upload": {

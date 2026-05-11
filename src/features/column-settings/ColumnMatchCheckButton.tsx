@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useUiStore } from '@/store/ui-store';
 import { useWidgetsStore } from '@/store/widgets-store';
@@ -17,6 +18,7 @@ import { ImportReviewModal } from '@/features/save-load/ImportReviewModal';
  * reloaded from Dexie.
  */
 export function ColumnMatchCheckButton(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
@@ -62,11 +64,11 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
         }}
         title={
           hasConfig
-            ? 'Son içe aktarılan config ile sütun eşleşmelerini kontrol et'
-            : 'Henüz bir config içe aktarılmadı'
+            ? t('sidebar.button.columnMatchCheckEnabled')
+            : t('sidebar.button.columnMatchCheckDisabled')
         }
       >
-        <span>Eşleşmeleri kontrol et</span>
+        <span>{t('sidebar.button.columnMatchCheck')}</span>
       </button>
 
       {open && lastConfig && (

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useUiStore } from '@/store/ui-store';
 import { ColumnSettingsModal } from './ColumnSettingsModal';
@@ -8,6 +9,7 @@ import { ColumnSettingsModal } from './ColumnSettingsModal';
  * active dataset. Reads columns and current override map from the store.
  */
 export function ColumnSettingsButton(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const open = useUiStore((s) => s.activeModal === 'column-settings');
@@ -35,7 +37,7 @@ export function ColumnSettingsButton(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        <span>Sütun ayarları</span>
+        <span>{t('sidebar.button.columnSettings')}</span>
         {overrideCount > 0 && (
           <span
             className="text-[10px] px-1.5 rounded"

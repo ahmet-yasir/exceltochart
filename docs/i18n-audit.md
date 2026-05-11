@@ -1,0 +1,84 @@
+# i18n Audit — Phase 10 Step 9
+
+Tracks the file-by-file i18n sweep for Phase 10's "Dil değiştirme her
+yere etki etmiyor" complaint. Goal: every user-visible string flows
+through `useTranslation().t(...)` or an equivalent indirection. Also
+TR strings get a wording review while we're touching each file.
+
+## Methodology
+
+1. Walk the codebase in batches (one batch = one commit).
+2. For each file:
+   - List any **hard-coded user-visible** strings (JSX text, ARIA
+     labels, titles, placeholders, alerts, error messages surfaced
+     to the user).
+   - Add i18n keys + tr/en values for them.
+   - Note typos / clarity issues in the TR side as we go.
+3. Update this file with status: `audit / fix / verify` per row.
+
+JSDoc comments and worker SQL strings are **out of scope** — they're
+not surfaced to the user.
+
+## Legend
+
+- `audit` — file scanned, findings listed.
+- `fix` — keys added + strings routed through `t(...)`.
+- `verify` — manual screenshot check after a build pass.
+
+---
+
+## File map
+
+| Area | File | Status | Notes |
+|---|---|---|---|
+| App shell | `src/app/App.tsx` | fix (batch 1) | "exceltocharts" header is the app name (Step 12 will rename); empty-state copy moved to drop zone (Step 11). Pano adı placeholder uses `t`. |
+| App shell | `src/components/Sidebar.tsx` | audit (batch 1) | "Paneli aç / Paneli kapat" already keyed (`sidebar.open` / `sidebar.close`). |
+| App shell | `src/components/ModeToggle.tsx` | audit | All TR via `t('mode.label')` / `t('mode.normal')` / `t('mode.compare')`. |
+| App shell | `src/components/PrivacyIndicator.tsx` | audit | Hardcoded "Çevrimdışı Mod" — TODO key it. |
+| App shell | `src/components/PrivacyModal.tsx` | audit | Likely hardcoded — TODO. |
+| App shell | `src/components/LanguageSwitcher.tsx` | audit | TODO. |
+| App shell | `src/components/ThemeSwitcher.tsx` | audit | TODO. |
+| Sidebar buttons | `src/features/filters/pinned/ManagePinnedFiltersButton.tsx` | fix (batch 1) | "Sütunları Yönet" → `sidebar.button.managePinnedFilters`. |
+| Sidebar buttons | `src/features/column-settings/ColumnSettingsButton.tsx` | fix (batch 1) | "Sütun ayarları" → `sidebar.button.columnSettings`. |
+| Sidebar buttons | `src/features/column-settings/ColumnMatchCheckButton.tsx` | fix (batch 1) | "Eşleşmeleri kontrol et" + tooltip → keyed. |
+| Sidebar buttons | `src/features/value-groupings/ValueGroupingsButton.tsx` | fix (batch 1) | "Değer gruplama" → `sidebar.button.valueGroupings`. |
+| Sidebar buttons | `src/features/save-load/SaveLoadButtons.tsx` | fix (batch 1) | "Panoyu dışa aktar (.json)" / "Panoyu içe aktar (.json)" → keyed. |
+| Export | `src/features/export/ExcelExportButton.tsx` | TODO (batch 5) | "Excel'e aktar (.xlsx)" + error / confirm dialogs hardcoded. |
+| Export | `src/features/export/DashboardPdfButton.tsx` | TODO (batch 5) | "PDF'e aktar (.pdf)", cover page text, etc. |
+| Export | `src/features/export/ChartExportButton.tsx` | TODO (batch 5) | "PNG" button hardcoded. |
+| Filters | `src/features/filters/FilterBar.tsx` | TODO (batch 3) | Filter chips, undo button. |
+| Filters | `src/features/filters/pinned/*` (4 files) | TODO (batch 3) | DateSlot / NumericSlot / TextSlot / PinnedFilterBar — pickers + reset buttons. |
+| Modals | `src/features/query-builder/QueryBuilderModal.tsx` | TODO (batch 2) | Add Widget modal — "Widget Ekle", labels, "Vazgeç / Ekle" buttons. |
+| Modals | `src/features/query-builder/WidgetSettingsModal.tsx` | TODO (batch 2) | Settings panel sections, toggle labels. |
+| Modals | `src/features/value-groupings/ValueGroupingsModal.tsx` | TODO (batch 2) | "Değer gruplama" modal header + actions. |
+| Modals | `src/features/value-groupings/MapEditor.tsx` | TODO (batch 2) | "Mevcut değerler", "Tümünü seç", "Yeni etiket", "Seçilenleri grupla", "Gruplar", etc. |
+| Modals | `src/features/value-groupings/BinEditor.tsx` | TODO (batch 2) | Bin editor labels. |
+| Modals | `src/features/column-settings/ColumnSettingsModal.tsx` | TODO (batch 2) | Column override modal. |
+| Modals | `src/features/filters/pinned/ManagePinnedFiltersModal.tsx` | TODO (batch 2) | Pin manager modal. |
+| Modals | `src/features/save-load/ImportReviewModal.tsx` | TODO (batch 2) | "Sütun eşleştirme", "Vazgeç / Uygula", per-row column copy. |
+| Compare | `src/features/compare/CompareConfigPanel.tsx` | audit | Already routes through `t('mode.panel.*')`. ✓ |
+| Compare | `src/features/compare/CompareEmptyHint.tsx` | TODO | Likely uses `t` already; verify. |
+| Upload | `src/features/upload/UploadButton.tsx` | audit | Routes through `t('upload.*')`. ✓ |
+| Upload | `src/features/upload/UploadDropZone.tsx` | TODO (batch 4) | New file from Step 11 — has TR copy: "Başlamak için dosyayı buraya sürükleyin", "veya tıklayarak seçin — CSV / XLSX desteklenir". |
+| Widgets | `src/widgets/WidgetContainer.tsx` | TODO (batch 5) | Title-bar buttons (settings, remove), drag handle aria. |
+| Widgets | `src/widgets/DataTable.tsx` | TODO (batch 5) | "Data Preview" (passed from App), "İlk sayfa", "Önceki / Sonraki", "Sütun görünürlüğü", "Tümünü göster / gizle", recovery banner. |
+| Widgets | `src/widgets/ReloadButton.tsx` | TODO (batch 5) | "Yeniden yükle" aria + title. |
+| Widgets | `src/widgets/CompareTableWidget.tsx` | audit | Routes through `t('compare.table.*')`. ✓ |
+| Widgets | `src/widgets/{BarChart,LineChart,PieChart,KpiCard}.tsx` | audit | Charts have no user-visible TR text in render (chrome is shared in WidgetContainer). ✓ |
+
+---
+
+## Wording review notes (TR)
+
+Collected while auditing — none yet, will fill per batch.
+
+---
+
+## i18n key conventions
+
+- Use dotted namespaces matching the file's feature: `sidebar.button.*`,
+  `filters.pinned.*`, `widget.settings.*`, etc.
+- For dialog actions, reuse `common.apply` / `common.cancel` / etc.
+  rather than per-modal duplicates.
+- Pluralisation via i18next's `_one` / `_other` suffix where needed
+  (Phase 10 only adds singular keys; pluralisation is its own pass).
