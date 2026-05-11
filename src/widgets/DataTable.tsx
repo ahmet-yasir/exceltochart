@@ -221,6 +221,26 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               No rows
             </div>
           )}
+          {/* Visible-column recovery banner — when the user has hidden
+              every column the table body collapses to a row of empty
+              cells, which feels like the data vanished. Surface a one-
+              click "Tümünü göster" right inside the empty area. */}
+          {table.getVisibleLeafColumns().length === 0 && (
+            <div
+              className="flex flex-col items-center justify-center gap-2 p-4 text-xs"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              <span>Tüm sütunlar gizli.</span>
+              <button
+                type="button"
+                onClick={() => table.toggleAllColumnsVisible(true)}
+                className="text-xs px-3 py-1 rounded text-white"
+                style={{ background: 'var(--color-accent)' }}
+              >
+                Tümünü göster
+              </button>
+            </div>
+          )}
         </div>
 
         {total > 0 && (
@@ -328,27 +348,42 @@ function ColumnVisibilityDropdown({
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[200px] p-2"
+          className="absolute right-0 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[220px] p-2"
           style={{
             background: 'var(--color-bg)',
             border: '1px solid var(--color-border)',
           }}
         >
-          {/* Toggle all */}
-          <label
-            className="flex items-center gap-2 px-2 py-1 text-xs font-medium cursor-pointer border-b mb-1"
-            style={{
-              color: 'var(--color-fg)',
-              borderColor: 'var(--color-border)',
-            }}
+          {/* Explicit show-all / hide-all so it's never ambiguous which
+              direction the toggle moves — replaces the old single
+              checkbox that flipped its meaning based on current state. */}
+          <div
+            className="flex gap-1 mb-1 pb-1 border-b"
+            style={{ borderColor: 'var(--color-border)' }}
           >
-            <input
-              type="checkbox"
-              checked={table.getIsAllColumnsVisible()}
-              onChange={table.getToggleAllColumnsVisibilityHandler()}
-            />
-            Tümünü seç
-          </label>
+            <button
+              type="button"
+              onClick={() => table.toggleAllColumnsVisible(true)}
+              className="flex-1 text-[11px] px-2 py-1 rounded hover:opacity-80"
+              style={{
+                color: 'var(--color-accent)',
+                border: '1px solid var(--color-border)',
+              }}
+            >
+              Tümünü göster
+            </button>
+            <button
+              type="button"
+              onClick={() => table.toggleAllColumnsVisible(false)}
+              className="flex-1 text-[11px] px-2 py-1 rounded hover:opacity-80"
+              style={{
+                color: 'var(--color-muted)',
+                border: '1px solid var(--color-border)',
+              }}
+            >
+              Tümünü gizle
+            </button>
+          </div>
           {allColumns.map((column) => (
             <label
               key={column.id}
