@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
+import { UploadDropZone } from '@/features/upload/UploadDropZone';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useUiStore } from '@/store/ui-store';
@@ -334,26 +335,10 @@ export function App(): JSX.Element {
             />
           </div>
         ) : (
-          <section className="flex items-center justify-center h-[60vh]">
-            {status.kind === 'idle' && (
-              <div className="text-center">
-                <p
-                  className="text-sm mb-3"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  Başlamak için sol panelden bir CSV veya XLSX dosyası yükleyin.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => useUiStore.getState().setSidebarOpen(true)}
-                  className="text-xs px-4 py-2 rounded-md text-white"
-                  style={{ background: 'var(--color-accent)' }}
-                >
-                  Paneli Aç
-                </button>
-              </div>
-            )}
-          </section>
+          // Empty state — render the drop zone so the landing surface
+          // itself accepts files (Phase 10 step 11). The sidebar Upload
+          // button stays as the secondary path.
+          <UploadDropZone />
         )}
       </main>
 
