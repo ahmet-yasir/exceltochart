@@ -47,6 +47,66 @@
     "retry": "Retry",
     "skipToContent": "Skip to content"
   },
+  "widgetSettings": {
+    "title": "Widget settings",
+    "titleField": "Title",
+    "limit": "Row limit",
+    "unlimited": "Unlimited",
+    "chartOptions": "Chart options",
+    "showXAxis": "X axis labels",
+    "showYAxis": "Y axis labels",
+    "showLegend": "Legend",
+    "colorPalette": "Color palette",
+    "axisTitleFontSize": "Axis title font size (px)",
+    "axisTitleFontSizeHint": "Applies only to the X and Y axis titles",
+    "dateBucket": "Time bucket",
+    "dateBucketHint": "Date column grouping (default: month)",
+    "xAxisRotation": "X axis label rotation (°)",
+    "xAxisRotationHint": "0 = auto",
+    "xAxisTitle": "X axis title",
+    "yAxisTitle": "Y axis title",
+    "xAxisTitlePlaceholder": "e.g. {{example}}",
+    "yAxisTitlePlaceholder": "e.g. {{example}}",
+    "categoryPlaceholder": "category",
+    "smooth": "Smooth line",
+    "showBarLabels": "Bar value labels",
+    "pieLabelFormat": "Label format",
+    "pieLabelPosition": "Label position",
+    "donut": "Donut (inner hole)",
+    "pieShowTotal": "Show total in top-left",
+    "seriesLabels": "Series labels",
+    "customLabelPlaceholder": "Custom label (auto if empty)",
+    "note": "Note",
+    "notePlaceholder": "Add a note below the chart… (multi-line supported)",
+    "showSql": "Show SQL",
+    "copy": "Copy",
+    "palette": {
+      "default": "Default",
+      "vibrant": "Vibrant",
+      "pastel": "Pastel",
+      "cool": "Cool",
+      "warm": "Warm",
+      "mono": "Mono"
+    },
+    "dateBucketOptions": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
+    "pieLabelFormatOptions": {
+      "both": "Name + Value + Percent",
+      "name-value": "Name + Value",
+      "name-percent": "Name + Percent",
+      "percent-value": "Percent + Value",
+      "percent": "Percent only",
+      "value": "Value only",
+      "name": "Name only"
+    },
+    "pieLabelPositionOptions": {
+      "outside": "Outside",
+      "inside": "Inside"
+    }
+  },
   "queryBuilder": {
     "title": "Add widget",
     "kindLabel": "Widget kind",

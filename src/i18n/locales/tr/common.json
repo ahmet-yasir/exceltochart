@@ -47,6 +47,66 @@
     "retry": "Yeniden dene",
     "skipToContent": "İçeriğe atla"
   },
+  "widgetSettings": {
+    "title": "Widget Ayarları",
+    "titleField": "Başlık",
+    "limit": "Satır limiti",
+    "unlimited": "Limitsiz",
+    "chartOptions": "Grafik Seçenekleri",
+    "showXAxis": "X ekseni etiketleri",
+    "showYAxis": "Y ekseni etiketleri",
+    "showLegend": "Açıklama (legend)",
+    "colorPalette": "Renk paleti",
+    "axisTitleFontSize": "Eksen başlığı yazı boyutu (px)",
+    "axisTitleFontSizeHint": "Sadece X ve Y eksen başlıklarına uygulanır",
+    "dateBucket": "Zaman sıklığı",
+    "dateBucketHint": "Tarih kolonu için gruplama (varsayılan: ay)",
+    "xAxisRotation": "X ekseni etiket açısı (°)",
+    "xAxisRotationHint": "0 = otomatik döndürme",
+    "xAxisTitle": "X ekseni başlığı",
+    "yAxisTitle": "Y ekseni başlığı",
+    "xAxisTitlePlaceholder": "örn. {{example}}",
+    "yAxisTitlePlaceholder": "örn. {{example}}",
+    "categoryPlaceholder": "kategori",
+    "smooth": "Yumuşak çizgi",
+    "showBarLabels": "Bar üstü değer etiketi",
+    "pieLabelFormat": "Etiket formatı",
+    "pieLabelPosition": "Etiket konumu",
+    "donut": "Donut (iç boşluk)",
+    "pieShowTotal": "Toplam veri sayısını göster (sol üst)",
+    "seriesLabels": "Seri Etiketleri",
+    "customLabelPlaceholder": "Özel etiket (boş bırakılırsa otomatik)",
+    "note": "Not",
+    "notePlaceholder": "Grafik altına not ekleyin… (birden fazla satır desteklenir)",
+    "showSql": "SQL göster",
+    "copy": "Kopyala",
+    "palette": {
+      "default": "Varsayılan",
+      "vibrant": "Canlı",
+      "pastel": "Pastel",
+      "cool": "Soğuk",
+      "warm": "Sıcak",
+      "mono": "Tek Renk"
+    },
+    "dateBucketOptions": {
+      "day": "Gün",
+      "month": "Ay",
+      "year": "Yıl"
+    },
+    "pieLabelFormatOptions": {
+      "both": "İsim + Değer + Yüzde",
+      "name-value": "İsim + Değer",
+      "name-percent": "İsim + Yüzde",
+      "percent-value": "Yüzde + Değer",
+      "percent": "Sadece Yüzde",
+      "value": "Sadece Değer",
+      "name": "Sadece İsim"
+    },
+    "pieLabelPositionOptions": {
+      "outside": "Dışarıda",
+      "inside": "İçeride"
+    }
+  },
   "queryBuilder": {
     "title": "Widget Ekle",
     "kindLabel": "Widget türü",
