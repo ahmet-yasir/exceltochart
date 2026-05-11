@@ -23,7 +23,8 @@ type QueryBuilderModalProps = {
 
 type KindOption = {
   value: WidgetKind;
-  label: string;
+  /** Suffix of `queryBuilder.kind.<labelKey>` — resolved through i18n. */
+  labelKey: 'kpi' | 'bar' | 'line' | 'pie' | 'compareTable';
   /** Modes where this kind is selectable. Other modes show it disabled. */
   availableIn: ReadonlyArray<DashboardMode>;
 };
@@ -35,14 +36,20 @@ type KindOption = {
  * a pie's single-series model; `compare-table` is compare-only because
  * its rows are deltas across the two configured periods.
  */
+/**
+ * Display labels resolve through i18n at render time
+ * (`t('queryBuilder.kind.<value>')`); declaring them in this list as
+ * the i18n key suffix keeps the data shape stable without leaking
+ * hard-coded TR strings.
+ */
 const ALL_KIND_OPTIONS: ReadonlyArray<KindOption> = [
-  { value: 'kpi', label: 'KPI', availableIn: ['normal', 'compare'] },
-  { value: 'bar', label: 'Bar', availableIn: ['normal', 'compare'] },
-  { value: 'line', label: 'Çizgi', availableIn: ['normal', 'compare'] },
-  { value: 'pie', label: 'Pasta', availableIn: ['normal'] },
+  { value: 'kpi', labelKey: 'kpi', availableIn: ['normal', 'compare'] },
+  { value: 'bar', labelKey: 'bar', availableIn: ['normal', 'compare'] },
+  { value: 'line', labelKey: 'line', availableIn: ['normal', 'compare'] },
+  { value: 'pie', labelKey: 'pie', availableIn: ['normal'] },
   {
     value: 'compare-table',
-    label: 'Karşılaştırma Tablosu',
+    labelKey: 'compareTable',
     availableIn: ['compare'],
   },
 ];
@@ -149,7 +156,7 @@ export function QueryBuilderModal({
   const isMulti = MULTI_CAPABLE_KINDS.includes(kind);
 
   const suggestedTitle = rowCountKpi
-    ? 'Toplam Satır Sayısı'
+    ? t('queryBuilder.rowCountKpi.defaultTitle')
     : defaultTitle(
         kind,
         metricColumn,
@@ -220,7 +227,7 @@ export function QueryBuilderModal({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="Widget ekle"
+        aria-label={t('queryBuilder.title')}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[85vh] overflow-y-auto outline-none"
         style={{
@@ -230,11 +237,11 @@ export function QueryBuilderModal({
         }}
       >
         <header className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">Widget Ekle</h2>
+          <h2 className="text-base font-semibold">{t('queryBuilder.title')}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t('common.close')}
             className="text-lg opacity-70 hover:opacity-100"
             style={{ color: 'var(--color-muted)' }}
           >
@@ -245,7 +252,7 @@ export function QueryBuilderModal({
         {/* Widget kind */}
         <div>
           <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-            Widget türü
+            {t('queryBuilder.kindLabel')}
           </label>
           <div className="flex gap-1 flex-wrap">
             {KIND_OPTIONS.map((opt) => {
@@ -272,7 +279,7 @@ export function QueryBuilderModal({
                     opacity: opt.disabled ? 0.45 : 1,
                   }}
                 >
-                  {opt.label}
+                  {t(`queryBuilder.kind.${opt.labelKey}`)}
                 </button>
               );
             })}
@@ -294,9 +301,11 @@ export function QueryBuilderModal({
               onChange={(e) => setRowCountKpi(e.target.checked)}
             />
             <span>
-              <span className="font-medium">Veri sayısı KPI'ı</span>{' '}
+              <span className="font-medium">
+                {t('queryBuilder.rowCountKpi.title')}
+              </span>{' '}
               <span style={{ color: 'var(--color-muted)' }}>
-                (excel'deki toplam satır)
+                {t('queryBuilder.rowCountKpi.hint')}
               </span>
             </span>
           </label>
@@ -308,7 +317,7 @@ export function QueryBuilderModal({
             {kind !== 'kpi' && (
               <div>
                 <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-                  Grupla
+                  {t('queryBuilder.groupBy')}
                 </label>
                 <select
                   value={groupBy}
@@ -328,7 +337,7 @@ export function QueryBuilderModal({
             {/* Metric column */}
             <div>
               <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-                Metrik sütun
+                {t('queryBuilder.metricColumn')}
               </label>
               <select
                 value={metricColumn}
@@ -347,7 +356,7 @@ export function QueryBuilderModal({
             {/* Aggregation */}
             <div>
               <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-                Toplama işlemi
+                {t('queryBuilder.aggregation')}
               </label>
               <select
                 value={aggregation}
@@ -381,7 +390,7 @@ export function QueryBuilderModal({
                   className="block text-xs mb-1"
                   style={{ color: 'var(--color-muted)' }}
                 >
-                  Satır limiti
+                  {t('queryBuilder.limit')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -410,7 +419,7 @@ export function QueryBuilderModal({
                         setLimit(e.target.checked ? 0 : DEFAULT_CHART_LIMIT)
                       }
                     />
-                    Limitsiz
+                    {t('queryBuilder.unlimited')}
                   </label>
                 </div>
               </div>
@@ -421,7 +430,7 @@ export function QueryBuilderModal({
         {/* Title */}
         <div>
           <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-            Başlık
+            {t('queryBuilder.titleField')}
           </label>
           <input
             type="text"
@@ -442,7 +451,7 @@ export function QueryBuilderModal({
             className="text-xs px-3 py-1 rounded"
             style={{ color: 'var(--color-muted)' }}
           >
-            Vazgeç
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -451,7 +460,7 @@ export function QueryBuilderModal({
             className="text-xs px-3 py-1 rounded text-white disabled:opacity-50"
             style={{ background: 'var(--color-accent)' }}
           >
-            Ekle
+            {t('common.add')}
           </button>
         </div>
       </div>
@@ -475,6 +484,7 @@ function ExtraMetricsEditor({
   metrics,
   onChange,
 }: ExtraMetricsEditorProps): JSX.Element {
+  const { t } = useTranslation();
   function addMetric(): void {
     const col = columns[0]?.name ?? '';
     if (!col) return;
@@ -495,7 +505,7 @@ function ExtraMetricsEditor({
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-          Ek metrikler
+          {t('queryBuilder.extraMetrics.title')}
         </span>
         <button
           type="button"
@@ -506,13 +516,13 @@ function ExtraMetricsEditor({
             border: '1px dashed var(--color-accent)',
           }}
         >
-          + Metrik
+          {t('queryBuilder.extraMetrics.addButton')}
         </button>
       </div>
 
       {metrics.length === 0 && (
         <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
-          Birden çok seri göstermek için metrik ekleyin.
+          {t('queryBuilder.extraMetrics.hint')}
         </span>
       )}
 
@@ -548,7 +558,7 @@ function ExtraMetricsEditor({
             <button
               type="button"
               onClick={() => removeAt(i)}
-              aria-label="Metrik kaldır"
+              aria-label={t('queryBuilder.extraMetrics.removeAria')}
               className="px-2 rounded hover:opacity-80"
               style={{ color: 'var(--color-danger)' }}
             >

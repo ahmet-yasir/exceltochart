@@ -43,8 +43,37 @@
     "close": "Kapat",
     "save": "Kaydet",
     "delete": "Sil",
+    "add": "Ekle",
     "retry": "Yeniden dene",
     "skipToContent": "İçeriğe atla"
+  },
+  "queryBuilder": {
+    "title": "Widget Ekle",
+    "kindLabel": "Widget türü",
+    "kind": {
+      "kpi": "KPI",
+      "bar": "Bar",
+      "line": "Çizgi",
+      "pie": "Pasta",
+      "compareTable": "Karşılaştırma Tablosu"
+    },
+    "rowCountKpi": {
+      "title": "Veri sayısı KPI'ı",
+      "hint": "(excel'deki toplam satır)",
+      "defaultTitle": "Toplam Satır Sayısı"
+    },
+    "groupBy": "Grupla",
+    "metricColumn": "Metrik sütun",
+    "aggregation": "Toplama işlemi",
+    "limit": "Satır limiti",
+    "unlimited": "Limitsiz",
+    "titleField": "Başlık",
+    "extraMetrics": {
+      "title": "Ek metrikler",
+      "addButton": "+ Metrik",
+      "removeAria": "Metrik kaldır",
+      "hint": "Birden çok seri göstermek için metrik ekleyin."
+    }
   },
   "errors": {
     "widgetFailed": "Bu widget yüklenemedi.",

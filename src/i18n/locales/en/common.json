@@ -43,8 +43,37 @@
     "close": "Close",
     "save": "Save",
     "delete": "Delete",
+    "add": "Add",
     "retry": "Retry",
     "skipToContent": "Skip to content"
+  },
+  "queryBuilder": {
+    "title": "Add widget",
+    "kindLabel": "Widget kind",
+    "kind": {
+      "kpi": "KPI",
+      "bar": "Bar",
+      "line": "Line",
+      "pie": "Pie",
+      "compareTable": "Comparison Table"
+    },
+    "rowCountKpi": {
+      "title": "Row-count KPI",
+      "hint": "(total rows in the file)",
+      "defaultTitle": "Total Row Count"
+    },
+    "groupBy": "Group by",
+    "metricColumn": "Metric column",
+    "aggregation": "Aggregation",
+    "limit": "Row limit",
+    "unlimited": "Unlimited",
+    "titleField": "Title",
+    "extraMetrics": {
+      "title": "Extra metrics",
+      "addButton": "+ Metric",
+      "removeAria": "Remove metric",
+      "hint": "Add metrics to render multiple series."
+    }
   },
   "errors": {
     "widgetFailed": "This widget failed to load.",
