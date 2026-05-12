@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { ColumnMeta } from '@/types/dataset';
 import type { ColumnTransform } from '@/types/query';
 import { configDb } from '@/persistence/config-db';
@@ -29,6 +30,7 @@ export function ValueGroupingsModal({
   current,
   onClose,
 }: Props): JSX.Element {
+  const { t } = useTranslation();
   const trapRef = useFocusTrap();
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
   const [draft, setDraft] =
@@ -108,12 +110,12 @@ export function ValueGroupingsModal({
             className="text-sm font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            Değer gruplama
+            {t('valueGroupings.title')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t('common.close')}
             className="text-lg px-2 rounded hover:opacity-80"
             style={{ color: 'var(--color-muted)' }}
           >
@@ -128,7 +130,7 @@ export function ValueGroupingsModal({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Sütun ara…"
+              placeholder={t('valueGroupings.searchColumn')}
               className="text-xs p-1.5 rounded"
               style={{ border: '1px solid var(--color-border)' }}
             />
@@ -141,7 +143,7 @@ export function ValueGroupingsModal({
                   className="text-xs p-2"
                   style={{ color: 'var(--color-muted)' }}
                 >
-                  Eşleşme yok.
+                  {t('valueGroupings.noColumnMatch')}
                 </div>
               )}
               {filteredColumns.map((c) => {
@@ -188,7 +190,7 @@ export function ValueGroupingsModal({
                 className="text-xs"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Bir sütun seçin.
+                {t('valueGroupings.selectColumn')}
               </div>
             )}
             {selectedCol && (
@@ -206,7 +208,7 @@ export function ValueGroupingsModal({
                       className="text-[10px] uppercase"
                       style={{ color: 'var(--color-muted)' }}
                     >
-                      {selectedMeta?.sqlType} · {isNumericCol ? 'aralık' : 'eşleme'}
+                      {selectedMeta?.sqlType} · {isNumericCol ? t('valueGroupings.modeRange') : t('valueGroupings.modeMap')}
                     </div>
                   </div>
                   {selectedDraft && (
@@ -219,7 +221,7 @@ export function ValueGroupingsModal({
                         border: '1px solid var(--color-danger)',
                       }}
                     >
-                      Gruplamayı sil
+                      {t('valueGroupings.removeGrouping')}
                     </button>
                   )}
                 </div>
@@ -270,7 +272,7 @@ export function ValueGroupingsModal({
             className="text-xs px-3 py-1 rounded disabled:opacity-60"
             style={{ color: 'var(--color-muted)' }}
           >
-            Vazgeç
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -281,7 +283,7 @@ export function ValueGroupingsModal({
             className="text-xs px-3 py-1 rounded text-white disabled:opacity-60"
             style={{ background: 'var(--color-accent)' }}
           >
-            {busy ? 'Uygulanıyor…' : 'Uygula'}
+            {busy ? t('valueGroupings.applying') : t('common.apply')}
           </button>
         </div>
       </div>

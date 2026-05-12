@@ -47,6 +47,39 @@
     "retry": "Yeniden dene",
     "skipToContent": "İçeriğe atla"
   },
+  "valueGroupings": {
+    "title": "Değer gruplama",
+    "searchColumn": "Sütun ara…",
+    "noColumnMatch": "Eşleşme yok.",
+    "selectColumn": "Bir sütun seçin.",
+    "modeRange": "aralık",
+    "modeMap": "eşleme",
+    "removeGrouping": "Gruplamayı sil",
+    "applying": "Uygulanıyor…",
+    "map": {
+      "existingValues": "Mevcut değerler",
+      "selectAllVisible": "Tümünü seç",
+      "clearSelection": "Temizle ({{n}})",
+      "searchValue": "Değer ara…",
+      "loading": "Yükleniyor…",
+      "noValues": "Değer yok.",
+      "newLabelPlaceholder": "Yeni etiket (örn. İç Anadolu)",
+      "groupSelected": "Seçilenleri grupla",
+      "groups": "Gruplar ({{n}})",
+      "noGroupsYet": "Henüz grup yok. Soldan değer seçip etiket ver.",
+      "deleteGroup": "Grubu sil",
+      "removeMember": "{{value}} değerini gruptan çıkar"
+    },
+    "bin": {
+      "rangeStart": "Min",
+      "rangeEnd": "Max",
+      "label": "Etiket",
+      "removeAria": "Aralığı sil",
+      "boundsNote": "Aralık sınırları [min, max) şeklindedir (min dahil, max dışında). Min veya max boş bırakılırsa açık uçludur.",
+      "fallbackLabel": "Aralık dışı etiketi:",
+      "fallbackPlaceholder": "Diğer"
+    }
+  },
   "widgetSettings": {
     "title": "Widget Ayarları",
     "titleField": "Başlık",

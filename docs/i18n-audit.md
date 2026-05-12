@@ -50,9 +50,9 @@ not surfaced to the user.
 | Filters | `src/features/filters/pinned/*` (4 files) | TODO (batch 3) | DateSlot / NumericSlot / TextSlot / PinnedFilterBar — pickers + reset buttons. |
 | Modals | `src/features/query-builder/QueryBuilderModal.tsx` | TODO (batch 2) | Add Widget modal — "Widget Ekle", labels, "Vazgeç / Ekle" buttons. |
 | Modals | `src/features/query-builder/WidgetSettingsModal.tsx` | TODO (batch 2) | Settings panel sections, toggle labels. |
-| Modals | `src/features/value-groupings/ValueGroupingsModal.tsx` | TODO (batch 2) | "Değer gruplama" modal header + actions. |
-| Modals | `src/features/value-groupings/MapEditor.tsx` | TODO (batch 2) | "Mevcut değerler", "Tümünü seç", "Yeni etiket", "Seçilenleri grupla", "Gruplar", etc. |
-| Modals | `src/features/value-groupings/BinEditor.tsx` | TODO (batch 2) | Bin editor labels. |
+| Modals | `src/features/value-groupings/ValueGroupingsModal.tsx` | fix (batch 2c) | Header, search placeholder, mode tag, Vazgeç/Uygula → `valueGroupings.*` + `common.*`. |
+| Modals | `src/features/value-groupings/MapEditor.tsx` | fix (batch 2c) | Side headers, select-all / clear, search placeholder, group input, group card delete / member chip aria → `valueGroupings.map.*` (with `{{n}}` / `{{value}}` interpolation). |
+| Modals | `src/features/value-groupings/BinEditor.tsx` | fix (batch 2c) | Column headers ("Min" / "Max" / "Etiket" kept abbreviated to fit narrow grid columns), bounds-note, fallback label + placeholder, row delete aria → `valueGroupings.bin.*`. Pruned speculative `intro` / `autoLabel` / `addBin` / `noBinsYet` keys the previous draft staged — the current editor has no such UI. |
 | Modals | `src/features/column-settings/ColumnSettingsModal.tsx` | TODO (batch 2) | Column override modal. |
 | Modals | `src/features/filters/pinned/ManagePinnedFiltersModal.tsx` | TODO (batch 2) | Pin manager modal. |
 | Modals | `src/features/save-load/ImportReviewModal.tsx` | TODO (batch 2) | "Sütun eşleştirme", "Vazgeç / Uygula", per-row column copy. |

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ColumnTransform } from '@/types/query';
 import { getQueryWorker } from '@/engine/worker-client';
 
@@ -24,6 +25,7 @@ export function MapEditor({
   value,
   onChange,
 }: Props): JSX.Element {
+  const { t } = useTranslation();
   const [mapping, setMapping] = useState<Record<string, string>>(
     () => ({ ...(value?.mapping ?? {}) }),
   );
@@ -192,7 +194,7 @@ export function MapEditor({
               className="text-[10px] uppercase"
               style={{ color: 'var(--color-muted)' }}
             >
-              Mevcut değerler
+              {t('valueGroupings.map.existingValues')}
               {!distinctLoading && (
                 <span className="ml-1 normal-case">
                   ({visibleValues.length}
@@ -211,7 +213,7 @@ export function MapEditor({
                 className="text-[11px] px-1.5 py-0.5 rounded hover:opacity-80 disabled:opacity-40"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Tümünü seç
+                {t('valueGroupings.map.selectAllVisible')}
               </button>
               {selected.size > 0 && (
                 <button
@@ -220,7 +222,7 @@ export function MapEditor({
                   className="text-[11px] px-1.5 py-0.5 rounded hover:opacity-80"
                   style={{ color: 'var(--color-muted)' }}
                 >
-                  Temizle ({selected.size})
+                  {t('valueGroupings.map.clearSelection', { n: selected.size })}
                 </button>
               )}
             </div>
@@ -230,7 +232,7 @@ export function MapEditor({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Değer ara…"
+            placeholder={t('valueGroupings.map.searchValue')}
             className="p-1.5 rounded"
             style={{ border: '1px solid var(--color-border)' }}
           />
@@ -248,7 +250,7 @@ export function MapEditor({
                 className="p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Yükleniyor…
+                {t('valueGroupings.map.loading')}
               </div>
             )}
             {!distinctLoading && visibleValues.length === 0 && (
@@ -256,7 +258,7 @@ export function MapEditor({
                 className="p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Değer yok.
+                {t('valueGroupings.map.noValues')}
               </div>
             )}
             {!distinctLoading &&
@@ -308,7 +310,7 @@ export function MapEditor({
               type="text"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              placeholder="Yeni etiket (örn. İç Anadolu)"
+              placeholder={t('valueGroupings.map.newLabelPlaceholder')}
               className="flex-1 p-1.5 rounded"
               style={{ border: '1px solid var(--color-border)' }}
               onKeyDown={(e) => {
@@ -325,7 +327,7 @@ export function MapEditor({
               className="text-xs px-3 py-1.5 rounded text-white disabled:opacity-40"
               style={{ background: 'var(--color-accent)' }}
             >
-              Seçilenleri grupla
+              {t('valueGroupings.map.groupSelected')}
             </button>
           </div>
         </div>
@@ -339,7 +341,7 @@ export function MapEditor({
             className="text-[10px] uppercase"
             style={{ color: 'var(--color-muted)' }}
           >
-            Gruplar ({groups.length})
+            {t('valueGroupings.map.groups', { n: groups.length })}
           </div>
           <div
             className="flex-1 overflow-auto flex flex-col gap-2"
@@ -350,7 +352,7 @@ export function MapEditor({
                 className="p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Henüz grup yok. Soldan değer seçip etiket ver.
+                {t('valueGroupings.map.noGroupsYet')}
               </div>
             )}
             {groups.map(([label, members]) => (
@@ -384,6 +386,7 @@ function GroupCard({
   onRemoveMember: (src: string) => void;
   onDelete: () => void;
 }): JSX.Element {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(label);
 
   useEffect(() => {
@@ -419,10 +422,10 @@ function GroupCard({
         <button
           type="button"
           onClick={onDelete}
-          aria-label="Grubu sil"
+          aria-label={t('valueGroupings.map.deleteGroup')}
           className="text-xs px-1.5 py-1 rounded hover:opacity-80"
           style={{ color: 'var(--color-danger)' }}
-          title="Grubu sil"
+          title={t('valueGroupings.map.deleteGroup')}
         >
           ×
         </button>
@@ -444,7 +447,7 @@ function GroupCard({
             <button
               type="button"
               onClick={() => onRemoveMember(m)}
-              aria-label={`${m} değerini gruptan çıkar`}
+              aria-label={t('valueGroupings.map.removeMember', { value: m })}
               className="opacity-60 hover:opacity-100"
               style={{ color: 'var(--color-muted)' }}
             >

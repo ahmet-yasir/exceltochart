@@ -47,6 +47,39 @@
     "retry": "Retry",
     "skipToContent": "Skip to content"
   },
+  "valueGroupings": {
+    "title": "Value grouping",
+    "searchColumn": "Search column…",
+    "noColumnMatch": "No matches.",
+    "selectColumn": "Select a column.",
+    "modeRange": "range",
+    "modeMap": "map",
+    "removeGrouping": "Remove grouping",
+    "applying": "Applying…",
+    "map": {
+      "existingValues": "Existing values",
+      "selectAllVisible": "Select all",
+      "clearSelection": "Clear ({{n}})",
+      "searchValue": "Search value…",
+      "loading": "Loading…",
+      "noValues": "No values.",
+      "newLabelPlaceholder": "New label (e.g. Anatolia)",
+      "groupSelected": "Group selected",
+      "groups": "Groups ({{n}})",
+      "noGroupsYet": "No groups yet. Pick values on the left and label them.",
+      "deleteGroup": "Delete group",
+      "removeMember": "Remove {{value}} from group"
+    },
+    "bin": {
+      "rangeStart": "Min",
+      "rangeEnd": "Max",
+      "label": "Label",
+      "removeAria": "Remove range",
+      "boundsNote": "Range bounds are [min, max) (min inclusive, max exclusive). Leave min or max blank for an open end.",
+      "fallbackLabel": "Out-of-range label:",
+      "fallbackPlaceholder": "Other"
+    }
+  },
   "widgetSettings": {
     "title": "Widget settings",
     "titleField": "Title",
