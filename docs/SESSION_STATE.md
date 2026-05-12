@@ -1,7 +1,7 @@
 # Session State
 
 **Updated:** 2026-05-12
-**Current branch:** `phase/10-fixes` (tip `a185f2d`)
+**Current branch:** `phase/10-fixes` (tip `c2f9366`)
 **Parent:** `master` @ `5e6a1ba` (post phase-09-complete)
 
 ## Phase status
@@ -39,7 +39,20 @@ breakdown:
   via a new `aggregationLabelKey(agg)` helper paralleling
   `opLabelKey` in `filters/column-types.ts`.
 
-## Gate at tip (`a185f2d`)
+## Two follow-up regression fixes after the docs-closeout
+
+Both came from this phase's own work; both shipped before the merge:
+
+- **`3820be3`** — compare-SQL `+(DATE, BIGINT)` binder error. Step
+  1.3's `<date> + (DATE 'A' - DATE 'B')` resolved to BIGINT but DuckDB
+  only has `+(DATE, INTEGER)`. Switched to precomputing the day diff
+  in JS (`daysBetween` helper) and emitting an integer literal.
+- **`c2f9366`** — DataTable collapsed to ~50 px when all columns were
+  hidden, leaving the column-visibility dropdown dangling. Added
+  `h-full` + `flex-1` so the body fills the widget regardless of
+  visible-column count.
+
+## Gate at tip (`c2f9366`)
 
 - `tsc --noEmit`: 0 errors
 - `vitest run`: **257 / 257** (was 251 → +6 from step 1.3's compare-SQL tests)

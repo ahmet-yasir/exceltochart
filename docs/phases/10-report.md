@@ -2,7 +2,7 @@
 name: Phase 10 — Post-brief Fixes & UX
 branch: phase/10-fixes
 base: master @ 5e6a1ba (post phase-09-complete)
-tip: ffc58e4
+tip: c2f9366
 status: shipped, awaiting `proceed` for merge + tag; steps 10 + 12 withdrawn from scope
 date: 2026-05-12
 ---
@@ -38,7 +38,26 @@ captured in `docs/phases/10-plan.md` and the locked Q1/Q2/Q3 answers.
 | 11  | `535fa73` | Drop-zone landing screen replaces the centred-prompt empty state. |
 | 12  | **withdrawn** | New app name — initially deferred pending user pick, then withdrawn at closeout. App keeps the `exceltocharts` label. |
 
-## Gate at tip (`a185f2d`)
+## Follow-up fixes after the initial closeout
+
+Two regressions surfaced when the user road-tested the freshly-merged
+tip; both came from this phase's own work, both fixed before the
+phase actually merged:
+
+- **`3820be3`** — compare-mode chart grouped by the date column hit
+  `Binder Error: No function matches the given name and argument types
+  '+(DATE, BIGINT)'`. Step 1.3's `<date> + (DATE 'A' - DATE 'B')`
+  expression resolved the inner subtraction to BIGINT but DuckDB only
+  has `+(DATE, INTEGER)`. Switched to precomputing the day diff in JS
+  and emitting an integer literal (`<date> + 365`), which also reads
+  better in "Show SQL".
+- **`c2f9366`** — DataTable empty-state regression from step 7's
+  "all-columns-hidden" recovery banner. Banner pinned the body to
+  ~50 px, leaving the column-visibility dropdown dangling. Pinned the
+  table area to fill the widget vertically (`h-full` + `flex-1`) so
+  the dropdown always has room.
+
+## Gate at tip (`c2f9366`)
 
 - `tsc --noEmit`: **0 errors**
 - `vitest run`: **257 / 257** (was 251 at phase-9-complete + p9-followups merge → +6 from step 1.3's compare-SQL tests)
