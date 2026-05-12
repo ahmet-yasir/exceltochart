@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
 import { FilterChip } from './FilterChip';
 import { PinnedFilterBar } from './pinned/PinnedFilterBar';
 
 export function FilterBar(): JSX.Element | null {
+  const { t } = useTranslation();
   const filters = useDatasetStore((s) => s.filters);
   const removeFilter = useDatasetStore((s) => s.removeFilter);
   const clearFilters = useDatasetStore((s) => s.clearFilters);
@@ -45,7 +47,7 @@ export function FilterBar(): JSX.Element | null {
             className="text-xs ml-auto px-2 py-0.5 rounded hover:opacity-80"
             style={{ color: 'var(--color-danger)' }}
           >
-            Tümünü temizle
+            {t('filters.clearAll')}
           </button>
         </div>
       )}

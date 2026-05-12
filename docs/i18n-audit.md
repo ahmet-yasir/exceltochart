@@ -46,8 +46,13 @@ not surfaced to the user.
 | Export | `src/features/export/ExcelExportButton.tsx` | TODO (batch 5) | "Excel'e aktar (.xlsx)" + error / confirm dialogs hardcoded. |
 | Export | `src/features/export/DashboardPdfButton.tsx` | TODO (batch 5) | "PDF'e aktar (.pdf)", cover page text, etc. |
 | Export | `src/features/export/ChartExportButton.tsx` | TODO (batch 5) | "PNG" button hardcoded. |
-| Filters | `src/features/filters/FilterBar.tsx` | TODO (batch 3) | Filter chips, undo button. |
-| Filters | `src/features/filters/pinned/*` (4 files) | TODO (batch 3) | DateSlot / NumericSlot / TextSlot / PinnedFilterBar — pickers + reset buttons. |
+| Filters | `src/features/filters/FilterBar.tsx` | fix (batch 3) | "Tümünü temizle" → `filters.clearAll`. |
+| Filters | `src/features/filters/FilterChip.tsx` | fix (batch 3) | Chip body + remove aria. Operator labels (`is empty`, `between`, `contains`, …) routed through `filters.op.*` so a TR build no longer leaks English. `notIn`, `between`, `contains`, `notContains` get `{{value}}` / `{{lo}}` / `{{hi}}` interpolation; multi-select chip uses `filters.chip.countIn`. |
+| Filters | `src/features/filters/column-types.ts` | fix (batch 3) | Added `opLabelKey(op)` helper that maps a `FilterOperator` to its `filters.op.*` i18n key. Static `.label` arrays kept untouched as a non-translated fallback; UI callers prefer `t(opLabelKey(op))`. |
+| Filters | `src/features/filters/pinned/PinnedFilterBar.tsx` | fix (batch 3) | Empty-state hint, apply title (with `{{n}}` dirty count), reset title. |
+| Filters | `src/features/filters/pinned/DateSlot.tsx` | fix (batch 3) | From/To labels + per-input `aria-label` with `{{column}}` interpolation. |
+| Filters | `src/features/filters/pinned/NumericSlot.tsx` | fix (batch 3) | Operator dropdown labels now via `t(opLabelKey(op))`; "Koşul" / "Min Değer" / "Max Değer" / "Değer" labels, placeholders, and per-control arias all keyed. |
+| Filters | `src/features/filters/pinned/TextSlot.tsx` | fix (batch 3) | Button label ("Tümü" / "{{n}} seçili"), popover search placeholder, select-all / clear, loading / no-match / more-available states, clear-selection aria. |
 | Modals | `src/features/query-builder/QueryBuilderModal.tsx` | TODO (batch 2) | Add Widget modal — "Widget Ekle", labels, "Vazgeç / Ekle" buttons. |
 | Modals | `src/features/query-builder/WidgetSettingsModal.tsx` | TODO (batch 2) | Settings panel sections, toggle labels. |
 | Modals | `src/features/value-groupings/ValueGroupingsModal.tsx` | fix (batch 2c) | Header, search placeholder, mode tag, Vazgeç/Uygula → `valueGroupings.*` + `common.*`. |

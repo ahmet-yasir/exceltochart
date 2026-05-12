@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   usePinnedFiltersStore,
   type SlotDraft,
 } from '@/store/pinned-filters-store';
 import type { FilterOperator } from '@/types/query';
-import { NULLARY_OPS, NUMERIC_OPS, parseValue } from '../column-types';
+import { NULLARY_OPS, NUMERIC_OPS, opLabelKey, parseValue } from '../column-types';
 
 type Props = {
   column: string;
@@ -17,6 +18,7 @@ type Props = {
  * keystroke; the global Apply button performs the commit.
  */
 export function NumericSlot({ column, sqlType }: Props): JSX.Element {
+  const { t } = useTranslation();
   const draft = usePinnedFiltersStore((s) => s.drafts[column]);
   const setDraft = usePinnedFiltersStore((s) => s.setDraft);
 
@@ -59,14 +61,14 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
           className="text-[10px]"
           style={{ color: 'var(--color-muted)' }}
         >
-          Koşul
+          {t('filters.pinned.operator')}
         </label>
         <select
           value={operator}
           onChange={(e) =>
             emit(e.target.value as FilterOperator, primary, secondary)
           }
-          aria-label={`${column} operatörü`}
+          aria-label={t('filters.pinned.operatorAria', { column })}
           className="w-full text-xs p-1 rounded"
           style={{
             background: 'var(--color-surface)',
@@ -76,7 +78,7 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
         >
           {NUMERIC_OPS.map((op) => (
             <option key={op.value} value={op.value}>
-              {op.label}
+              {t(opLabelKey(op.value))}
             </option>
           ))}
         </select>
@@ -87,14 +89,20 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
             className="text-[10px]"
             style={{ color: 'var(--color-muted)' }}
           >
-            {isBetween ? 'Min Değer' : 'Değer'}
+            {isBetween
+              ? t('filters.pinned.minValue')
+              : t('filters.pinned.value')}
           </label>
           <input
             type="number"
             value={primary}
             onChange={(e) => emit(operator, e.target.value, secondary)}
-            placeholder={isBetween ? 'Min' : 'Değer'}
-            aria-label={`${column} değer`}
+            placeholder={
+              isBetween
+                ? t('filters.pinned.minPlaceholder')
+                : t('filters.pinned.valuePlaceholder')
+            }
+            aria-label={t('filters.pinned.valueAria', { column })}
             className="w-full text-xs p-1 rounded"
             style={{
               background: 'var(--color-surface)',
@@ -110,14 +118,14 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
             className="text-[10px]"
             style={{ color: 'var(--color-muted)' }}
           >
-            Max Değer
+            {t('filters.pinned.maxValue')}
           </label>
           <input
             type="number"
             value={secondary}
             onChange={(e) => emit(operator, primary, e.target.value)}
-            placeholder="Max"
-            aria-label={`${column} üst değer`}
+            placeholder={t('filters.pinned.maxPlaceholder')}
+            aria-label={t('filters.pinned.upperValueAria', { column })}
             className="w-full text-xs p-1 rounded"
             style={{
               background: 'var(--color-surface)',
@@ -131,7 +139,7 @@ export function NumericSlot({ column, sqlType }: Props): JSX.Element {
         type="button"
         onClick={clear}
         disabled={!draft}
-        aria-label={`${column} sıfırla`}
+        aria-label={t('filters.pinned.numericResetAria', { column })}
         className="text-xs px-1.5 rounded disabled:opacity-40 self-end mb-0.5"
         style={{
           border: '1px solid var(--color-border)',

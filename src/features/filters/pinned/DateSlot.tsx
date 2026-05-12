@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   usePinnedFiltersStore,
   type SlotDraft,
@@ -12,6 +13,7 @@ type Props = {
  * both inputs are filled; clears when either is empty.
  */
 export function DateSlot({ column }: Props): JSX.Element {
+  const { t } = useTranslation();
   const draft = usePinnedFiltersStore((s) => s.drafts[column]);
   const setDraft = usePinnedFiltersStore((s) => s.setDraft);
 
@@ -40,13 +42,13 @@ export function DateSlot({ column }: Props): JSX.Element {
           className="text-[10px]"
           style={{ color: 'var(--color-muted)' }}
         >
-          Başlangıç Tarihi
+          {t('filters.pinned.dateFrom')}
         </label>
         <input
           type="date"
           value={from}
           onChange={(e) => emit(e.target.value, to)}
-          aria-label={`${column} başlangıç`}
+          aria-label={t('filters.pinned.dateFromAria', { column })}
           className="w-full text-xs p-1 rounded"
           style={{
             background: 'var(--color-surface)',
@@ -60,13 +62,13 @@ export function DateSlot({ column }: Props): JSX.Element {
           className="text-[10px]"
           style={{ color: 'var(--color-muted)' }}
         >
-          Bitiş Tarihi
+          {t('filters.pinned.dateTo')}
         </label>
         <input
           type="date"
           value={to}
           onChange={(e) => emit(from, e.target.value)}
-          aria-label={`${column} bitiş`}
+          aria-label={t('filters.pinned.dateToAria', { column })}
           className="w-full text-xs p-1 rounded"
           style={{
             background: 'var(--color-surface)',
@@ -79,7 +81,7 @@ export function DateSlot({ column }: Props): JSX.Element {
         type="button"
         onClick={() => setDraft(column, null)}
         disabled={!from && !to}
-        aria-label={`${column} tarihi sıfırla`}
+        aria-label={t('filters.pinned.dateResetAria', { column })}
         className="text-xs px-1.5 rounded disabled:opacity-40 self-end mb-0.5"
         style={{
           border: '1px solid var(--color-border)',
