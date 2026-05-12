@@ -310,6 +310,20 @@
     "groupBy": "Group by",
     "metricColumn": "Metric column",
     "aggregation": "Aggregation",
+    "aggregations": {
+      "sum": "Sum",
+      "avg": "Average",
+      "min": "Min",
+      "max": "Max",
+      "median": "Median",
+      "count": "Count",
+      "count_distinct": "Unique count"
+    },
+    "defaultTitle": {
+      "simple": "{{agg}} of {{col}}",
+      "grouped": "{{agg}} of {{col}} by {{group}}"
+    },
+    "seriesDefault": "{{agg}} {{col}}",
     "limit": "Row limit",
     "unlimited": "Unlimited",
     "titleField": "Title",

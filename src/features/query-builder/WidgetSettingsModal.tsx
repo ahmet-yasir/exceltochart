@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { WidgetConfig, ChartOptions, ColorPalette } from '@/types/widget';
 import type { DateBucket } from '@/types/query';
 import {
-  AGGREGATION_LABELS,
+  aggregationLabelKey,
   DEFAULT_DATE_BUCKET,
   buildSpec,
 } from '@/engine/widget-spec';
@@ -348,7 +348,7 @@ export function WidgetSettingsModal({
                     value={opts.yAxisTitle ?? ''}
                     onChange={(e) => updateOpt('yAxisTitle', e.target.value)}
                     placeholder={t('widgetSettings.yAxisTitlePlaceholder', {
-                      example: `${AGGREGATION_LABELS[widget.metric.aggregation]} ${widget.metric.column}`,
+                      example: `${t(aggregationLabelKey(widget.metric.aggregation))} ${widget.metric.column}`,
                     })}
                     className="w-full text-xs p-1.5 rounded"
                     style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
@@ -437,7 +437,7 @@ export function WidgetSettingsModal({
             {t('widgetSettings.seriesLabels')}
           </h3>
           <Field
-            label={`${AGGREGATION_LABELS[widget.metric.aggregation]} ${widget.metric.column}`}
+            label={`${t(aggregationLabelKey(widget.metric.aggregation))} ${widget.metric.column}`}
           >
             <input
               type="text"
@@ -451,7 +451,7 @@ export function WidgetSettingsModal({
           {widget.extraMetrics?.map((em, i) => (
             <Field
               key={`${em.column}-${em.aggregation}-${i}`}
-              label={`${AGGREGATION_LABELS[em.aggregation]} ${em.column}`}
+              label={`${t(aggregationLabelKey(em.aggregation))} ${em.column}`}
             >
               <input
                 type="text"

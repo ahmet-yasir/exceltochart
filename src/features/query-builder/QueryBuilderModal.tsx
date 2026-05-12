@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { Aggregation } from '@/types/query';
 import type { ColumnMeta } from '@/types/dataset';
 import type { WidgetConfig, WidgetKind } from '@/types/widget';
 import {
-  AGGREGATION_LABELS,
+  aggregationLabelKey,
   aggregationsForColumn,
   DEFAULT_CHART_LIMIT,
 } from '@/engine/widget-spec';
@@ -57,16 +58,21 @@ const ALL_KIND_OPTIONS: ReadonlyArray<KindOption> = [
 const MULTI_CAPABLE_KINDS: WidgetKind[] = ['bar', 'line'];
 
 function defaultTitle(
+  t: TFunction,
   kind: WidgetKind,
   metricColumn: string,
   aggregation: Aggregation,
   groupBy: string | undefined,
 ): string {
-  const aggLabel = AGGREGATION_LABELS[aggregation];
-  if (kind === 'kpi') return `${aggLabel} of ${metricColumn}`;
-  return groupBy
-    ? `${aggLabel} of ${metricColumn} by ${groupBy}`
-    : `${aggLabel} of ${metricColumn}`;
+  const agg = t(aggregationLabelKey(aggregation));
+  if (kind === 'kpi' || !groupBy) {
+    return t('queryBuilder.defaultTitle.simple', { agg, col: metricColumn });
+  }
+  return t('queryBuilder.defaultTitle.grouped', {
+    agg,
+    col: metricColumn,
+    group: groupBy,
+  });
 }
 
 function genId(prefix: string): string {
@@ -158,6 +164,7 @@ export function QueryBuilderModal({
   const suggestedTitle = rowCountKpi
     ? t('queryBuilder.rowCountKpi.defaultTitle')
     : defaultTitle(
+        t,
         kind,
         metricColumn,
         aggregation,
@@ -366,7 +373,7 @@ export function QueryBuilderModal({
               >
                 {availableAggs.map((a) => (
                   <option key={a} value={a}>
-                    {AGGREGATION_LABELS[a]}
+                    {t(aggregationLabelKey(a))}
                   </option>
                 ))}
               </select>
@@ -551,7 +558,7 @@ function ExtraMetricsEditor({
             >
               {aggs.map((a) => (
                 <option key={a} value={a}>
-                  {AGGREGATION_LABELS[a]}
+                  {t(aggregationLabelKey(a))}
                 </option>
               ))}
             </select>

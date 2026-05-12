@@ -7,10 +7,11 @@ import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { useModeStore } from '@/store/mode-store';
 import { useCompareConfigStore } from '@/store/compare-config-store';
 import { getQueryWorker } from '@/engine/worker-client';
-import { buildSpec, AGGREGATION_LABELS } from '@/engine/widget-spec';
+import { buildSpec, aggregationLabelKey } from '@/engine/widget-spec';
 import { formatPeriod } from '@/features/compare/format-period';
 import { listCharts } from './chart-registry';
 import type {
+  Aggregation,
   ChartImage,
   ExportRequest,
   WidgetExportSpec,
@@ -219,7 +220,7 @@ function buildWidgetExportSpecs(
       title: w.title,
       kind: w.kind as 'bar' | 'line' | 'pie',
       spec,
-      seriesNames: buildSeriesNames(w),
+      seriesNames: buildSeriesNames(w, t),
       groupByColumn: w.groupBy,
     };
     if (groupByColumnSqlType) item.groupByColumnSqlType = groupByColumnSqlType;
@@ -240,12 +241,13 @@ function buildWidgetExportSpecs(
   return out;
 }
 
-function buildSeriesNames(w: WidgetConfig): Record<string, string> {
+function buildSeriesNames(w: WidgetConfig, t: TFunction): Record<string, string> {
   const labelOf = (m: {
-    aggregation: keyof typeof AGGREGATION_LABELS;
+    aggregation: Aggregation;
     column: string;
     label?: string;
-  }): string => m.label?.trim() || `${AGGREGATION_LABELS[m.aggregation]} ${m.column}`;
+  }): string =>
+    m.label?.trim() || `${t(aggregationLabelKey(m.aggregation))} ${m.column}`;
   const out: Record<string, string> = { metric: labelOf(w.metric) };
   w.extraMetrics?.forEach((em, i) => {
     out[`metric_${i + 1}`] = labelOf(em);

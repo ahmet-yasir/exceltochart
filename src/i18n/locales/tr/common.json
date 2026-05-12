@@ -310,6 +310,20 @@
     "groupBy": "Grupla",
     "metricColumn": "Metrik sütun",
     "aggregation": "Toplama işlemi",
+    "aggregations": {
+      "sum": "Toplam",
+      "avg": "Ortalama",
+      "min": "Min",
+      "max": "Maks",
+      "median": "Medyan",
+      "count": "Adet",
+      "count_distinct": "Tekil Adet"
+    },
+    "defaultTitle": {
+      "simple": "{{agg}} {{col}}",
+      "grouped": "{{agg}} {{col}} ({{group}})"
+    },
+    "seriesDefault": "{{agg}} {{col}}",
     "limit": "Satır limiti",
     "unlimited": "Limitsiz",
     "titleField": "Başlık",

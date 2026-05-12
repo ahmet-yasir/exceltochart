@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { WidgetConfig } from '@/types/widget';
-import type { FilterExpression } from '@/types/query';
-import { buildSpec } from '@/engine/widget-spec';
+import type { Aggregation, FilterExpression } from '@/types/query';
+import { aggregationLabelKey, buildSpec } from '@/engine/widget-spec';
 import { KpiCard } from '@/widgets/KpiCard';
 import { BarChartWidget } from '@/widgets/BarChart';
 import { LineChartWidget } from '@/widgets/LineChart';
 import { PieChartWidget } from '@/widgets/PieChart';
 import { CompareTableWidget } from '@/widgets/CompareTableWidget';
-import { AGGREGATION_LABELS } from '@/engine/widget-spec';
 import { WidgetSettingsModal } from '@/features/query-builder/WidgetSettingsModal';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useDatasetStore } from '@/store/dataset-store';
@@ -25,6 +25,7 @@ type WidgetProps = {
  * a `WidgetConfig` and wires remove + settings handlers into its title bar.
  */
 export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element {
+  const { t } = useTranslation();
   const groupByColumnSqlType = useDatasetStore((s) => {
     if (!widget.groupBy) return undefined;
     const cols = s.datasets.get(widget.datasetId)?.columns;
@@ -50,16 +51,22 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
   };
 
   // Build series name map from metric aliases → column labels. Prefers the
-  // user-edited `label` when present, otherwise falls back to `${agg} ${col}`.
+  // user-edited `label` when present, otherwise falls back to the localized
+  // `${agg} ${col}` template (re-runs on locale switch via the `t` dep).
   const seriesNames = useMemo(() => {
-    const defaultLabel = (m: { aggregation: keyof typeof AGGREGATION_LABELS; column: string; label?: string }): string =>
-      m.label?.trim() || `${AGGREGATION_LABELS[m.aggregation]} ${m.column}`;
+    const defaultLabel = (m: {
+      aggregation: Aggregation;
+      column: string;
+      label?: string;
+    }): string =>
+      m.label?.trim() ||
+      `${t(aggregationLabelKey(m.aggregation))} ${m.column}`;
     const map: Record<string, string> = { metric: defaultLabel(widget.metric) };
     widget.extraMetrics?.forEach((em, i) => {
       map[`metric_${i + 1}`] = defaultLabel(em);
     });
     return map;
-  }, [widget.metric, widget.extraMetrics]);
+  }, [widget.metric, widget.extraMetrics, t]);
 
   // Effective date bucket — only relevant when the X axis is a DATE column.
   const effectiveBucket =

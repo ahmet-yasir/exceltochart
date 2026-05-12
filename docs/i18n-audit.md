@@ -53,8 +53,8 @@ not surfaced to the user.
 | Filters | `src/features/filters/pinned/DateSlot.tsx` | fix (batch 3) | From/To labels + per-input `aria-label` with `{{column}}` interpolation. |
 | Filters | `src/features/filters/pinned/NumericSlot.tsx` | fix (batch 3) | Operator dropdown labels now via `t(opLabelKey(op))`; "Koşul" / "Min Değer" / "Max Değer" / "Değer" labels, placeholders, and per-control arias all keyed. |
 | Filters | `src/features/filters/pinned/TextSlot.tsx` | fix (batch 3) | Button label ("Tümü" / "{{n}} seçili"), popover search placeholder, select-all / clear, loading / no-match / more-available states, clear-selection aria. |
-| Modals | `src/features/query-builder/QueryBuilderModal.tsx` | TODO (batch 2) | Add Widget modal — "Widget Ekle", labels, "Vazgeç / Ekle" buttons. |
-| Modals | `src/features/query-builder/WidgetSettingsModal.tsx` | TODO (batch 2) | Settings panel sections, toggle labels. |
+| Modals | `src/features/query-builder/QueryBuilderModal.tsx` | fix (batch 2a → 7) | Modal chrome, kind tabs, labels, row-count-KPI shortcut, ExtraMetricsEditor — all keyed in 2a. Batch 7 closed the residual gap: aggregation dropdown options + auto-suggested widget title (`defaultTitle`) were leaking English via `AGGREGATION_LABELS`. Now resolve via `t(aggregationLabelKey(agg))` and `t('queryBuilder.defaultTitle.{simple,grouped}', {...})`. |
+| Modals | `src/features/query-builder/WidgetSettingsModal.tsx` | fix (batch 2b → 7) | All chrome / chart-option / palette / pie-label / date-bucket UI keyed in 2b. Batch 7 closed the residual gap: y-axis title placeholder example + the two series-label `Field` labels were composing English via `AGGREGATION_LABELS`. Now use `t(aggregationLabelKey(...))`. |
 | Modals | `src/features/value-groupings/ValueGroupingsModal.tsx` | fix (batch 2c) | Header, search placeholder, mode tag, Vazgeç/Uygula → `valueGroupings.*` + `common.*`. |
 | Modals | `src/features/value-groupings/MapEditor.tsx` | fix (batch 2c) | Side headers, select-all / clear, search placeholder, group input, group card delete / member chip aria → `valueGroupings.map.*` (with `{{n}}` / `{{value}}` interpolation). |
 | Modals | `src/features/value-groupings/BinEditor.tsx` | fix (batch 2c) | Column headers ("Min" / "Max" / "Etiket" kept abbreviated to fit narrow grid columns), bounds-note, fallback label + placeholder, row delete aria → `valueGroupings.bin.*`. Pruned speculative `intro` / `autoLabel` / `addBin` / `noBinsYet` keys the previous draft staged — the current editor has no such UI. |
@@ -63,7 +63,7 @@ not surfaced to the user.
 | Modals | `src/features/save-load/ImportReviewModal.tsx` | fix (batch 2d) | Title, summary paragraph (4 sentences with `{{n}}` interpolation; lost the inline `<strong>` on the counts but kept the accent/danger color cues via wrapping spans), error template, Vazgeç / Uygula, per-row "birebir eşleşme" suffix, "Önerilen eşleşme yok" empty option, "Atla" skip checkbox → `importReview.*` + `common.*`. |
 | Shared | `src/i18n/locales/{tr,en}/common.json` | fix (batch 2d) | Promoted shared modal copy to `common.*`: `applying`, `searchColumn`, `noMatch`. Earlier modals now share these instead of duplicating per-namespace keys. |
 | Compare | `src/features/compare/CompareConfigPanel.tsx` | audit | Already routes through `t('mode.panel.*')`. ✓ |
-| Compare | `src/features/compare/CompareEmptyHint.tsx` | TODO | Likely uses `t` already; verify. |
+| Compare | `src/features/compare/CompareEmptyHint.tsx` | audit (batch 7) | Already routes through `t('compare.noDataA' / 'noDataB' / 'noDataBoth')`. ✓ |
 | Upload | `src/features/upload/UploadButton.tsx` | audit | Routes through `t('upload.*')`. ✓ |
 | Upload | `src/features/upload/UploadDropZone.tsx` | fix (batch 4) | Drop-zone aria, primary / secondary copy, and the unsupported-file error (with `{{fileName}}`) → `upload.dropZone.*` + `upload.unsupportedFile`. |
 | Widgets | `src/widgets/WidgetContainer.tsx` | fix (batch 5) | Was already keyed except for the spinner overlay's `aria-label="Loading"` (English on a TR build) — moved to new `common.loading`. |
@@ -71,6 +71,11 @@ not surfaced to the user.
 | Widgets | `src/widgets/ReloadButton.tsx` | fix (batch 5) | `aria-label` + `title` keyed under new `widgetActions.reload`. |
 | Widgets | `src/widgets/CompareTableWidget.tsx` | audit | Routes through `t('compare.table.*')`. ✓ |
 | Widgets | `src/widgets/{BarChart,LineChart,PieChart,KpiCard}.tsx` | audit | Charts have no user-visible TR text in render (chrome is shared in WidgetContainer). ✓ |
+| Dashboard | `src/features/dashboard/Widget.tsx` | fix (batch 7) | Series-legend default (`metric` / `metric_N` names fed to ECharts) was composing English via `AGGREGATION_LABELS`. Threaded `t` through the `seriesNames` memo and switched to `t(aggregationLabelKey(agg))`; `t` joined the memo deps so legend names re-render on locale switch. |
+| Dashboard | `src/features/dashboard/DashboardGrid.tsx` | audit (batch 7) | Pure layout — no user-visible strings. ✓ |
+| Engine | `src/engine/widget-spec.ts` | fix (batch 7) | Added `aggregationLabelKey(agg)` helper mapping each `Aggregation` to `queryBuilder.aggregations.<agg>` — parallel to `opLabelKey` in `filters/column-types.ts`. `AGGREGATION_LABELS` kept as a non-translated fallback for non-React contexts (tests, worker, log output). |
+| Export | `src/features/export/ExcelExportButton.tsx` | fix (batch 5 → 7) | Button chrome already keyed in batch 5. Batch 7 closed the residual gap: `buildSeriesNames` (used for the chart-data sheet's series column headers) was composing English via `AGGREGATION_LABELS`. Now takes `t` and routes through `t(aggregationLabelKey(...))`; passed in from the `buildWidgetExportSpecs(t)` caller. |
+| Shared keys | `src/i18n/locales/{tr,en}/common.json` | fix (batch 7) | Added `queryBuilder.aggregations.{sum,avg,min,max,median,count,count_distinct}` (Toplam / Ortalama / Min / Maks / Medyan / Adet / Tekil Adet), plus `queryBuilder.defaultTitle.{simple,grouped}` and `queryBuilder.seriesDefault` templates. EN keeps the existing "of … by …" phrasing; TR uses a shorter `{{agg}} {{col}}` / `{{agg}} {{col}} ({{group}})` form. |
 
 ---
 

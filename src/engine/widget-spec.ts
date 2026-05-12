@@ -190,7 +190,11 @@ export function aggregationsForColumn(
   return isNumericSqlType(column.sqlType) ? NUMERIC_AGGS : NON_NUMERIC_AGGS;
 }
 
-/** Human-readable label for an aggregation (en). */
+/**
+ * Non-translated fallback labels for aggregations. UI callers should
+ * prefer `t(aggregationLabelKey(agg))`; this map is kept for non-React
+ * contexts (tests, worker, log output) where i18n isn't wired.
+ */
 export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   sum: 'Sum',
   avg: 'Average',
@@ -200,3 +204,12 @@ export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   count: 'Count',
   count_distinct: 'Unique count',
 };
+
+/**
+ * Map an `Aggregation` to its `queryBuilder.aggregations.*` i18n key —
+ * parallel to `opLabelKey` in `features/filters/column-types.ts`. Callers
+ * pass the result to `t(...)` so the label tracks the active locale.
+ */
+export function aggregationLabelKey(agg: Aggregation): string {
+  return `queryBuilder.aggregations.${agg}`;
+}
