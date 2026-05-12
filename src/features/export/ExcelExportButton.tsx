@@ -74,18 +74,23 @@ export function ExcelExportButton({
       const { rowCount } = await api.getExportRowCount(baseReq);
 
       if (rowCount === 0) {
-        showError('Aktarılacak satır yok.');
+        showError(t('errors.noRowsToExport'));
         return;
       }
       if (rowCount > HARD_LIMIT) {
         showError(
-          `Çok fazla satır (${rowCount.toLocaleString()}). Excel sınırı: ${HARD_LIMIT.toLocaleString()}. Filtreleri daraltın.`,
+          t('export.excel.tooManyRows', {
+            rows: rowCount.toLocaleString(),
+            limit: HARD_LIMIT.toLocaleString(),
+          }),
         );
         return;
       }
       if (rowCount > WARN_THRESHOLD) {
         const ok = window.confirm(
-          `Bu dosyada ${rowCount.toLocaleString()} satır var. Excel'e aktarma sırasında tarayıcı kısa süreliğine donabilir. Devam edilsin mi?`,
+          t('export.excel.confirmLarge', {
+            rows: rowCount.toLocaleString(),
+          }),
         );
         if (!ok) return;
       }
@@ -110,8 +115,8 @@ export function ExcelExportButton({
       const { buffer } = await api.exportFilteredRows(req);
       triggerDownload(buffer, effectiveDashboardName(entry));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
-      showError(`Excel'e aktarma başarısız: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
+      showError(t('export.excel.failed', { message: msg }));
     } finally {
       setBusy(false);
     }
@@ -137,9 +142,9 @@ export function ExcelExportButton({
           border: '1px solid var(--color-border)',
           background: 'var(--color-bg)',
         }}
-        title="Filtrelenmiş veriyi Excel'e aktar"
+        title={t('export.excel.compactTooltip')}
       >
-        {busy ? '…' : 'Excel'}
+        {busy ? '…' : t('export.excel.compactLabel')}
       </button>
     );
   }
@@ -156,7 +161,7 @@ export function ExcelExportButton({
           border: '1px dashed var(--color-accent)',
         }}
       >
-        {busy ? 'Aktarılıyor…' : "Excel'e aktar (.xlsx)"}
+        {busy ? t('export.excel.busy') : t('export.excel.label')}
       </button>
       {error && (
         <span

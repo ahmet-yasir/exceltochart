@@ -43,9 +43,9 @@ not surfaced to the user.
 | Sidebar buttons | `src/features/column-settings/ColumnMatchCheckButton.tsx` | fix (batch 1) | "Eşleşmeleri kontrol et" + tooltip → keyed. |
 | Sidebar buttons | `src/features/value-groupings/ValueGroupingsButton.tsx` | fix (batch 1) | "Değer gruplama" → `sidebar.button.valueGroupings`. |
 | Sidebar buttons | `src/features/save-load/SaveLoadButtons.tsx` | fix (batch 1) | "Panoyu dışa aktar (.json)" / "Panoyu içe aktar (.json)" → keyed. |
-| Export | `src/features/export/ExcelExportButton.tsx` | TODO (batch 5) | "Excel'e aktar (.xlsx)" + error / confirm dialogs hardcoded. |
-| Export | `src/features/export/DashboardPdfButton.tsx` | TODO (batch 5) | "PDF'e aktar (.pdf)", cover page text, etc. |
-| Export | `src/features/export/ChartExportButton.tsx` | TODO (batch 5) | "PNG" button hardcoded. |
+| Export | `src/features/export/ExcelExportButton.tsx` | fix (batch 5) | Sidebar + compact variants, busy state, `errors.noRowsToExport`, too-many-rows guard, large-confirm dialog, generic failure — all under `export.excel.*` with `{{rows}}` / `{{limit}}` / `{{message}}` interpolation. |
+| Export | `src/features/export/DashboardPdfButton.tsx` | fix (batch 5) | Button label + busy + the cover page (title, source, summary, generated, filters header, no-filters) routed via `export.pdf.*`. `t` and a derived `dateLocale` (tr-TR / en-US) threaded into `drawCoverPage` so the cover text and timestamp match the active locale. |
+| Export | `src/features/export/ChartExportButton.tsx` | fix (batch 5) | "PNG olarak indir" tooltip + the `${title} grafiğini PNG olarak indir` aria + the not-ready alert → `export.png.*` (`{{title}}` interpolation). |
 | Filters | `src/features/filters/FilterBar.tsx` | fix (batch 3) | "Tümünü temizle" → `filters.clearAll`. |
 | Filters | `src/features/filters/FilterChip.tsx` | fix (batch 3) | Chip body + remove aria. Operator labels (`is empty`, `between`, `contains`, …) routed through `filters.op.*` so a TR build no longer leaks English. `notIn`, `between`, `contains`, `notContains` get `{{value}}` / `{{lo}}` / `{{hi}}` interpolation; multi-select chip uses `filters.chip.countIn`. |
 | Filters | `src/features/filters/column-types.ts` | fix (batch 3) | Added `opLabelKey(op)` helper that maps a `FilterOperator` to its `filters.op.*` i18n key. Static `.label` arrays kept untouched as a non-translated fallback; UI callers prefer `t(opLabelKey(op))`. |
@@ -65,9 +65,9 @@ not surfaced to the user.
 | Compare | `src/features/compare/CompareEmptyHint.tsx` | TODO | Likely uses `t` already; verify. |
 | Upload | `src/features/upload/UploadButton.tsx` | audit | Routes through `t('upload.*')`. ✓ |
 | Upload | `src/features/upload/UploadDropZone.tsx` | fix (batch 4) | Drop-zone aria, primary / secondary copy, and the unsupported-file error (with `{{fileName}}`) → `upload.dropZone.*` + `upload.unsupportedFile`. |
-| Widgets | `src/widgets/WidgetContainer.tsx` | TODO (batch 5) | Title-bar buttons (settings, remove), drag handle aria. |
-| Widgets | `src/widgets/DataTable.tsx` | TODO (batch 5) | "Data Preview" (passed from App), "İlk sayfa", "Önceki / Sonraki", "Sütun görünürlüğü", "Tümünü göster / gizle", recovery banner. |
-| Widgets | `src/widgets/ReloadButton.tsx` | TODO (batch 5) | "Yeniden yükle" aria + title. |
+| Widgets | `src/widgets/WidgetContainer.tsx` | fix (batch 5) | Was already keyed except for the spinner overlay's `aria-label="Loading"` (English on a TR build) — moved to new `common.loading`. |
+| Widgets | `src/widgets/DataTable.tsx` | fix (batch 5) | Period column header, no-rows empty state, all-columns-hidden recovery banner + show-all action, pagination nav aria + four pager labels + ‹ Önceki / Sonraki ›, column-visibility dropdown title + show-all / hide-all → new `dataTable.*` namespace. |
+| Widgets | `src/widgets/ReloadButton.tsx` | fix (batch 5) | `aria-label` + `title` keyed under new `widgetActions.reload`. |
 | Widgets | `src/widgets/CompareTableWidget.tsx` | audit | Routes through `t('compare.table.*')`. ✓ |
 | Widgets | `src/widgets/{BarChart,LineChart,PieChart,KpiCard}.tsx` | audit | Charts have no user-visible TR text in render (chrome is shared in WidgetContainer). ✓ |
 

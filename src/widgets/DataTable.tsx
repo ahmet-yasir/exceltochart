@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef, useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   useReactTable,
   getCoreRowModel,
@@ -65,6 +66,7 @@ function isDateType(sqlType: string): boolean {
  * Column visibility toggle integrated into the title bar.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
+  const { t } = useTranslation();
   const { data, isLoading, error, reload } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
   const columnVisibility = useTableVisibilityStore(
@@ -98,7 +100,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
       if (key === '__period__' && compare) {
         return columnHelper.accessor((row) => row[key], {
           id: key,
-          header: 'Dönem',
+          header: t('dataTable.periodColumn'),
           cell: (info) => {
             const v = info.getValue();
             if (v === 'A') return compare.labelA;
@@ -121,7 +123,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
         },
       });
     });
-  }, [data, columnTypes]);
+  }, [data, columnTypes, t]);
 
   const table = useReactTable({
     data: data?.rows ?? [],
@@ -218,7 +220,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               className="flex items-center justify-center p-4 text-sm"
               style={{ color: 'var(--color-muted)' }}
             >
-              No rows
+              {t('dataTable.noRows')}
             </div>
           )}
           {/* Visible-column recovery banner — when the user has hidden
@@ -230,14 +232,14 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               className="flex flex-col items-center justify-center gap-2 p-4 text-xs"
               style={{ color: 'var(--color-muted)' }}
             >
-              <span>Tüm sütunlar gizli.</span>
+              <span>{t('dataTable.allColumnsHidden')}</span>
               <button
                 type="button"
                 onClick={() => table.toggleAllColumnsVisible(true)}
                 className="text-xs px-3 py-1 rounded text-white"
                 style={{ background: 'var(--color-accent)' }}
               >
-                Tümünü göster
+                {t('dataTable.showAll')}
               </button>
             </div>
           )}
@@ -251,7 +253,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               borderColor: 'var(--color-border)',
               color: 'var(--color-muted)',
             }}
-            aria-label="Pagination"
+            aria-label={t('dataTable.paginationAria')}
           >
             <span>
               {firstRow.toLocaleString()}–{lastRow.toLocaleString()} / {total.toLocaleString()}
@@ -260,16 +262,16 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               <PagerButton
                 onClick={() => table.setPageIndex(0)}
                 disabled={!table.getCanPreviousPage()}
-                label="İlk sayfa"
+                label={t('dataTable.firstPage')}
               >
                 «
               </PagerButton>
               <PagerButton
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                label="Önceki sayfa"
+                label={t('dataTable.prevPage')}
               >
-                ‹ Önceki
+                {t('dataTable.prevPageLabel')}
               </PagerButton>
               <span
                 className="px-3 py-1 text-sm font-medium"
@@ -280,14 +282,14 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               <PagerButton
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                label="Sonraki sayfa"
+                label={t('dataTable.nextPage')}
               >
-                Sonraki ›
+                {t('dataTable.nextPageLabel')}
               </PagerButton>
               <PagerButton
                 onClick={() => table.setPageIndex(pageCount - 1)}
                 disabled={!table.getCanNextPage()}
-                label="Son sayfa"
+                label={t('dataTable.lastPage')}
               >
                 »
               </PagerButton>
@@ -310,6 +312,7 @@ type ColumnVisibilityDropdownProps = {
 function ColumnVisibilityDropdown({
   table,
 }: ColumnVisibilityDropdownProps): JSX.Element {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -338,7 +341,7 @@ function ColumnVisibilityDropdown({
           border: '1px solid var(--color-border)',
           background: 'var(--color-bg)',
         }}
-        title="Sütun görünürlüğü"
+        title={t('dataTable.columnVisibility')}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
           <path d="M1.5 3h9M1.5 6h9M1.5 9h9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
@@ -370,7 +373,7 @@ function ColumnVisibilityDropdown({
                 border: '1px solid var(--color-border)',
               }}
             >
-              Tümünü göster
+              {t('dataTable.showAll')}
             </button>
             <button
               type="button"
@@ -381,7 +384,7 @@ function ColumnVisibilityDropdown({
                 border: '1px solid var(--color-border)',
               }}
             >
-              Tümünü gizle
+              {t('dataTable.hideAll')}
             </button>
           </div>
           {allColumns.map((column) => (

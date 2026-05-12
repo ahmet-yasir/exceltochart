@@ -41,7 +41,55 @@
     "addWidget": "Widget Ekle",
     "settings": "Ayarlar",
     "remove": "Kaldır",
+    "reload": "Yeniden yükle",
     "dragHandle": "Sıralamak için sürükle"
+  },
+  "dataTable": {
+    "periodColumn": "Dönem",
+    "noRows": "Satır yok",
+    "allColumnsHidden": "Tüm sütunlar gizli.",
+    "showAll": "Tümünü göster",
+    "hideAll": "Tümünü gizle",
+    "paginationAria": "Sayfalama",
+    "firstPage": "İlk sayfa",
+    "prevPage": "Önceki sayfa",
+    "prevPageLabel": "‹ Önceki",
+    "nextPage": "Sonraki sayfa",
+    "nextPageLabel": "Sonraki ›",
+    "lastPage": "Son sayfa",
+    "columnVisibility": "Sütun görünürlüğü"
+  },
+  "export": {
+    "excel": {
+      "label": "Excel'e aktar (.xlsx)",
+      "busy": "Aktarılıyor…",
+      "compactLabel": "Excel",
+      "compactTooltip": "Filtrelenmiş veriyi Excel'e aktar",
+      "tooManyRows": "Çok fazla satır ({{rows}}). Excel sınırı: {{limit}}. Filtreleri daraltın.",
+      "confirmLarge": "Bu dosyada {{rows}} satır var. Excel'e aktarma sırasında tarayıcı kısa süreliğine donabilir. Devam edilsin mi?",
+      "failed": "Excel'e aktarma başarısız: {{message}}"
+    },
+    "pdf": {
+      "label": "PDF'e aktar (.pdf)",
+      "busy": "PDF oluşturuluyor…",
+      "noCharts": "Dışa aktarılacak grafik yok. Önce widget ekleyin.",
+      "notReady": "Hiçbir grafik henüz hazır değil.",
+      "failed": "PDF oluşturma başarısız: {{message}}",
+      "cover": {
+        "title": "Pano raporu",
+        "source": "Veri kaynağı: {{name}}",
+        "summary": "{{rows}} satır • {{charts}} grafik",
+        "generated": "Oluşturulma: {{datetime}}",
+        "filtersHeader": "Aktif filtreler",
+        "noFilters": "— filtre yok —"
+      }
+    },
+    "png": {
+      "notReady": "Grafik henüz hazır değil.",
+      "ariaDownload": "{{title}} grafiğini PNG olarak indir",
+      "tooltip": "PNG olarak indir"
+    },
+    "unknownError": "Bilinmeyen hata."
   },
   "common": {
     "apply": "Uygula",
@@ -51,6 +99,7 @@
     "delete": "Sil",
     "add": "Ekle",
     "retry": "Yeniden dene",
+    "loading": "Yükleniyor…",
     "skipToContent": "İçeriğe atla"
   },
   "valueGroupings": {

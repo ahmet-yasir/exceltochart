@@ -41,7 +41,55 @@
     "addWidget": "Add widget",
     "settings": "Settings",
     "remove": "Remove",
+    "reload": "Reload",
     "dragHandle": "Drag to reorder"
+  },
+  "dataTable": {
+    "periodColumn": "Period",
+    "noRows": "No rows",
+    "allColumnsHidden": "All columns are hidden.",
+    "showAll": "Show all",
+    "hideAll": "Hide all",
+    "paginationAria": "Pagination",
+    "firstPage": "First page",
+    "prevPage": "Previous page",
+    "prevPageLabel": "‹ Previous",
+    "nextPage": "Next page",
+    "nextPageLabel": "Next ›",
+    "lastPage": "Last page",
+    "columnVisibility": "Column visibility"
+  },
+  "export": {
+    "excel": {
+      "label": "Export to Excel (.xlsx)",
+      "busy": "Exporting…",
+      "compactLabel": "Excel",
+      "compactTooltip": "Export filtered data to Excel",
+      "tooManyRows": "Too many rows ({{rows}}). Excel limit: {{limit}}. Narrow your filters.",
+      "confirmLarge": "This file has {{rows}} rows. The browser may freeze briefly during export. Continue?",
+      "failed": "Excel export failed: {{message}}"
+    },
+    "pdf": {
+      "label": "Export to PDF (.pdf)",
+      "busy": "Generating PDF…",
+      "noCharts": "No charts to export. Add a widget first.",
+      "notReady": "No chart is ready yet.",
+      "failed": "PDF generation failed: {{message}}",
+      "cover": {
+        "title": "Dashboard report",
+        "source": "Data source: {{name}}",
+        "summary": "{{rows}} rows • {{charts}} charts",
+        "generated": "Generated: {{datetime}}",
+        "filtersHeader": "Active filters",
+        "noFilters": "— no filters —"
+      }
+    },
+    "png": {
+      "notReady": "Chart is not ready yet.",
+      "ariaDownload": "Download {{title}} chart as PNG",
+      "tooltip": "Download as PNG"
+    },
+    "unknownError": "Unknown error."
   },
   "common": {
     "apply": "Apply",
@@ -51,6 +99,7 @@
     "delete": "Delete",
     "add": "Add",
     "retry": "Retry",
+    "loading": "Loading…",
     "skipToContent": "Skip to content"
   },
   "valueGroupings": {

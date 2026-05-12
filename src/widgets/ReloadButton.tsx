@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 /**
  * Per-widget reload control rendered in the WidgetContainer title bar
  * (Phase 10 step 3). Wired to `useQueryResult().reload`, which evicts
@@ -14,13 +16,15 @@ type Props = {
 };
 
 export function ReloadButton({ onReload, disabled = false }: Props): JSX.Element {
+  const { t } = useTranslation();
+  const label = t('widgetActions.reload');
   return (
     <button
       type="button"
       onClick={onReload}
       disabled={disabled}
-      aria-label="Yeniden yükle"
-      title="Yeniden yükle"
+      aria-label={label}
+      title={label}
       className="text-xs px-1.5 py-0.5 rounded hover:opacity-80 disabled:opacity-50"
       style={{
         color: 'var(--color-muted)',

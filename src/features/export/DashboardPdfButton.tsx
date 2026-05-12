@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { sanitizeFileName } from '@/lib/sanitize-filename';
 import type { FilterExpression } from '@/types/query';
@@ -20,6 +22,7 @@ const A4_LANDSCAPE_H_MM = 210;
 const PAGE_PADDING_MM = 12;
 
 export function DashboardPdfButton(): JSX.Element | null {
+  const { t, i18n } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const filters = useDatasetStore((s) => s.filters);
@@ -34,7 +37,7 @@ export function DashboardPdfButton(): JSX.Element | null {
     setError(null);
     const charts = listCharts();
     if (charts.length === 0) {
-      setError('Dışa aktarılacak grafik yok. Önce widget ekleyin.');
+      setError(t('export.pdf.noCharts'));
       return;
     }
     setBusy(true);
@@ -59,7 +62,7 @@ export function DashboardPdfButton(): JSX.Element | null {
       });
 
       if (snapshots.length === 0) {
-        setError('Hiçbir grafik henüz hazır değil.');
+        setError(t('export.pdf.notReady'));
         return;
       }
 
@@ -80,6 +83,8 @@ export function DashboardPdfButton(): JSX.Element | null {
         filters,
         bg,
         fg,
+        t,
+        dateLocale: i18n.language === 'tr' ? 'tr-TR' : 'en-US',
       });
 
       for (const snap of snapshots) {
@@ -91,8 +96,8 @@ export function DashboardPdfButton(): JSX.Element | null {
       const base = sanitizeFileName(effectiveDashboardName(entry)) || 'dashboard';
       doc.save(`${base}-${stamp}.pdf`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
-      setError(`PDF oluşturma başarısız: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
+      setError(t('export.pdf.failed', { message: msg }));
     } finally {
       setBusy(false);
     }
@@ -110,7 +115,7 @@ export function DashboardPdfButton(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        {busy ? 'PDF oluşturuluyor…' : "PDF'e aktar (.pdf)"}
+        {busy ? t('export.pdf.busy') : t('export.pdf.label')}
       </button>
       {error && (
         <span
@@ -136,6 +141,9 @@ type CoverInput = {
   filters: FilterExpression[];
   bg: string;
   fg: string;
+  t: TFunction;
+  /** BCP-47 tag for `Date.toLocaleString`, derived from the active i18n locale. */
+  dateLocale: string;
 };
 
 type ChartSnapshot = {
@@ -169,7 +177,8 @@ type Doc = {
 };
 
 function drawCoverPage(doc: Doc, input: CoverInput): void {
-  const { fileName, rowCount, chartCount, filters, bg, fg } = input;
+  const { fileName, rowCount, chartCount, filters, bg, fg, t, dateLocale } =
+    input;
   paintBackground(doc, bg);
   const fgRgb = hexToRgb(fg);
   doc.setTextColor(fgRgb.r, fgRgb.g, fgRgb.b);
@@ -178,32 +187,41 @@ function drawCoverPage(doc: Doc, input: CoverInput): void {
   let y = PAGE_PADDING_MM + 8;
 
   doc.setFontSize(22).setFont('helvetica', 'bold');
-  doc.text('Pano raporu', PAGE_PADDING_MM, y);
+  doc.text(t('export.pdf.cover.title'), PAGE_PADDING_MM, y);
   y += 12;
 
   doc.setFontSize(11).setFont('helvetica', 'normal');
-  doc.text(`Veri kaynağı: ${fileName}`, PAGE_PADDING_MM, y);
-  y += 6;
   doc.text(
-    `${rowCount.toLocaleString()} satır • ${chartCount} grafik`,
+    t('export.pdf.cover.source', { name: fileName }),
     PAGE_PADDING_MM,
     y,
   );
   y += 6;
   doc.text(
-    `Oluşturulma: ${new Date().toLocaleString('tr-TR')}`,
+    t('export.pdf.cover.summary', {
+      rows: rowCount.toLocaleString(),
+      charts: chartCount,
+    }),
+    PAGE_PADDING_MM,
+    y,
+  );
+  y += 6;
+  doc.text(
+    t('export.pdf.cover.generated', {
+      datetime: new Date().toLocaleString(dateLocale),
+    }),
     PAGE_PADDING_MM,
     y,
   );
   y += 12;
 
   doc.setFontSize(13).setFont('helvetica', 'bold');
-  doc.text('Aktif filtreler', PAGE_PADDING_MM, y);
+  doc.text(t('export.pdf.cover.filtersHeader'), PAGE_PADDING_MM, y);
   y += 8;
 
   doc.setFontSize(10).setFont('helvetica', 'normal');
   if (filters.length === 0) {
-    doc.text('— filtre yok —', PAGE_PADDING_MM, y);
+    doc.text(t('export.pdf.cover.noFilters'), PAGE_PADDING_MM, y);
   } else {
     const maxWidth = pageW - PAGE_PADDING_MM * 2;
     for (const f of filters) {

@@ -69,10 +69,11 @@ class WidgetErrorBoundary extends Component<
 
 /** Simple CSS spinner — no external assets. */
 function LoadingOverlay(): JSX.Element {
+  const { t } = useTranslation();
   return (
     <div className="absolute inset-0 flex items-center justify-center"
       style={{ background: 'color-mix(in srgb, var(--color-bg) 70%, transparent)' }}>
-      <div className="spinner" aria-label="Loading" />
+      <div className="spinner" aria-label={t('common.loading')} />
     </div>
   );
 }

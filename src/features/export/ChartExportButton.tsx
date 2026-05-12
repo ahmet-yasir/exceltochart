@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type * as echarts from 'echarts/core';
 
 /**
@@ -19,10 +20,12 @@ export function ChartExportButton({
   title,
   getInstance,
 }: ChartExportButtonProps): JSX.Element {
+  const { t } = useTranslation();
+
   function handleClick(): void {
     const inst = getInstance();
     if (!inst) {
-      window.alert('Grafik henüz hazır değil.');
+      window.alert(t('export.png.notReady'));
       return;
     }
     const bg = readThemeBackground();
@@ -38,8 +41,8 @@ export function ChartExportButton({
     <button
       type="button"
       onClick={handleClick}
-      aria-label={`${title} grafiğini PNG olarak indir`}
-      title="PNG olarak indir"
+      aria-label={t('export.png.ariaDownload', { title })}
+      title={t('export.png.tooltip')}
       className="shrink-0 flex items-center justify-center w-6 h-6 rounded hover:opacity-80"
       style={{ color: 'var(--color-muted)' }}
     >
