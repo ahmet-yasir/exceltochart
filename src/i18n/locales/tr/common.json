@@ -199,6 +199,8 @@
     "pieLabelPosition": "Etiket konumu",
     "donut": "Donut (iç boşluk)",
     "pieShowTotal": "Toplam veri sayısını göster (sol üst)",
+    "pieTotalLabel": "Toplam",
+    "pieTotalAria": "Toplam değer",
     "seriesLabels": "Seri Etiketleri",
     "customLabelPlaceholder": "Özel etiket (boş bırakılırsa otomatik)",
     "note": "Not",

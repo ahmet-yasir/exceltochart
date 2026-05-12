@@ -199,6 +199,8 @@
     "pieLabelPosition": "Label position",
     "donut": "Donut (inner hole)",
     "pieShowTotal": "Show total in top-left",
+    "pieTotalLabel": "Total",
+    "pieTotalAria": "Total value",
     "seriesLabels": "Series labels",
     "customLabelPlaceholder": "Custom label (auto if empty)",
     "note": "Note",

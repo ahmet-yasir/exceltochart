@@ -203,10 +203,10 @@ export function PieChartWidget({
                   color: 'var(--color-fg)',
                   border: '1px solid var(--color-border)',
                 }}
-                aria-label="Toplam"
-                title="Toplam"
+                aria-label={t('widgetSettings.pieTotalAria')}
+                title={t('widgetSettings.pieTotalLabel')}
               >
-                Toplam: {formatNumber(totalValue)}
+                {t('widgetSettings.pieTotalLabel')}: {formatNumber(totalValue)}
               </div>
             )}
           </>
