@@ -44,20 +44,36 @@ export type CompareSqlInput = {
 export function buildCompareSql({ spec, config }: CompareSqlInput): string {
   const transforms = spec.transforms;
   const dateExpr = escId(config.dateColumn);
+
+  const a = periodBounds(config.granularity, config.periodA);
+  const b = periodBounds(config.granularity, config.periodB);
+
+  /**
+   * Period-relative alignment for the compare date column. When the
+   * group-by column equals `config.dateColumn`, period A rows pass
+   * their date through unchanged but period B rows get shifted onto
+   * period A's calendar by `(A.start - B.start)` days. Same position
+   * within the period → same projected date → pivot overlays them on
+   * shared x-axis ticks (Phase-10 step 1.3). Skipped when the user has
+   * applied a value-transform on the date column (their transform wins).
+   */
+  const datePeriodShift = `CASE
+    WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN ${dateExpr}
+    ELSE ${dateExpr} + (DATE '${a.start}' - DATE '${b.start}')
+  END`;
+
   const groupExpr = (col: string): string => {
     const t = transforms?.[col];
     if (t) return buildTransformExpr(t);
-    const b = spec.groupByBuckets?.[col];
-    if (!b) return escId(col);
-    return `DATE_TRUNC('${b}', ${escId(col)})`;
+    const baseExpr = col === config.dateColumn ? datePeriodShift : escId(col);
+    const bucket = spec.groupByBuckets?.[col];
+    if (!bucket) return baseExpr;
+    return `DATE_TRUNC('${bucket}', ${baseExpr})`;
   };
   const filterColExpr = (col: string): string => {
     const t = transforms?.[col];
     return t ? buildTransformExpr(t) : escId(col);
   };
-
-  const a = periodBounds(config.granularity, config.periodA);
-  const b = periodBounds(config.granularity, config.periodB);
 
   const periodCase = `CASE
     WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN 'A'

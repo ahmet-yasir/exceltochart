@@ -115,6 +115,103 @@ describe('buildCompareSql', () => {
     expect(sql).not.toMatch(/\bLIMIT\b/);
   });
 
+  describe('period-relative date alignment (groupBy = date column)', () => {
+    it('projects a CASE-shifted date column when groupBy equals the compare date column', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: ['order_date'] }),
+        config: makeConfig(),
+      });
+      // Period A rows pass through unchanged; period B rows shift by
+      // (A.start - B.start) days so they land on A's calendar.
+      expect(sql).toContain(
+        `WHEN "order_date" >= DATE '2025-03-01' AND "order_date" < DATE '2025-04-01' THEN "order_date"`,
+      );
+      expect(sql).toContain(
+        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+      );
+      // The shifted expression is aliased back to the original column name
+      // so the widget pivot's `row[groupByColumn]` extraction still works.
+      expect(sql).toMatch(/END AS "order_date"/);
+    });
+
+    it('keeps non-date groupBy columns untouched while still shifting the date column', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: ['region', 'order_date'] }),
+        config: makeConfig(),
+      });
+      // region projects raw, date projects shifted CASE.
+      expect(sql).toMatch(/SELECT [^F]*?"region"/);
+      expect(sql).toContain(
+        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+      );
+    });
+
+    it('wraps the shifted CASE in DATE_TRUNC when a bucket is set on the date column', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({
+          groupBy: ['order_date'],
+          groupByBuckets: { order_date: 'month' },
+        }),
+        config: makeConfig({
+          granularity: 'yearly',
+          periodA: { year: 2025 },
+          periodB: { year: 2024 },
+        }),
+      });
+      expect(sql).toContain(`DATE_TRUNC('month', CASE`);
+      expect(sql).toContain(
+        `"order_date" + (DATE '2025-01-01' - DATE '2024-01-01')`,
+      );
+    });
+
+    it('emits the same shifted expression for the GROUP BY clause', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: ['order_date'] }),
+        config: makeConfig(),
+      });
+      // Both SELECT and GROUP BY have to use the same CASE so the aggregate
+      // collapses on the shifted date.
+      const shiftSnippet = `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`;
+      const occurrences = sql.split(shiftSnippet).length - 1;
+      expect(occurrences).toBeGreaterThanOrEqual(2);
+    });
+
+    it('falls back to a value-transform on the date column when present', () => {
+      // valueGrouping transforms are user-authored and explicitly opt out
+      // of bucketing / shifting — they win over period-relative alignment.
+      const sql = buildCompareSql({
+        spec: makeSpec({
+          groupBy: ['order_date'],
+          transforms: {
+            order_date: {
+              kind: 'map',
+              column: 'order_date',
+              mapping: { '2024-01-01': 'Q1' },
+              fallback: 'other',
+              otherLabel: 'Diğer',
+            },
+          },
+        }),
+        config: makeConfig(),
+      });
+      // The CASE-shift expression should NOT appear when the transform owns it.
+      expect(sql).not.toContain(
+        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+      );
+    });
+
+    it('leaves SELECT untouched when the date column is not in groupBy', () => {
+      const sql = buildCompareSql({
+        spec: makeSpec({ groupBy: ['region'] }),
+        config: makeConfig(),
+      });
+      // No shift expression should appear — only the period CASE for __period__.
+      expect(sql).not.toContain(
+        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+      );
+    });
+  });
+
   describe('preview shape (no metrics + no groupBy)', () => {
     it('emits SELECT *, ... AS __period__ instead of an aggregate', () => {
       const sql = buildCompareSql({
