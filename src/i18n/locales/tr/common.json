@@ -93,6 +93,7 @@
   },
   "common": {
     "apply": "Uygula",
+    "applying": "Uygulanıyor…",
     "cancel": "İptal",
     "close": "Kapat",
     "save": "Kaydet",
@@ -100,7 +101,43 @@
     "add": "Ekle",
     "retry": "Yeniden dene",
     "loading": "Yükleniyor…",
+    "searchColumn": "Sütun ara…",
+    "noMatch": "Eşleşme yok.",
     "skipToContent": "İçeriğe atla"
+  },
+  "columnSettings": {
+    "title": "Sütun ayarları",
+    "typeAria": "{{column}} tip",
+    "dateFormatAria": "{{column}} tarih formatı",
+    "types": {
+      "auto": "Otomatik",
+      "text": "Metin",
+      "numeric": "Sayı",
+      "date": "Tarih"
+    }
+  },
+  "pinnedFilters": {
+    "manage": {
+      "title": "Filtre sütunlarını yönet",
+      "sortingHeader": "Sıralama",
+      "availableHeader": "Mevcut sütunlar",
+      "moveUpAria": "{{name}} yukarı",
+      "moveDownAria": "{{name}} aşağı",
+      "removeAria": "{{name}} kaldır"
+    }
+  },
+  "importReview": {
+    "title": "Sütun eşleştirme",
+    "summary": {
+      "source": "Config dosyası: {{n}} kolon.",
+      "target": "Mevcut veri kümesi: {{n}} kolon.",
+      "autoMatched": "Otomatik eşleşen: {{n}}.",
+      "missing": "Eşleşmeyen: {{n}}."
+    },
+    "failed": "İçe aktarma başarısız: {{message}}",
+    "noSuggestion": "Önerilen eşleşme yok",
+    "skip": "Atla",
+    "exactMatchSuffix": "birebir eşleşme"
   },
   "valueGroupings": {
     "title": "Değer gruplama",

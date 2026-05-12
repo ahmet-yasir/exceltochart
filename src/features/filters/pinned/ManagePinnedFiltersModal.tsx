@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { ColumnMeta } from '@/types/dataset';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -20,6 +21,7 @@ export function ManagePinnedFiltersModal({
   pinned,
   onClose,
 }: Props): JSX.Element {
+  const { t } = useTranslation();
   const trapRef = useFocusTrap();
   const setColumns = usePinnedFiltersStore((s) => s.setColumns);
   const [draft, setDraft] = useState<string[]>(() => [...pinned]);
@@ -74,12 +76,12 @@ export function ManagePinnedFiltersModal({
             className="text-sm font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            Filtre sütunlarını yönet
+            {t('pinnedFilters.manage.title')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t('common.close')}
             className="text-lg px-2 rounded hover:opacity-80"
             style={{ color: 'var(--color-muted)' }}
           >
@@ -91,7 +93,7 @@ export function ManagePinnedFiltersModal({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Sütun ara…"
+          placeholder={t('common.searchColumn')}
           className="text-xs p-1.5 rounded"
           style={{ border: '1px solid var(--color-border)' }}
           autoFocus
@@ -103,7 +105,7 @@ export function ManagePinnedFiltersModal({
               className="text-[11px] uppercase tracking-wide"
               style={{ color: 'var(--color-muted)' }}
             >
-              Sıralama
+              {t('pinnedFilters.manage.sortingHeader')}
             </span>
             <div
               className="flex flex-col gap-0.5 p-1 rounded"
@@ -122,7 +124,7 @@ export function ManagePinnedFiltersModal({
                     type="button"
                     onClick={() => move(name, -1)}
                     disabled={i === 0}
-                    aria-label={`${name} yukarı`}
+                    aria-label={t('pinnedFilters.manage.moveUpAria', { name })}
                     className="text-[10px] px-1 disabled:opacity-40"
                   >
                     ▲
@@ -131,7 +133,7 @@ export function ManagePinnedFiltersModal({
                     type="button"
                     onClick={() => move(name, 1)}
                     disabled={i === draft.length - 1}
-                    aria-label={`${name} aşağı`}
+                    aria-label={t('pinnedFilters.manage.moveDownAria', { name })}
                     className="text-[10px] px-1 disabled:opacity-40"
                   >
                     ▼
@@ -139,7 +141,7 @@ export function ManagePinnedFiltersModal({
                   <button
                     type="button"
                     onClick={() => toggle(name)}
-                    aria-label={`${name} kaldır`}
+                    aria-label={t('pinnedFilters.manage.removeAria', { name })}
                     className="text-[10px] px-1"
                     style={{ color: 'var(--color-danger)' }}
                   >
@@ -156,7 +158,7 @@ export function ManagePinnedFiltersModal({
             className="text-[11px] uppercase tracking-wide"
             style={{ color: 'var(--color-muted)' }}
           >
-            Mevcut sütunlar
+            {t('pinnedFilters.manage.availableHeader')}
           </span>
           <div
             className="flex flex-col overflow-auto min-h-[160px] max-h-[320px] p-1 rounded"
@@ -167,7 +169,7 @@ export function ManagePinnedFiltersModal({
                 className="text-xs p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Eşleşme yok.
+                {t('common.noMatch')}
               </div>
             )}
             {filtered.map((c) => {
@@ -205,7 +207,7 @@ export function ManagePinnedFiltersModal({
             className="text-xs px-3 py-1 rounded"
             style={{ color: 'var(--color-muted)' }}
           >
-            Vazgeç
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -215,7 +217,7 @@ export function ManagePinnedFiltersModal({
             className="text-xs px-3 py-1 rounded text-white"
             style={{ background: 'var(--color-accent)' }}
           >
-            Kaydet
+            {t('common.save')}
           </button>
         </div>
       </div>

@@ -93,6 +93,7 @@
   },
   "common": {
     "apply": "Apply",
+    "applying": "Applying…",
     "cancel": "Cancel",
     "close": "Close",
     "save": "Save",
@@ -100,7 +101,43 @@
     "add": "Add",
     "retry": "Retry",
     "loading": "Loading…",
+    "searchColumn": "Search column…",
+    "noMatch": "No match.",
     "skipToContent": "Skip to content"
+  },
+  "columnSettings": {
+    "title": "Column settings",
+    "typeAria": "{{column}} type",
+    "dateFormatAria": "{{column}} date format",
+    "types": {
+      "auto": "Auto",
+      "text": "Text",
+      "numeric": "Numeric",
+      "date": "Date"
+    }
+  },
+  "pinnedFilters": {
+    "manage": {
+      "title": "Manage filter columns",
+      "sortingHeader": "Ordering",
+      "availableHeader": "Available columns",
+      "moveUpAria": "Move {{name}} up",
+      "moveDownAria": "Move {{name}} down",
+      "removeAria": "Remove {{name}}"
+    }
+  },
+  "importReview": {
+    "title": "Column mapping",
+    "summary": {
+      "source": "Config file: {{n}} columns.",
+      "target": "Current dataset: {{n}} columns.",
+      "autoMatched": "Auto-matched: {{n}}.",
+      "missing": "Missing: {{n}}."
+    },
+    "failed": "Import failed: {{message}}",
+    "noSuggestion": "No suggested match",
+    "skip": "Skip",
+    "exactMatchSuffix": "exact match"
   },
   "valueGroupings": {
     "title": "Value grouping",
