@@ -64,7 +64,7 @@ not surfaced to the user.
 | Compare | `src/features/compare/CompareConfigPanel.tsx` | audit | Already routes through `t('mode.panel.*')`. ✓ |
 | Compare | `src/features/compare/CompareEmptyHint.tsx` | TODO | Likely uses `t` already; verify. |
 | Upload | `src/features/upload/UploadButton.tsx` | audit | Routes through `t('upload.*')`. ✓ |
-| Upload | `src/features/upload/UploadDropZone.tsx` | TODO (batch 4) | New file from Step 11 — has TR copy: "Başlamak için dosyayı buraya sürükleyin", "veya tıklayarak seçin — CSV / XLSX desteklenir". |
+| Upload | `src/features/upload/UploadDropZone.tsx` | fix (batch 4) | Drop-zone aria, primary / secondary copy, and the unsupported-file error (with `{{fileName}}`) → `upload.dropZone.*` + `upload.unsupportedFile`. |
 | Widgets | `src/widgets/WidgetContainer.tsx` | TODO (batch 5) | Title-bar buttons (settings, remove), drag handle aria. |
 | Widgets | `src/widgets/DataTable.tsx` | TODO (batch 5) | "Data Preview" (passed from App), "İlk sayfa", "Önceki / Sonraki", "Sütun görünürlüğü", "Tümünü göster / gizle", recovery banner. |
 | Widgets | `src/widgets/ReloadButton.tsx` | TODO (batch 5) | "Yeniden yükle" aria + title. |

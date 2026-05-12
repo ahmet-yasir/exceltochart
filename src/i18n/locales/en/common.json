@@ -29,7 +29,13 @@
     "loading": "Loading…",
     "blockedTooltip": "Storage is full",
     "blockedError": "Browser storage is full. Free space using \"Clear all data\" in the sidebar.",
-    "loadingFile": "Loading {{fileName}}…"
+    "loadingFile": "Loading {{fileName}}…",
+    "unsupportedFile": "Unsupported file: {{fileName}}. CSV / XLSX required.",
+    "dropZone": {
+      "aria": "Drag a file or click to select",
+      "primary": "Drag a file here to get started",
+      "secondary": "or click to select — CSV / XLSX supported"
+    }
   },
   "widgetActions": {
     "addWidget": "Add widget",

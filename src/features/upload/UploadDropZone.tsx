@@ -43,7 +43,7 @@ export function UploadDropZone(): JSX.Element {
     if (!isAcceptedFile(file)) {
       setStatus({
         kind: 'error',
-        message: `Desteklenmeyen dosya: ${file.name}. CSV / XLSX gerekli.`,
+        message: t('upload.unsupportedFile', { fileName: file.name }),
       });
       return;
     }
@@ -128,7 +128,7 @@ export function UploadDropZone(): JSX.Element {
         }}
         role="button"
         tabIndex={0}
-        aria-label="Dosya sürükle veya tıklayarak seç"
+        aria-label={t('upload.dropZone.aria')}
         className="flex flex-col items-center justify-center gap-3 px-10 py-12 rounded-2xl transition-colors cursor-pointer focus:outline-none focus:ring-2"
         style={{
           minWidth: '320px',
@@ -168,13 +168,13 @@ export function UploadDropZone(): JSX.Element {
             ? t('upload.loading')
             : blocked
               ? t('upload.blockedTooltip')
-              : 'Başlamak için dosyayı buraya sürükleyin'}
+              : t('upload.dropZone.primary')}
         </div>
         <div
           className="text-xs text-center"
           style={{ color: 'var(--color-muted)' }}
         >
-          veya tıklayarak seçin — CSV / XLSX desteklenir
+          {t('upload.dropZone.secondary')}
         </div>
 
         <input

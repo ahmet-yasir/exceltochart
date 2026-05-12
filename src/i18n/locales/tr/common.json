@@ -29,7 +29,13 @@
     "loading": "Yükleniyor…",
     "blockedTooltip": "Depolama alanı dolu",
     "blockedError": "Tarayıcı depolama alanı dolu. Sol panelden \"Tüm verileri temizle\" ile alan açın.",
-    "loadingFile": "{{fileName}} yükleniyor…"
+    "loadingFile": "{{fileName}} yükleniyor…",
+    "unsupportedFile": "Desteklenmeyen dosya: {{fileName}}. CSV / XLSX gerekli.",
+    "dropZone": {
+      "aria": "Dosya sürükle veya tıklayarak seç",
+      "primary": "Başlamak için dosyayı buraya sürükleyin",
+      "secondary": "veya tıklayarak seçin — CSV / XLSX desteklenir"
+    }
   },
   "widgetActions": {
     "addWidget": "Widget Ekle",
