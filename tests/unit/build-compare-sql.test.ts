@@ -127,7 +127,7 @@ describe('buildCompareSql', () => {
         `WHEN "order_date" >= DATE '2025-03-01' AND "order_date" < DATE '2025-04-01' THEN "order_date"`,
       );
       expect(sql).toContain(
-        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+        `"order_date" + 365`,
       );
       // The shifted expression is aliased back to the original column name
       // so the widget pivot's `row[groupByColumn]` extraction still works.
@@ -142,7 +142,7 @@ describe('buildCompareSql', () => {
       // region projects raw, date projects shifted CASE.
       expect(sql).toMatch(/SELECT [^F]*?"region"/);
       expect(sql).toContain(
-        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+        `"order_date" + 365`,
       );
     });
 
@@ -159,9 +159,8 @@ describe('buildCompareSql', () => {
         }),
       });
       expect(sql).toContain(`DATE_TRUNC('month', CASE`);
-      expect(sql).toContain(
-        `"order_date" + (DATE '2025-01-01' - DATE '2024-01-01')`,
-      );
+      // 2025-01-01 to 2024-01-01 spans 366 days (2024 is a leap year).
+      expect(sql).toContain(`"order_date" + 366`);
     });
 
     it('emits the same shifted expression for the GROUP BY clause', () => {
@@ -171,7 +170,7 @@ describe('buildCompareSql', () => {
       });
       // Both SELECT and GROUP BY have to use the same CASE so the aggregate
       // collapses on the shifted date.
-      const shiftSnippet = `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`;
+      const shiftSnippet = `"order_date" + 365`;
       const occurrences = sql.split(shiftSnippet).length - 1;
       expect(occurrences).toBeGreaterThanOrEqual(2);
     });
@@ -196,7 +195,7 @@ describe('buildCompareSql', () => {
       });
       // The CASE-shift expression should NOT appear when the transform owns it.
       expect(sql).not.toContain(
-        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+        `"order_date" + 365`,
       );
     });
 
@@ -207,7 +206,7 @@ describe('buildCompareSql', () => {
       });
       // No shift expression should appear — only the period CASE for __period__.
       expect(sql).not.toContain(
-        `"order_date" + (DATE '2025-03-01' - DATE '2024-03-01')`,
+        `"order_date" + 365`,
       );
     });
   });

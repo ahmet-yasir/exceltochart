@@ -28,6 +28,25 @@ export type CompareSqlInput = {
 };
 
 /**
+ * Whole-day diff between two ISO `YYYY-MM-DD` strings (UTC midnight).
+ * Used to precompute the integer shift for the period-relative date
+ * alignment (see `buildCompareSql`'s `datePeriodShift` block).
+ */
+function daysBetween(isoLater: string, isoEarlier: string): number {
+  const later = Date.UTC(
+    +isoLater.slice(0, 4),
+    +isoLater.slice(5, 7) - 1,
+    +isoLater.slice(8, 10),
+  );
+  const earlier = Date.UTC(
+    +isoEarlier.slice(0, 4),
+    +isoEarlier.slice(5, 7) - 1,
+    +isoEarlier.slice(8, 10),
+  );
+  return Math.round((later - earlier) / 86_400_000);
+}
+
+/**
  * Produce the SQL that returns the two-period rowset. Period column
  * comes back as the literal string `'A'` or `'B'` so the widget layer
  * can map it onto the user's chosen labels (D-020).
@@ -56,10 +75,17 @@ export function buildCompareSql({ spec, config }: CompareSqlInput): string {
    * within the period → same projected date → pivot overlays them on
    * shared x-axis ticks (Phase-10 step 1.3). Skipped when the user has
    * applied a value-transform on the date column (their transform wins).
+   *
+   * The shift is computed in JS as an integer literal so we emit
+   * `<date> + 365` instead of `<date> + (DATE 'A' - DATE 'B')` — DuckDB
+   * resolves the latter to `+(DATE, BIGINT)` which has no candidate
+   * (only `+(DATE, INTEGER)` exists), so an inline DATE-DATE subtraction
+   * fails to bind even though it would have computed the right value.
    */
+  const shiftDays = daysBetween(a.start, b.start);
   const datePeriodShift = `CASE
     WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN ${dateExpr}
-    ELSE ${dateExpr} + (DATE '${a.start}' - DATE '${b.start}')
+    ELSE ${dateExpr} + ${shiftDays}
   END`;
 
   const groupExpr = (col: string): string => {
