@@ -9,8 +9,9 @@
 - **Phases 1 — 9:** ✅ all merged + tagged.
 - **Polish: Phase 9 follow-ups:** ✅ merged before this phase opened.
 - **Phase 10 — Post-brief Fixes & UX:** ✅ **shipped on `phase/10-fixes`,
-  awaiting `proceed` to merge + tag.** Steps 10 + 12 explicitly
-  deferred per user instruction at phase open.
+  awaiting `proceed` to merge + tag.** Steps 10 (multi-sheet Excel)
+  and 12 (new app name) were withdrawn from scope at closeout — both
+  were initially deferred at phase open and then explicitly dropped.
 
 ## Phase 10 — what landed (this session)
 
@@ -52,13 +53,8 @@ breakdown:
 1. `git checkout master && git merge --no-ff phase/10-fixes`
 2. `git tag phase-10-complete`
 
-After merge, the natural follow-ups are:
-
-- **Step 10** — Multi-sheet Excel (per-sheet dashboards, Q2 = a). Sizeable
-  feature; warrants its own branch (`phase/11-multi-sheet-excel`?).
-- **Step 12** — New app name. Trivial once the user picks it; touches
-  `package.json`, `index.html`, `i18n/locales/{tr,en}/common.json` `app.title`,
-  any README references.
+No phase-10 follow-ups remain in scope — Steps 10 and 12 withdrawn.
+The next phase is whatever the user opens next (none planned).
 
 ## Open future work
 

@@ -2,9 +2,8 @@
 name: Phase 10 — Post-brief Fixes & UX
 branch: phase/10-fixes
 base: master @ 5e6a1ba (post phase-09-complete)
-tip: a185f2d
-commits: 27 (including 2 plan-doc commits)
-status: shipped, awaiting `proceed` for merge + tag; steps 10 + 12 explicitly deferred
+tip: ffc58e4
+status: shipped, awaiting `proceed` for merge + tag; steps 10 + 12 withdrawn from scope
 date: 2026-05-12
 ---
 
@@ -35,9 +34,9 @@ captured in `docs/phases/10-plan.md` and the locked Q1/Q2/Q3 answers.
 | 8.3 | `5d5cccb` | Single-modal rule — opening any sidebar modal closes any prior. |
 | 8.4 | `c6f42ea` | "Görünüm" → "Tercihler"; theme + locale grouped under it. |
 | 9   | `210af47`, `9a11629`, `dbef749`, `cca3b2d`, `229dcb0`, `41a8863`, `a49a28f`, `46c9dc0`, `9997871`, `15f3e22`, `84f0c71`, `a185f2d` | i18n audit — 12 commits spanning sidebar, query builder, widget settings, value groupings, four modal families, filters, upload drop zone, widget chrome + exports, privacy / theme, aggregation labels (the agg-label leak was the biggest find — leaked English in dropdowns + auto-suggested titles + chart legends + Excel chart-data headers), pie-total overlay, and the dashboard-name input. Audit map fully populated in `docs/i18n-audit.md`. |
-| 10  | (deferred) | Multi-sheet Excel per user instruction at phase open. |
+| 10  | **withdrawn** | Multi-sheet Excel — initially deferred at phase open, then withdrawn at closeout. App stays single-sheet-per-xlsx. |
 | 11  | `535fa73` | Drop-zone landing screen replaces the centred-prompt empty state. |
-| 12  | (deferred) | New app name — awaiting user pick. |
+| 12  | **withdrawn** | New app name — initially deferred pending user pick, then withdrawn at closeout. App keeps the `exceltocharts` label. |
 
 ## Gate at tip (`a185f2d`)
 
@@ -54,12 +53,8 @@ captured in `docs/phases/10-plan.md` and the locked Q1/Q2/Q3 answers.
 
 - **Excel sheet names** — `SHEET_TABLE = 'Veri'`, `SHEET_CHART_DATA = 'Grafik Verisi'`, `SHEET_CHARTS = 'Grafikler'`, plus a "Panoda grafik widgetı bulunmadı." fallback all live worker-side in `src/engine/build-export-workbook.ts` and aren't currently routed through `t`. Threading a `labels?: {...}` field through `ExportRequest` → `buildExportWorkbook` would close this, but sheet names are quasi-canonical in downstream BI workflows so changing them per locale needs an explicit scope decision rather than a quiet flip.
 - **Partial-load stuck-spinner detector + poisoned-worker guard** — held until a user repro of "bazen grafikler eksik yükleniyor" lands. See `docs/notes/partial-load-investigation.md`.
-- **Step 10** — Multi-sheet Excel (workbook → per-sheet dashboard). Q2 = (a) when planned: each sheet owns its own dashboard, switching tabs swaps the active dataset under the same `(datasetId, mode)` key already used by the persistence layer.
-- **Step 12** — New app name awaiting user pick; touches `package.json`, `index.html` title, `i18n/locales/{tr,en}/common.json` `app.title`, and any README references.
 
 ## Suggested next actions
 
 1. `git checkout master && git merge --no-ff phase/10-fixes`
 2. `git tag phase-10-complete`
-3. Open Step 10 as `phase/11-multi-sheet-excel` (or as a Phase-10 follow-up branch, depending on scope discussion).
-4. Step 12 lands whenever the new name is decided.

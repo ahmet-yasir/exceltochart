@@ -138,22 +138,12 @@ on direction before code changes.
      / hints where action consequences are non-obvious; user
      reviews per-suggestion.
 
-### Step 10 — Çoklu Excel sayfası (büyük, see Q2)
+### Step 10 — Çoklu Excel sayfası — **WITHDRAWN 2026-05-12**
 
-10.1. **Worker side**: detect xlsx with multiple sheets; load each
-      sheet as a separate DuckDB table; return a `sheets: string[]`
-      array on the dataset preview.
-
-10.2. **Dataset store**: model a "workbook" parent with N child
-      datasets (one per sheet); add an active-sheet selector.
-
-10.3. **UI**: sheet tabs in the dashboard header; switching tab
-      swaps the active dataset; widgets / layouts persist per-sheet
-      with the same `(datasetId, mode)` key.
-
-10.4. **Open question**: should compare mode's compareConfig live
-      per-sheet or per-workbook? Defer until user has tried the
-      basic switch.
+Originally Q2 = (a) — per-sheet dashboards under a workbook parent. The
+user withdrew the step at phase closeout: the current "one xlsx → one
+dataset (first sheet only)" behaviour stays. If a multi-sheet workflow
+becomes a need later it'll be its own phase, not a Phase-10 carry-over.
 
 ### Step 11 — Drop-zone giriş ekranı
 
@@ -161,10 +151,12 @@ on direction before code changes.
       main content area + the existing sidebar Upload button as
       backup. Drag-over visual feedback.
 
-### Step 12 — Yeni uygulama ismi (see Q3)
+### Step 12 — Yeni uygulama ismi — **WITHDRAWN 2026-05-12**
 
-12.1. User picks the name; we update `package.json`, `index.html`
-      title, header text, README references.
+Originally Q3 = deferred until the user picked a name. Withdrawn at
+phase closeout — the app keeps the `exceltocharts` label (`app.title`
+i18n key + `package.json` name) until a future phase explicitly
+re-opens it.
 
 ### Step 13 — Yeni ara yüz tasarımı (deferred)
 
@@ -173,7 +165,7 @@ on direction before code changes.
 
 ---
 
-## Locked sequencing (Q1 = a, Q2 = a, Q3 = deferred)
+## Locked sequencing (Q1 = a, Q2 = a, Q3 = deferred — Steps 10 + 12 later withdrawn)
 
 1. **Step 1.1** UpgradeError on Apply (Dexie blocker)
 2. **Step 1.2** Pasta tarih (close-out from Phase 9 follow-up)
@@ -190,8 +182,8 @@ on direction before code changes.
 13. **Step 7** Data preview "tümü kaldır" UX
 14. **Step 11** Giriş ekranına drop zone
 15. **Step 9** i18n kapsamlı denetim — `docs/i18n-audit.md` ile takip
-16. **Step 10** Çoklu Excel sayfası (per-sheet dashboards, Q2 = a)
-17. **Step 12** Yeni uygulama ismi (kullanıcı ismi getirince)
+16. ~~**Step 10** Çoklu Excel sayfası~~ — withdrawn 2026-05-12
+17. ~~**Step 12** Yeni uygulama ismi~~ — withdrawn 2026-05-12
 
 Each step lands as one or more focused commits per the brief's 8.3
 discipline. Phase gates only at the end (full report + tag).
