@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useUiStore } from '@/store/ui-store';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
@@ -7,6 +8,7 @@ import { useFocusTrap } from '@/hooks/useFocusTrap';
  * Closes on backdrop click, Escape key, or ✕ button.
  */
 export function PrivacyModal(): JSX.Element | null {
+  const { t } = useTranslation();
   const open = useUiStore((s) => s.privacyModalOpen);
   const setOpen = useUiStore((s) => s.setPrivacyModalOpen);
   const trapRef = useFocusTrap(open);
@@ -47,7 +49,7 @@ export function PrivacyModal(): JSX.Element | null {
           onClick={() => setOpen(false)}
           className="absolute top-3 right-3 rounded-md p-1 transition-colors"
           style={{ color: 'var(--color-muted)' }}
-          aria-label="Close privacy modal"
+          aria-label={t('privacy.closeAria')}
         >
           <svg width="24" height="24" viewBox="0 0 18 18" fill="none" aria-hidden>
             <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -75,32 +77,28 @@ export function PrivacyModal(): JSX.Element | null {
             className="text-lg font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            Your Data Stays Here
+            {t('privacy.title')}
           </h2>
         </div>
 
         {/* Body */}
         <div className="space-y-3 text-sm" style={{ color: 'var(--color-muted)' }}>
-          <p>
-            <strong style={{ color: 'var(--color-fg)' }}>Zero-server architecture.</strong>{' '}
-            This application runs entirely in your browser. There is no backend, no cloud
-            service, and no data transmission of any kind.
-          </p>
-          <p>
-            <strong style={{ color: 'var(--color-fg)' }}>Complete data sovereignty.</strong>{' '}
-            All parsing, filtering, and aggregation happens locally using DuckDB-WASM.
-            Your files never leave your machine.
-          </p>
-          <p>
-            <strong style={{ color: 'var(--color-fg)' }}>No telemetry.</strong>{' '}
-            No analytics, no tracking pixels, no error reporting services.
-            The network panel stays empty during normal use.
-          </p>
-          <p>
-            <strong style={{ color: 'var(--color-fg)' }}>Local persistence only.</strong>{' '}
-            Dashboard layouts and preferences are stored in your browser's IndexedDB.
-            Nothing is sent externally.
-          </p>
+          <PrivacySection
+            heading={t('privacy.section.zeroServerHeading')}
+            body={t('privacy.section.zeroServerBody')}
+          />
+          <PrivacySection
+            heading={t('privacy.section.sovereigntyHeading')}
+            body={t('privacy.section.sovereigntyBody')}
+          />
+          <PrivacySection
+            heading={t('privacy.section.telemetryHeading')}
+            body={t('privacy.section.telemetryBody')}
+          />
+          <PrivacySection
+            heading={t('privacy.section.persistenceHeading')}
+            body={t('privacy.section.persistenceBody')}
+          />
         </div>
 
         {/* Footer */}
@@ -114,10 +112,25 @@ export function PrivacyModal(): JSX.Element | null {
               color: '#fff',
             }}
           >
-            Got it
+            {t('privacy.gotIt')}
           </button>
         </div>
       </div>
     </div>
+  );
+}
+
+function PrivacySection({
+  heading,
+  body,
+}: {
+  heading: string;
+  body: string;
+}): JSX.Element {
+  return (
+    <p>
+      <strong style={{ color: 'var(--color-fg)' }}>{heading}</strong>{' '}
+      {body}
+    </p>
   );
 }

@@ -34,10 +34,10 @@ not surfaced to the user.
 | App shell | `src/app/App.tsx` | fix (batch 1) | "exceltocharts" header is the app name (Step 12 will rename); empty-state copy moved to drop zone (Step 11). Pano adı placeholder uses `t`. |
 | App shell | `src/components/Sidebar.tsx` | audit (batch 1) | "Paneli aç / Paneli kapat" already keyed (`sidebar.open` / `sidebar.close`). |
 | App shell | `src/components/ModeToggle.tsx` | audit | All TR via `t('mode.label')` / `t('mode.normal')` / `t('mode.compare')`. |
-| App shell | `src/components/PrivacyIndicator.tsx` | audit | Hardcoded "Çevrimdışı Mod" — TODO key it. |
-| App shell | `src/components/PrivacyModal.tsx` | audit | Likely hardcoded — TODO. |
-| App shell | `src/components/LanguageSwitcher.tsx` | audit | TODO. |
-| App shell | `src/components/ThemeSwitcher.tsx` | audit | TODO. |
+| App shell | `src/components/PrivacyIndicator.tsx` | fix (batch 6) | Was English-only ("Offline Mode" + aria) on a TR build. Indicator label and aria moved to `privacy.indicatorLabel` / `privacy.indicatorAria`. |
+| App shell | `src/components/PrivacyModal.tsx` | fix (batch 6) | Title, close aria, footer button, and four heading+body paragraphs — all hard-coded English. Extracted a tiny `PrivacySection` so the 4 paragraphs read as data (heading + body keys) instead of duplicated JSX; kept the inline `<strong>` on the headings. New `privacy.*` namespace. |
+| App shell | `src/components/LanguageSwitcher.tsx` | audit (no change) | Already fully wired via `t('language.*')`. No action. |
+| App shell | `src/components/ThemeSwitcher.tsx` | fix (batch 6) | THEME_LIST's static `.label` field was rendering English ("Light / Dark / Minimal / Colorful") in the dropdown button + the listbox options + the trigger's aria. Resolved via `t('theme.options.${opt.id}')` at render time, with `t('theme.ariaPattern', { label })` for the aria. `.label` kept on the type as a non-translated fallback (same pattern as the operator-labels arrays in `column-types.ts`). |
 | Sidebar buttons | `src/features/filters/pinned/ManagePinnedFiltersButton.tsx` | fix (batch 1) | "Sütunları Yönet" → `sidebar.button.managePinnedFilters`. |
 | Sidebar buttons | `src/features/column-settings/ColumnSettingsButton.tsx` | fix (batch 1) | "Sütun ayarları" → `sidebar.button.columnSettings`. |
 | Sidebar buttons | `src/features/column-settings/ColumnMatchCheckButton.tsx` | fix (batch 1) | "Eşleşmeleri kontrol et" + tooltip → keyed. |

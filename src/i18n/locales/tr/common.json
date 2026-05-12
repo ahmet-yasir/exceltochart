@@ -338,6 +338,33 @@
     "tr": "Türkçe",
     "en": "English"
   },
+  "theme": {
+    "ariaPattern": "Tema: {{label}}",
+    "fallbackLabel": "Açık",
+    "options": {
+      "light": "Açık",
+      "dark": "Koyu",
+      "minimal": "Sade",
+      "colorful": "Renkli"
+    }
+  },
+  "privacy": {
+    "indicatorLabel": "Çevrimdışı Mod",
+    "indicatorAria": "Gizlilik modu: Çevrimdışı. Detay için tıklayın.",
+    "closeAria": "Gizlilik penceresini kapat",
+    "title": "Verileriniz Burada Kalır",
+    "section": {
+      "zeroServerHeading": "Sunucusuz mimari.",
+      "zeroServerBody": "Bu uygulama tamamen tarayıcınızda çalışır. Arka uç, bulut servisi veya herhangi bir veri aktarımı yoktur.",
+      "sovereigntyHeading": "Tam veri kontrolü.",
+      "sovereigntyBody": "Tüm ayrıştırma, filtreleme ve toplama işlemleri DuckDB-WASM ile yerel olarak yapılır. Dosyalarınız makinenizden çıkmaz.",
+      "telemetryHeading": "Telemetri yok.",
+      "telemetryBody": "Analitik, takip pikseli veya hata raporlama servisi yok. Olağan kullanımda ağ paneli boş kalır.",
+      "persistenceHeading": "Sadece yerel kalıcılık.",
+      "persistenceBody": "Pano düzenleri ve tercihler tarayıcınızın IndexedDB'sinde saklanır. Hiçbir şey dışarı gönderilmez."
+    },
+    "gotIt": "Anladım"
+  },
   "compare": {
     "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi).",
     "noDataA": "{{label}} için bu aralıkta veri bulunamadı.",

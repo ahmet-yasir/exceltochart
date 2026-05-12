@@ -338,6 +338,33 @@
     "tr": "Türkçe",
     "en": "English"
   },
+  "theme": {
+    "ariaPattern": "Theme: {{label}}",
+    "fallbackLabel": "Light",
+    "options": {
+      "light": "Light",
+      "dark": "Dark",
+      "minimal": "Minimal",
+      "colorful": "Colorful"
+    }
+  },
+  "privacy": {
+    "indicatorLabel": "Offline Mode",
+    "indicatorAria": "Privacy mode: Offline. Click for details.",
+    "closeAria": "Close privacy modal",
+    "title": "Your Data Stays Here",
+    "section": {
+      "zeroServerHeading": "Zero-server architecture.",
+      "zeroServerBody": "This application runs entirely in your browser. There is no backend, no cloud service, and no data transmission of any kind.",
+      "sovereigntyHeading": "Complete data sovereignty.",
+      "sovereigntyBody": "All parsing, filtering, and aggregation happens locally using DuckDB-WASM. Your files never leave your machine.",
+      "telemetryHeading": "No telemetry.",
+      "telemetryBody": "No analytics, no tracking pixels, no error reporting services. The network panel stays empty during normal use.",
+      "persistenceHeading": "Local persistence only.",
+      "persistenceBody": "Dashboard layouts and preferences are stored in your browser's IndexedDB. Nothing is sent externally."
+    },
+    "gotIt": "Got it"
+  },
   "compare": {
     "pieUnsupported": "Pie charts are not supported in compare mode — switch chart kind (bar / line).",
     "noDataA": "No data found for {{label}} in this range.",
