@@ -1,39 +1,47 @@
 # Session State
 
-**Updated:** 2026-05-04
-**Current branch:** `polish/p9-followups` (tip `c647371`)
-**Parent branch:** `phase/09-comparison-mode` (tip `75e7f9d`, awaiting merge to master)
-**Master tip:** `c14b2fb` (post-polish — phase 8 + p8-followups merged)
+**Updated:** 2026-05-12
+**Current branch:** `phase/10-fixes` (tip `a185f2d`)
+**Parent:** `master` @ `5e6a1ba` (post phase-09-complete)
 
 ## Phase status
 
-- **Phases 1 — 8:** ✅ all merged. Tags `phase-01-complete` … `phase-08-complete`.
-- **Polish: Phase 8 follow-ups:** ✅ merged (no tag — polish branch).
-- **Phase 9 — Comparison Mode:** ✅ shipped on `phase/09-comparison-mode`, awaiting merge.
-- **Polish: Phase 9 follow-ups:** ✅ **shipped on `polish/p9-followups`, awaiting merge.**
+- **Phases 1 — 9:** ✅ all merged + tagged.
+- **Polish: Phase 9 follow-ups:** ✅ merged before this phase opened.
+- **Phase 10 — Post-brief Fixes & UX:** ✅ **shipped on `phase/10-fixes`,
+  awaiting `proceed` to merge + tag.** Steps 10 + 12 explicitly
+  deferred per user instruction at phase open.
 
-## Polish: `polish/p9-followups` — what landed (this session)
+## Phase 10 — what landed (this session)
 
-User reported 8 issues after Phase 9 shipped. All closed across 7
-focused commits. See `docs/phases/09-report.md` § "Polish:
-`polish/p9-followups`" for the full write-up.
+27 commits on `phase/10-fixes` since master. See
+`docs/phases/10-report.md` for the per-step write-up; the high-level
+breakdown:
 
-| # | Commit | Issue |
-|---|---|---|
-| 4 | `12be6b7` | Re-import `UpgradeError: Not yet support for changing primary key` — rewrote v7 → v8/9/10/11 PK migration the canonical Dexie way + boot-time recovery wipe |
-| 6 | `ed57a6c` | Compare → Temizle freezes — invalidate `latestHash`, conditional setters, evict `compare:` cache prefix |
-| 5 | `ce022c0` | Data preview empty in compare — `buildCompareSql` preview branch (`SELECT *` + period tag) |
-| 2 | `69551cb` | Compare chart date format — pivot stringifies Date → ISO `YYYY-MM-DD` |
-| 7 | `a003aae` | Karşılaştırma Tablosu — 5 cols (Cat / A / B / Fark / %); full-width section above chart RGL |
-| 8 | `961183a` | Mode-locked widget kinds — disabled state + tooltip in QueryBuilderModal |
-| 1+3 | `594108b` | `CONFIG_VERSION = 2` bundles both modes + compareConfig in JSON export; Excel stays active-mode |
-| follow-up | `2e42d93` | Mode-toggle freeze in StrictMode — reverted ed57a6c's functional setters back to direct setters; dropped redundant `mode` dep on the effect (useCompare already covers it) |
-| follow-up | `c647371` | Periodic ~60s freeze in compare mode (also reproducible in prod build) — ECharts 6 deprecated `grid.containLabel` and warned on every setOption; with 4 chart widgets re-rendering, console buffer flooded and DevTools blocked the main thread. Registered `LegacyGridContainLabel` to silence the warning while preserving behaviour |
+- **Critical bugs:** 1.1 (IndexedDB recovery, `ae9f428`), 1.3 (compare
+  date alignment via CASE-shift in `build-compare-sql.ts`, `88123e3`),
+  3.2 (investigation note in `docs/notes/partial-load-investigation.md`,
+  `50692ea`). Step 1.2 (pie date) resolved without code — user
+  confirmed the formatters were already correct on master.
+- **UX:** 2 (pie limit + total, `4b6d709`), 3.1 (per-widget reload,
+  `07654ef`), 5 (dashboard name, `2bccbbf`), 6 (drop "Eşleşmeyen
+  değerler", `d7f38cc`), 7 (show-all UX, `221c783`), 8.1 — 8.4 (sidebar
+  cleanup, `c6f42ea` + `bea3027` + `5d5cccb`), 11 (drop-zone landing,
+  `535fa73`).
+- **PDF Türkçe:** Step 4 — Roboto TTFs committed under
+  `src/assets/fonts/`, registered with jsPDF VFS on click (`e1f17ef`).
+  Decision D-030 documents why TTFs ship as committed assets.
+- **i18n sweep:** Step 9 — 12 commits across 8 batches (1 → 8) plus a
+  pie-total followup. Biggest find was the `AGGREGATION_LABELS`
+  English-only map leaking into the Aggregation dropdown, auto-suggested
+  widget titles, chart legends, and Excel chart-data headers. Resolved
+  via a new `aggregationLabelKey(agg)` helper paralleling
+  `opLabelKey` in `filters/column-types.ts`.
 
-## Gate at tip (`c647371`)
+## Gate at tip (`a185f2d`)
 
 - `tsc --noEmit`: 0 errors
-- `vitest run`: **236 / 236** (was 225 at Phase-9 tip, +11 net)
+- `vitest run`: **257 / 257** (was 251 → +6 from step 1.3's compare-SQL tests)
 - `eslint`: 0 errors
 - `npm run build`: ok
 
@@ -41,61 +49,81 @@ focused commits. See `docs/phases/09-report.md` § "Polish:
 
 **Awaiting `proceed`** to merge:
 
-1. `git checkout phase/09-comparison-mode && git merge --ff-only polish/p9-followups`
-2. `git checkout master && git merge --no-ff phase/09-comparison-mode`
-3. `git tag phase-09-complete`
+1. `git checkout master && git merge --no-ff phase/10-fixes`
+2. `git tag phase-10-complete`
 
-After merge, the natural follow-up is the pre-existing i18n
-completion phase.
+After merge, the natural follow-ups are:
+
+- **Step 10** — Multi-sheet Excel (per-sheet dashboards, Q2 = a). Sizeable
+  feature; warrants its own branch (`phase/11-multi-sheet-excel`?).
+- **Step 12** — New app name. Trivial once the user picks it; touches
+  `package.json`, `index.html`, `i18n/locales/{tr,en}/common.json` `app.title`,
+  any README references.
 
 ## Open future work
 
-- `polish/winners-losers-widget` — superseded by p9-followups #7 (Karşılaştırma Tablosu redesign)
-- `polish/compare-export` — superseded by p9-followups #1+#3
-- i18n completion phase
-- Operational verification (Lighthouse, 1M-row stress)
+- **Partial-load detector** — held until a user repro of "bazen grafikler
+  eksik yükleniyor" lands. See `docs/notes/partial-load-investigation.md`.
+- **Excel sheet names** — worker-side `Veri` / `Grafik Verisi` /
+  `Grafikler` aren't yet routed through `t`. Quasi-canonical in
+  downstream BI workflows, so changing them per locale needs explicit
+  scope. Captured in `docs/i18n-audit.md` "Known follow-ups".
+- **Operational verification** (Lighthouse, 1M-row stress) — never run.
 
-## Files touched this session
+## Files touched this session (chronological by step)
 
-### #4 (`12be6b7`)
-- `src/persistence/config-db.ts` — v7 PK rollback, v8/9/10/11 backup→drop→recreate→cleanup
+### Step 1.1 (`ae9f428`)
+- `src/persistence/config-db.ts` — raw `indexedDB.deleteDatabase` recovery
 - `src/app/main.tsx` — boot-time `ensureConfigDbOpens` recovery wipe
 
-### #6 (`ed57a6c` + follow-up `2e42d93`)
-- `src/hooks/useQueryResult.ts` — early-return latestHash invalidation; reverted to direct setters in `2e42d93` after the functional updaters double-fired in StrictMode and froze the dashboard on compare-mode toggle
-- `src/store/compare-config-store.ts` — `clear()` invalidates worker cache
-- `src/workers/query.worker.ts` — `lruInvalidate` matches `compare:` prefix too
+### Step 6 (`d7f38cc`)
+- `src/features/value-groupings/MapEditor.tsx` — dropped "Eşleşmeyen değerler"
 
-### Periodic freeze (`c647371`)
-- `src/hooks/useEChartsInstance.ts` — registered `LegacyGridContainLabel` so ECharts 6 stops emitting the `grid.containLabel` deprecation warning on every setOption (the flood was filling the DevTools console buffer and blocking the main thread after ~60 s of normal use)
+### Step 8.1 + 8.4 (`c6f42ea`)
+- `src/components/Sidebar.tsx` — removed Depolama section, renamed Görünüm
 
-### #5 (`ce022c0`)
-- `src/engine/build-compare-sql.ts` — preview branch when no metrics + no groupBy
-- `tests/unit/build-compare-sql.test.ts` — 5 new preview tests
+### Step 8.2 (`bea3027`)
+- `src/components/DevPanel.tsx` — unmount overlay from dashboard
 
-### #2 (`69551cb`)
-- `src/features/compare/pivot.ts` — `categoryKey` ISO-stringifies Date
-- `tests/unit/compare-pivot.test.ts` — 1 new Date test
+### Step 8.3 (`5d5cccb`)
+- `src/store/ui-store.ts` — single-open modal slot
+- Each sidebar button wired to `closeAllModals()`
 
-### #7 (`a003aae`)
-- `src/widgets/CompareTableWidget.tsx` — 5-col layout with period labels from compareMeta
-- `src/features/dashboard/DashboardGrid.tsx` — split compare-tables into full-width stack
-- `src/i18n/locales/{tr,en}/common.json` — `compare.table.diffCol`
+### Step 5 (`2bccbbf`)
+- `src/store/dataset-store.ts` — `dashboardName` field + `effectiveDashboardName`
+- `src/app/App.tsx` — header input
+- `src/features/save-load/{export-config,build-export-workbook,DashboardPdfButton}.ts(x)` — filename
 
-### #8 (`961183a`)
-- `src/features/query-builder/QueryBuilderModal.tsx` — disabled state + title tooltip per mode
-- `src/i18n/locales/{tr,en}/common.json` — `compare.disabledInCompare`, `compare.disabledInNormal`
+### Step 2 (`4b6d709`)
+- `src/widgets/PieChart.tsx` — total overlay
+- `src/features/query-builder/{QueryBuilderModal,WidgetSettingsModal}.tsx` — limitsiz checkbox
 
-### #1+#3 (`594108b`)
-- `src/types/dashboard-config.ts` — v2 shape (`modes`, `compareConfig`, `LegacyDashboardConfigV1`)
-- `src/features/save-load/export-config.ts` — both-modes builder + compareConfig serialization
-- `src/features/save-load/import-config.ts` — v1 → v2 inline migration; per-mode applyImport
-- `src/features/save-load/apply.ts` — exportDashboard reads both modes; persistImport writes both
-- `src/features/save-load/SaveLoadButtons.tsx` — drops per-mode reads (apply now handles)
-- `src/features/save-load/ImportReviewModal.tsx` — performImport signature lost mode arg
-- `tests/unit/export-import-config.test.ts` — rewritten for new shape (15 → 20 tests)
-- `tests/unit/build-export-workbook.test.ts` — Buffer import (eslint baseline cleanup)
+### Step 3.1 (`07654ef`)
+- `src/widgets/ReloadButton.tsx` (new)
+- `src/hooks/useQueryResult.ts` — public `reload()` + reloadKey
 
-### Docs (this commit)
-- `docs/phases/09-report.md` — appended polish section
-- `docs/SESSION_STATE.md` — this file
+### Step 7 (`221c783`)
+- `src/widgets/DataTable.tsx` — show-all / hide-all + recovery banner
+
+### Step 11 (`535fa73`)
+- `src/features/upload/UploadDropZone.tsx` — empty-state landing layout
+
+### Step 9 i18n batches (`210af47` → `a185f2d`)
+- `src/i18n/locales/{tr,en}/common.json` — every batch contributed keys
+- `src/{components,features,widgets,app,engine}/**` — `t()` rewiring
+- `src/engine/widget-spec.ts` — `aggregationLabelKey` helper
+- `docs/i18n-audit.md` — file-by-file status map
+
+### Step 1.3 (`88123e3`)
+- `src/engine/build-compare-sql.ts` — CASE-shift for date column groupBy
+- `tests/unit/build-compare-sql.test.ts` — 6 new tests
+
+### Step 3.2 (`50692ea`)
+- `docs/notes/partial-load-investigation.md` (new)
+- `src/assets/fonts/README.md` (scaffold for step 4)
+
+### Step 4 (`e1f17ef`)
+- `src/features/export/DashboardPdfButton.tsx` — Roboto VFS registration
+- `src/assets/fonts/Roboto-Regular.ttf` + `Roboto_Condensed-Bold.ttf` (binary)
+- `eslint.config.js` — fetch / btoa / atob globals
+- `docs/DECISIONS.md` — D-030
