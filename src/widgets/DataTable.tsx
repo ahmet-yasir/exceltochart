@@ -164,8 +164,8 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
       draggable={false}
       titleBarExtra={titleBarExtra}
     >
-      <div className="flex flex-col">
-        <div className="w-full overflow-x-auto">
+      <div className="flex flex-col h-full">
+        <div className="w-full overflow-x-auto flex-1">
           <table
             className="w-full text-sm border-collapse"
             style={{ color: 'var(--color-fg)' }}
