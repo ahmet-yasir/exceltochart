@@ -5,6 +5,13 @@ import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { sanitizeFileName } from '@/lib/sanitize-filename';
 import type { FilterExpression } from '@/types/query';
 import { listCharts } from './chart-registry';
+// Roboto TTFs ship as committed binary assets (Phase 10 step 4) — see
+// `src/assets/fonts/README.md`. Vite resolves these `?url` imports to a
+// hashed same-origin asset URL; the actual font bytes are fetched only
+// when the user clicks "Export to PDF" so they stay out of the main
+// bundle.
+import robotoRegularUrl from '@/assets/fonts/Roboto-Regular.ttf?url';
+import robotoBoldUrl from '@/assets/fonts/Roboto_Condensed-Bold.ttf?url';
 
 /**
  * Whole-dashboard PDF export. Lazy-loads `jspdf` (D-021) so it stays out
@@ -72,6 +79,11 @@ export function DashboardPdfButton(): JSX.Element | null {
         unit: 'mm',
         format: 'a4',
       });
+
+      // Register Roboto before any text() call so the cover heading +
+      // every chart title can render Turkish glyphs. Built-in helvetica
+      // would silently drop ş/ğ/ı/İ/ç/Ö/Ü on a TR-locale dashboard.
+      await registerRobotoFonts(doc);
 
       drawCoverPage(doc, {
         // Cover page shows the user-chosen dashboard label so a re-imported
@@ -173,8 +185,56 @@ type Doc = {
     w: number,
     h: number,
   ) => Doc;
+  /** Register a binary file (e.g. TTF) under the jsPDF virtual file system. */
+  addFileToVFS: (filename: string, base64: string) => void;
+  /** Register a VFS-stored TTF as a usable jsPDF font family + style. */
+  addFont: (filename: string, family: string, style: string) => void;
   internal: { pageSize: { getWidth(): number; getHeight(): number } };
 };
+
+/**
+ * Fetch the bundled Roboto TTFs and register them with jsPDF so the
+ * cover page + chart titles can render Turkish glyphs (ş/ğ/ı/İ/ç/Ö/Ü).
+ * jsPDF's built-in `helvetica` is a Type 1 font without those glyphs;
+ * setting `font = 'Roboto'` after this call switches all subsequent
+ * `text()` invocations onto the embedded TrueType face.
+ *
+ * Both fonts are fetched from the same-origin Vite-bundled asset URLs
+ * — no external network roundtrip. The ~320 kB of TTF bytes only
+ * loads when the user clicks "Export to PDF" so they stay out of the
+ * main bundle.
+ */
+async function registerRobotoFonts(doc: Doc): Promise<void> {
+  const [regular, bold] = await Promise.all([
+    fetchTtfAsBase64(robotoRegularUrl),
+    fetchTtfAsBase64(robotoBoldUrl),
+  ]);
+  doc.addFileToVFS('Roboto-Regular.ttf', regular);
+  doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+  doc.addFileToVFS('Roboto-Bold.ttf', bold);
+  doc.addFont('Roboto-Bold.ttf', 'Roboto', 'bold');
+}
+
+async function fetchTtfAsBase64(url: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Failed to load PDF font ${url}: ${res.status}`);
+  }
+  const buf = await res.arrayBuffer();
+  // Chunked binary → ASCII so we don't blow the call stack on a 160 kB
+  // file. 32 kB chunks keep `String.fromCharCode(...args)` within the
+  // engine's apply-arg limit.
+  const bytes = new Uint8Array(buf);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(
+      null,
+      Array.from(bytes.subarray(i, i + chunkSize)),
+    );
+  }
+  return btoa(binary);
+}
 
 function drawCoverPage(doc: Doc, input: CoverInput): void {
   const { fileName, rowCount, chartCount, filters, bg, fg, t, dateLocale } =
@@ -186,11 +246,11 @@ function drawCoverPage(doc: Doc, input: CoverInput): void {
   const pageW = doc.internal.pageSize.getWidth();
   let y = PAGE_PADDING_MM + 8;
 
-  doc.setFontSize(22).setFont('helvetica', 'bold');
+  doc.setFontSize(22).setFont('Roboto', 'bold');
   doc.text(t('export.pdf.cover.title'), PAGE_PADDING_MM, y);
   y += 12;
 
-  doc.setFontSize(11).setFont('helvetica', 'normal');
+  doc.setFontSize(11).setFont('Roboto', 'normal');
   doc.text(
     t('export.pdf.cover.source', { name: fileName }),
     PAGE_PADDING_MM,
@@ -215,11 +275,11 @@ function drawCoverPage(doc: Doc, input: CoverInput): void {
   );
   y += 12;
 
-  doc.setFontSize(13).setFont('helvetica', 'bold');
+  doc.setFontSize(13).setFont('Roboto', 'bold');
   doc.text(t('export.pdf.cover.filtersHeader'), PAGE_PADDING_MM, y);
   y += 8;
 
-  doc.setFontSize(10).setFont('helvetica', 'normal');
+  doc.setFontSize(10).setFont('Roboto', 'normal');
   if (filters.length === 0) {
     doc.text(t('export.pdf.cover.noFilters'), PAGE_PADDING_MM, y);
   } else {
@@ -246,7 +306,7 @@ function drawChartPage(
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
 
-  doc.setFontSize(14).setFont('helvetica', 'bold');
+  doc.setFontSize(14).setFont('Roboto', 'bold');
   const titleLines = doc.splitTextToSize(
     snap.title,
     pageW - PAGE_PADDING_MM * 2,
