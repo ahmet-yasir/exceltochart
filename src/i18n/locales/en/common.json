@@ -2,6 +2,9 @@
   "app": {
     "title": "exceltocharts"
   },
+  "dashboardName": {
+    "label": "Dashboard name"
+  },
   "sidebar": {
     "open": "Open panel",
     "close": "Close panel",

@@ -2,6 +2,9 @@
   "app": {
     "title": "exceltocharts"
   },
+  "dashboardName": {
+    "label": "Pano adı"
+  },
   "sidebar": {
     "open": "Paneli aç",
     "close": "Paneli kapat",

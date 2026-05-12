@@ -31,7 +31,7 @@ not surfaced to the user.
 
 | Area | File | Status | Notes |
 |---|---|---|---|
-| App shell | `src/app/App.tsx` | fix (batch 1) | "exceltocharts" header is the app name (Step 12 will rename); empty-state copy moved to drop zone (Step 11). Pano adı placeholder uses `t`. |
+| App shell | `src/app/App.tsx` | fix (batch 1 → 8) | "exceltocharts" header is the app name (Step 12 will rename); empty-state copy moved to drop zone (Step 11). Batch 8 closed the last leak: the inline dashboard-name input's `aria-label` + `title` were the hardcoded TR string "Pano adı". Now keyed under `dashboardName.label` (Pano adı / Dashboard name). |
 | App shell | `src/components/Sidebar.tsx` | audit (batch 1) | "Paneli aç / Paneli kapat" already keyed (`sidebar.open` / `sidebar.close`). |
 | App shell | `src/components/ModeToggle.tsx` | audit | All TR via `t('mode.label')` / `t('mode.normal')` / `t('mode.compare')`. |
 | App shell | `src/components/PrivacyIndicator.tsx` | fix (batch 6) | Was English-only ("Offline Mode" + aria) on a TR build. Indicator label and aria moved to `privacy.indicatorLabel` / `privacy.indicatorAria`. |
@@ -79,6 +79,19 @@ not surfaced to the user.
 | Shared keys | `src/i18n/locales/{tr,en}/common.json` | fix (batch 7) | Added `queryBuilder.aggregations.{sum,avg,min,max,median,count,count_distinct}` (Toplam / Ortalama / Min / Maks / Medyan / Adet / Tekil Adet), plus `queryBuilder.defaultTitle.{simple,grouped}` and `queryBuilder.seriesDefault` templates. EN keeps the existing "of … by …" phrasing; TR uses a shorter `{{agg}} {{col}}` / `{{agg}} {{col}} ({{group}})` form. |
 
 ---
+
+## Known follow-ups (deferred)
+
+- **Excel sheet names** in `src/engine/build-export-workbook.ts` —
+  `SHEET_TABLE = 'Veri'`, `SHEET_CHART_DATA = 'Grafik Verisi'`,
+  `SHEET_CHARTS = 'Grafikler'`, plus the "Panoda grafik widgetı
+  bulunmadı." fallback. Worker-side code with no `t` access; would
+  need a `labels?: { sheetTable, sheetChartData, sheetCharts,
+  noChartsMessage }` field threaded through `ExportRequest` →
+  `buildExportWorkbook(input)`. Deferred because sheet names tend to
+  be quasi-canonical in downstream workflows (users scripting against
+  the exported xlsx). Worth a deliberate scope discussion before
+  switching them per locale.
 
 ## Wording review notes (TR)
 

@@ -370,6 +370,7 @@ function DashboardNameInput({
 }: {
   entry: { id: string; fileName: string; dashboardName?: string };
 }): JSX.Element {
+  const { t } = useTranslation();
   const setDashboardName = useDatasetStore((s) => s.setDashboardName);
   const effective = effectiveDashboardName(entry);
   const [draft, setDraft] = useState(effective);
@@ -403,8 +404,8 @@ function DashboardNameInput({
         }
       }}
       placeholder={effective}
-      aria-label="Pano adı"
-      title="Pano adı"
+      aria-label={t('dashboardName.label')}
+      title={t('dashboardName.label')}
       className="text-sm px-2 py-1 rounded flex-1 min-w-0 max-w-md"
       style={{
         background: 'transparent',
