@@ -83,10 +83,16 @@ export function buildCompareSql({ spec, config }: CompareSqlInput): string {
    * fails to bind even though it would have computed the right value.
    */
   const shiftDays = daysBetween(a.start, b.start);
-  const datePeriodShift = `CASE
+  // The CAST keeps the Arrow encoding pinned to DATE for both branches —
+  // without it, mixing `${dateExpr}` (raw column ref) and `${dateExpr} + N`
+  // (arithmetic) in a CASE produced a value the JS side received as a
+  // numeric epoch (likely microseconds since epoch via bigint→number in
+  // `executeQueryInner`), which the pivot's `categoryKey` then stringified
+  // into "1656896000…" labels instead of dates.
+  const datePeriodShift = `CAST(CASE
     WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN ${dateExpr}
     ELSE ${dateExpr} + ${shiftDays}
-  END`;
+  END AS DATE)`;
 
   const groupExpr = (col: string): string => {
     const t = transforms?.[col];

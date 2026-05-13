@@ -81,13 +81,40 @@ export type CompareKpi = {
  * normalisation, `String(date)` would emit
  * `"Tue Jul 02 2024 00:00:00 GMT+0300"` which the formatters can't
  * parse and would render verbatim on the X axis.
+ *
+ * Epoch numbers slip in when DuckDB's CASE-on-DATE result lands on the
+ * JS side as a bigint→number through `executeQueryInner` (observed on
+ * the compare-mode period-shift expression, Phase-10 step 1.3). The
+ * 1e11 threshold is roughly 1973 in ms-since-epoch — small enough to
+ * cover any real dataset, big enough to leave plain numeric categories
+ * (sale amounts, counts, tier ids) untouched.
  */
+const MIN_EPOCH_MS = 1e11;
+
+function isoFromEpoch(ms: number): string | null {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  return `${y}-${m < 10 ? '0' + m : m}-${day < 10 ? '0' + day : day}`;
+}
+
 function categoryKey(value: unknown): string {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    const y = value.getUTCFullYear();
-    const m = value.getUTCMonth() + 1;
-    const d = value.getUTCDate();
-    return `${y}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
+    const iso = isoFromEpoch(value.getTime());
+    if (iso) return iso;
+  }
+  if (typeof value === 'number' && Number.isFinite(value) && value >= MIN_EPOCH_MS) {
+    const iso = isoFromEpoch(value);
+    if (iso) return iso;
+  }
+  if (typeof value === 'bigint') {
+    const n = Number(value);
+    if (Number.isFinite(n) && n >= MIN_EPOCH_MS) {
+      const iso = isoFromEpoch(n);
+      if (iso) return iso;
+    }
   }
   return String(value ?? '');
 }

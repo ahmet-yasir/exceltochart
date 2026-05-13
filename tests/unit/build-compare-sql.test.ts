@@ -129,9 +129,14 @@ describe('buildCompareSql', () => {
       expect(sql).toContain(
         `"order_date" + 365`,
       );
+      // Wrapped in CAST(... AS DATE) so the Arrow encoding stays pinned to
+      // DATE through the CASE — without it the JS side observed a numeric
+      // epoch and pivot rendered raw "1656896000…" labels.
+      expect(sql).toContain('CAST(CASE');
+      expect(sql).toContain('END AS DATE)');
       // The shifted expression is aliased back to the original column name
       // so the widget pivot's `row[groupByColumn]` extraction still works.
-      expect(sql).toMatch(/END AS "order_date"/);
+      expect(sql).toMatch(/AS DATE\) AS "order_date"/);
     });
 
     it('keeps non-date groupBy columns untouched while still shifting the date column', () => {
@@ -158,7 +163,8 @@ describe('buildCompareSql', () => {
           periodB: { year: 2024 },
         }),
       });
-      expect(sql).toContain(`DATE_TRUNC('month', CASE`);
+      // CAST wraps the inner CASE so DATE_TRUNC sees a DATE-typed input.
+      expect(sql).toContain(`DATE_TRUNC('month', CAST(CASE`);
       // 2025-01-01 to 2024-01-01 spans 366 days (2024 is a leap year).
       expect(sql).toContain(`"order_date" + 366`);
     });

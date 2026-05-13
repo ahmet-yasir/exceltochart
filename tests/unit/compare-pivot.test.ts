@@ -82,6 +82,57 @@ describe('pivotCompareRows', () => {
     expect(result.seriesA).toEqual([5]);
     expect(result.seriesB).toEqual([3]);
   });
+
+  it('normalises epoch-ms numbers to YYYY-MM-DD ISO strings', () => {
+    // Compare-mode SQL with the period-shift CASE expression had its
+    // Arrow encoding land on the JS side as numeric epoch-ms instead of
+    // a Date instance. Without epoch handling here the pivot would
+    // bake "1656896000000" into the chart axis label.
+    const epoch = Date.UTC(2024, 6, 2); // 2024-07-02 in ms-since-epoch
+    const result = pivotCompareRows(
+      [
+        { __period__: 'A', day: epoch, metric: 5 },
+        { __period__: 'B', day: epoch, metric: 3 },
+      ],
+      'day',
+      'metric',
+    );
+    expect(result.categories).toEqual(['2024-07-02']);
+    expect(result.seriesA).toEqual([5]);
+    expect(result.seriesB).toEqual([3]);
+  });
+
+  it('normalises bigint epoch-ms category keys to YYYY-MM-DD', () => {
+    // Some DuckDB-WASM builds surface DATE columns as bigint
+    // microseconds; `executeQueryInner` converts them to number via
+    // `Number(bigint)`. Test the bigint path directly to lock the
+    // contract even if that worker-side coercion ever changes.
+    const epoch = BigInt(Date.UTC(2024, 6, 2));
+    const result = pivotCompareRows(
+      [
+        { __period__: 'A', day: epoch, metric: 5 },
+        { __period__: 'B', day: epoch, metric: 3 },
+      ],
+      'day',
+      'metric',
+    );
+    expect(result.categories).toEqual(['2024-07-02']);
+  });
+
+  it('leaves small numeric category keys untouched (sale-amount style)', () => {
+    // Sanity floor: anything below 1e11 (≈ year 1973 in ms-since-epoch)
+    // is treated as a plain numeric category, not a date.
+    const result = pivotCompareRows(
+      [
+        { __period__: 'A', tier: 1, metric: 5 },
+        { __period__: 'A', tier: 2, metric: 7 },
+        { __period__: 'B', tier: 1, metric: 4 },
+      ],
+      'tier',
+      'metric',
+    );
+    expect(result.categories).toEqual(['1', '2']);
+  });
 });
 
 describe('summarizeCompareKpi', () => {
