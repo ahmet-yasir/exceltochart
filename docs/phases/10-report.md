@@ -2,7 +2,7 @@
 name: Phase 10 — Post-brief Fixes & UX
 branch: phase/10-fixes
 base: master @ 5e6a1ba (post phase-09-complete)
-tip: c2f9366
+tip: 4980c2f
 status: shipped, awaiting `proceed` for merge + tag; steps 10 + 12 withdrawn from scope
 date: 2026-05-12
 ---
@@ -56,11 +56,27 @@ phase actually merged:
   ~50 px, leaving the column-visibility dropdown dangling. Pinned the
   table area to fill the widget vertically (`h-full` + `flex-1`) so
   the dropdown always has room.
+- **`3437f03`** — second compare-date-axis regression. With Step 1.3's
+  CASE expression in play, charts grouped by the date column rendered
+  raw epoch numbers ("1656896000…") as X-axis labels. Root cause was
+  two-layer: DuckDB's CASE-result Arrow encoding landed on JS as a
+  numeric epoch (Date64 ms via bigint→number), and `pivot.ts`
+  `categoryKey` only normalised `Date` instances, so numbers fell
+  through to `String(value)` and the axis formatter couldn't parse
+  them back as dates. Pinned the SQL output to DATE via
+  `CAST(... AS DATE)` AND taught `categoryKey` to treat numbers /
+  bigints ≥ 1e11 as epoch-ms (with a sub-threshold fallback so plain
+  numeric categories stay untouched). +3 pivot tests.
+- **`4980c2f`** — two small DataTable UX nudges from the same smoke
+  pass: column-visibility dropdown drops the "Hide all" half (only
+  the show-all reset stays), and the empty-state recovery banner gets
+  `min-h-[280px]` so the dropdown's `max-h-64` checklist never clips
+  past the widget edge when the grid row is short.
 
-## Gate at tip (`c2f9366`)
+## Gate at tip (`4980c2f`)
 
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **257 / 257** (was 251 at phase-9-complete + p9-followups merge → +6 from step 1.3's compare-SQL tests)
+- `vitest run`: **260 / 260** (was 251 at phase-9-complete + p9-followups merge → +6 from step 1.3's compare-SQL tests, +3 from the compare-pivot epoch-handling tests)
 - `eslint`: **0 errors** (added `fetch` / `btoa` / `atob` to the browser-globals allowlist for the PDF font helper)
 - `npm run build`: **ok** (TTF assets ship as separate hashed chunks; jspdf bundle unchanged at 357 kB)
 

@@ -1,7 +1,7 @@
 # Session State
 
-**Updated:** 2026-05-12
-**Current branch:** `phase/10-fixes` (tip `c2f9366`)
+**Updated:** 2026-05-13
+**Current branch:** `phase/10-fixes` (tip `4980c2f`)
 **Parent:** `master` @ `5e6a1ba` (post phase-09-complete)
 
 ## Phase status
@@ -39,9 +39,9 @@ breakdown:
   via a new `aggregationLabelKey(agg)` helper paralleling
   `opLabelKey` in `filters/column-types.ts`.
 
-## Two follow-up regression fixes after the docs-closeout
+## Follow-up regression fixes after the docs-closeout
 
-Both came from this phase's own work; both shipped before the merge:
+All shipped before the eventual merge; all came from this phase's own work:
 
 - **`3820be3`** — compare-SQL `+(DATE, BIGINT)` binder error. Step
   1.3's `<date> + (DATE 'A' - DATE 'B')` resolved to BIGINT but DuckDB
@@ -51,13 +51,18 @@ Both came from this phase's own work; both shipped before the merge:
   hidden, leaving the column-visibility dropdown dangling. Added
   `h-full` + `flex-1` so the body fills the widget regardless of
   visible-column count.
+- **`3437f03`** — compare-mode charts grouped by the date column
+  rendered raw epoch numbers on the X axis. `CAST(... AS DATE)` on
+  the SQL side + epoch-aware `categoryKey` on the pivot side.
+- **`4980c2f`** — DataTable dropdown drops the "Hide all" button (only
+  show-all reset stays) and the recovery banner gets `min-h-[280px]`
+  so the column-visibility checklist never clips past the widget edge.
 
-## Gate at tip (`c2f9366`)
+## Gate at tip (`4980c2f`)
 
 - `tsc --noEmit`: 0 errors
-- `vitest run`: **257 / 257** (was 251 → +6 from step 1.3's compare-SQL tests)
+- `vitest run`: **260 / 260** (was 251 → +6 step 1.3 SQL, +3 compare-pivot epoch)
 - `eslint`: 0 errors
-- `npm run build`: ok
 
 ## Next concrete action
 
