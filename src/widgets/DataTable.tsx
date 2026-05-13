@@ -226,10 +226,13 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
           {/* Visible-column recovery banner — when the user has hidden
               every column the table body collapses to a row of empty
               cells, which feels like the data vanished. Surface a one-
-              click "Tümünü göster" right inside the empty area. */}
+              click "Tümünü göster" right inside the empty area, with
+              enough vertical breathing room (min-h) that the column-
+              visibility dropdown anchored in the title bar always has
+              room to open below it. */}
           {table.getVisibleLeafColumns().length === 0 && (
             <div
-              className="flex flex-col items-center justify-center gap-2 p-4 text-xs"
+              className="flex flex-col items-center justify-center gap-3 p-6 text-xs min-h-[280px]"
               style={{ color: 'var(--color-muted)' }}
             >
               <span>{t('dataTable.allColumnsHidden')}</span>
@@ -357,34 +360,24 @@ function ColumnVisibilityDropdown({
             border: '1px solid var(--color-border)',
           }}
         >
-          {/* Explicit show-all / hide-all so it's never ambiguous which
-              direction the toggle moves — replaces the old single
-              checkbox that flipped its meaning based on current state. */}
+          {/* Single show-all reset — the previous "show all + hide all"
+              pair felt cluttered and "hide all" was rarely the action
+              users actually wanted. Hiding individual columns is still
+              possible through the per-column checkboxes below. */}
           <div
-            className="flex gap-1 mb-1 pb-1 border-b"
+            className="mb-1 pb-1 border-b"
             style={{ borderColor: 'var(--color-border)' }}
           >
             <button
               type="button"
               onClick={() => table.toggleAllColumnsVisible(true)}
-              className="flex-1 text-[11px] px-2 py-1 rounded hover:opacity-80"
+              className="w-full text-[11px] px-2 py-1 rounded hover:opacity-80"
               style={{
                 color: 'var(--color-accent)',
                 border: '1px solid var(--color-border)',
               }}
             >
               {t('dataTable.showAll')}
-            </button>
-            <button
-              type="button"
-              onClick={() => table.toggleAllColumnsVisible(false)}
-              className="flex-1 text-[11px] px-2 py-1 rounded hover:opacity-80"
-              style={{
-                color: 'var(--color-muted)',
-                border: '1px solid var(--color-border)',
-              }}
-            >
-              {t('dataTable.hideAll')}
             </button>
           </div>
           {allColumns.map((column) => (
