@@ -867,6 +867,7 @@ const api: QueryWorkerApi = {
       table: { columns: visibleColumns, rows: tableRows, columnTypes },
       widgetData,
       chartImages: req.chartImages ?? {},
+      ...(req.i18n ? { i18n: req.i18n } : {}),
     });
 
     return Comlink.transfer({ rowCount, buffer }, [buffer]);

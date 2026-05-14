@@ -60,7 +60,8 @@
     "nextPage": "Sonraki sayfa",
     "nextPageLabel": "Sonraki ›",
     "lastPage": "Son sayfa",
-    "columnVisibility": "Sütun görünürlüğü"
+    "columnVisibility": "Sütun görünürlüğü",
+    "previewTitle": "Veri Önizleme"
   },
   "export": {
     "excel": {
@@ -70,7 +71,13 @@
       "compactTooltip": "Filtrelenmiş veriyi Excel'e aktar",
       "tooManyRows": "Çok fazla satır ({{rows}}). Excel sınırı: {{limit}}. Filtreleri daraltın.",
       "confirmLarge": "Bu dosyada {{rows}} satır var. Excel'e aktarma sırasında tarayıcı kısa süreliğine donabilir. Devam edilsin mi?",
-      "failed": "Excel'e aktarma başarısız: {{message}}"
+      "failed": "Excel'e aktarma başarısız: {{message}}",
+      "sheetData": "Veri",
+      "sheetChartData": "Grafik Verisi",
+      "sheetCharts": "Grafikler",
+      "noChartWidgets": "Panoda grafik widgetı bulunmadı.",
+      "periodCol": "Dönem",
+      "noChartImages": "Hazır grafik bulunmadı. Önce panoda widget ekleyin."
     },
     "pdf": {
       "label": "PDF'e aktar (.pdf)",
@@ -106,6 +113,7 @@
     "loading": "Yükleniyor…",
     "searchColumn": "Sütun ara…",
     "noMatch": "Eşleşme yok.",
+    "noData": "Veri yok.",
     "skipToContent": "İçeriğe atla"
   },
   "columnSettings": {
@@ -158,7 +166,7 @@
       "searchValue": "Değer ara…",
       "loading": "Yükleniyor…",
       "noValues": "Değer yok.",
-      "newLabelPlaceholder": "Yeni etiket (örn. İç Anadolu)",
+      "newLabelPlaceholder": "Yeni etiket",
       "groupSelected": "Seçilenleri grupla",
       "groups": "Gruplar ({{n}})",
       "noGroupsYet": "Henüz grup yok. Soldan değer seçip etiket ver.",

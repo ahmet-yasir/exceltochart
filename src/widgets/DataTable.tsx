@@ -360,26 +360,33 @@ function ColumnVisibilityDropdown({
             border: '1px solid var(--color-border)',
           }}
         >
-          {/* Single show-all reset — the previous "show all + hide all"
-              pair felt cluttered and "hide all" was rarely the action
-              users actually wanted. Hiding individual columns is still
-              possible through the per-column checkboxes below. */}
-          <div
-            className="mb-1 pb-1 border-b"
-            style={{ borderColor: 'var(--color-border)' }}
-          >
-            <button
-              type="button"
-              onClick={() => table.toggleAllColumnsVisible(true)}
-              className="w-full text-[11px] px-2 py-1 rounded hover:opacity-80"
-              style={{
-                color: 'var(--color-accent)',
-                border: '1px solid var(--color-border)',
-              }}
-            >
-              {t('dataTable.showAll')}
-            </button>
-          </div>
+          {/* Single toggle that flips label + action based on current
+              state — matches the classic Excel pivot UX the user asked
+              for. When every column is already visible the toggle
+              shifts to "Tümünü kaldır" so the same click can shed the
+              full selection; otherwise it shows "Tümünü seç" as the
+              recovery action. */}
+          {(() => {
+            const allShown = allColumns.every((c) => c.getIsVisible());
+            return (
+              <div
+                className="mb-1 pb-1 border-b"
+                style={{ borderColor: 'var(--color-border)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => table.toggleAllColumnsVisible(!allShown)}
+                  className="w-full text-[11px] px-2 py-1 rounded hover:opacity-80"
+                  style={{
+                    color: 'var(--color-accent)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  {allShown ? t('dataTable.hideAll') : t('dataTable.showAll')}
+                </button>
+              </div>
+            );
+          })()}
           {allColumns.map((column) => (
             <label
               key={column.id}

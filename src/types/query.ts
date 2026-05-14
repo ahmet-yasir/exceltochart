@@ -186,6 +186,15 @@ export type ExportRequest = {
    * lives in the DOM.
    */
   chartImages?: Record<string, ChartImage>;
+  /** Translated strings for the generated Excel workbook */
+  i18n?: {
+    sheetData: string;
+    sheetChartData: string;
+    sheetCharts: string;
+    noChartWidgets: string;
+    periodCol: string;
+    noChartImages: string;
+  };
 };
 
 /**

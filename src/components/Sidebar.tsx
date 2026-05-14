@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useUiStore } from '@/store/ui-store';
 
 type SidebarProps = {
@@ -12,6 +13,7 @@ type SidebarProps = {
 export function Sidebar({ children }: SidebarProps): JSX.Element {
   const open = useUiStore((s) => s.sidebarOpen);
   const toggle = useUiStore((s) => s.toggleSidebar);
+  const { t } = useTranslation();
 
   return (
     <>
@@ -26,7 +28,7 @@ export function Sidebar({ children }: SidebarProps): JSX.Element {
             border: '1px solid var(--color-border)',
             color: 'var(--color-fg)',
           }}
-          aria-label="Paneli aç"
+          aria-label={t('sidebar.open')}
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
             <path d="M3 5h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -74,7 +76,7 @@ export function Sidebar({ children }: SidebarProps): JSX.Element {
             onClick={toggle}
             className="shrink-0 flex items-center justify-center w-7 h-7 rounded hover:opacity-80"
             style={{ color: 'var(--color-muted)' }}
-            aria-label="Paneli kapat"
+            aria-label={t('sidebar.close')}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
               <path

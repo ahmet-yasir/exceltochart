@@ -60,7 +60,8 @@
     "nextPage": "Next page",
     "nextPageLabel": "Next ›",
     "lastPage": "Last page",
-    "columnVisibility": "Column visibility"
+    "columnVisibility": "Column visibility",
+    "previewTitle": "Data Preview"
   },
   "export": {
     "excel": {
@@ -70,7 +71,13 @@
       "compactTooltip": "Export filtered data to Excel",
       "tooManyRows": "Too many rows ({{rows}}). Excel limit: {{limit}}. Narrow your filters.",
       "confirmLarge": "This file has {{rows}} rows. The browser may freeze briefly during export. Continue?",
-      "failed": "Excel export failed: {{message}}"
+      "failed": "Excel export failed: {{message}}",
+      "sheetData": "Data",
+      "sheetChartData": "Chart Data",
+      "sheetCharts": "Charts",
+      "noChartWidgets": "No chart widgets found on the dashboard.",
+      "periodCol": "Period",
+      "noChartImages": "No charts ready. Add a widget to the dashboard first."
     },
     "pdf": {
       "label": "Export to PDF (.pdf)",
@@ -106,6 +113,7 @@
     "loading": "Loading…",
     "searchColumn": "Search column…",
     "noMatch": "No match.",
+    "noData": "No data.",
     "skipToContent": "Skip to content"
   },
   "columnSettings": {
@@ -158,7 +166,7 @@
       "searchValue": "Search value…",
       "loading": "Loading…",
       "noValues": "No values.",
-      "newLabelPlaceholder": "New label (e.g. Anatolia)",
+      "newLabelPlaceholder": "New label",
       "groupSelected": "Group selected",
       "groups": "Groups ({{n}})",
       "noGroupsYet": "No groups yet. Pick values on the left and label them.",

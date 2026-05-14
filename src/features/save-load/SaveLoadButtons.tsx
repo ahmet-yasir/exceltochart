@@ -54,8 +54,8 @@ export function SaveLoadButtons(): JSX.Element | null {
       const base = sanitizeFileName(effectiveDashboardName(entry)) || 'dashboard';
       downloadJson(`${base}-${stamp}.json`, json);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
-      setError(`Dışa aktarma başarısız: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
+      setError(`${t('export.failed', { message: msg })}`);
     }
   }
 
@@ -75,7 +75,7 @@ export function SaveLoadButtons(): JSX.Element | null {
       // Store configuration so 'Eşleşmeleri kontrol et' can reopen later.
       useImportConfigStore.getState().setLastConfig(config);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
       setError(msg);
     }
   }

@@ -111,6 +111,14 @@ export function ExcelExportButton({
         visibleColumns,
         widgets: widgetSpecs,
         chartImages,
+        i18n: {
+          sheetData: t('export.excel.sheetData'),
+          sheetChartData: t('export.excel.sheetChartData'),
+          sheetCharts: t('export.excel.sheetCharts'),
+          noChartWidgets: t('export.excel.noChartWidgets'),
+          periodCol: t('export.excel.periodCol'),
+          noChartImages: t('export.excel.noChartImages'),
+        },
       };
 
       const { buffer } = await api.exportFilteredRows(req);

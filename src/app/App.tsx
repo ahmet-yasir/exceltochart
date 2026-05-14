@@ -292,7 +292,7 @@ export function App(): JSX.Element {
                   >
                     {formatPeriod(t, compareConfig.granularity, compareConfig.periodA)}
                   </span>
-                  <span style={{ color: 'var(--color-muted)' }}>vs</span>
+                  <span style={{ color: 'var(--color-muted)' }}>{t('mode.panel.vs')}</span>
                   <span
                     className="text-[10px] px-2 py-0.5 rounded font-semibold"
                     style={{
@@ -329,7 +329,7 @@ export function App(): JSX.Element {
               onRemove={handleRemoveWidget}
               footer={
                 <div className="w-full">
-                  <DataTable title="Data Preview" spec={tableSpec} />
+                  <DataTable title={t('dataTable.previewTitle')} spec={tableSpec} />
                 </div>
               }
             />

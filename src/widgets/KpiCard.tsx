@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
 import { summarizeCompareKpi } from '@/features/compare/pivot';
@@ -34,6 +35,7 @@ export function KpiCard({
   onSettings,
   note,
 }: KpiCardProps): JSX.Element {
+  const { t } = useTranslation();
   const { data, isLoading, error, reload } = useQueryResult(spec);
   const metricAlias = spec.metrics[0]?.alias ?? 'value';
   const compare = data?.compareMeta;
@@ -120,7 +122,7 @@ export function KpiCard({
             className="text-sm"
             style={{ color: 'var(--color-muted)' }}
           >
-            No data
+            {t('common.noData')}
           </span>
         )}
       </div>

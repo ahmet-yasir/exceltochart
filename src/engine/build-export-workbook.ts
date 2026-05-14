@@ -31,6 +31,14 @@ export type BuildWorkbookInput = {
   };
   widgetData: WidgetExportData[];
   chartImages: Record<string, ChartImage>;
+  i18n?: {
+    sheetData: string;
+    sheetChartData: string;
+    sheetCharts: string;
+    noChartWidgets: string;
+    periodCol: string;
+    noChartImages: string;
+  };
 };
 
 const DATE_NUMFMT = 'dd.mm.yyyy';
@@ -165,6 +173,7 @@ function autoColumnWidth(
   return Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, maxLen + 2));
 }
 
+// Defaults kept for fallback if i18n is missing
 const SHEET_TABLE = 'Veri';
 const SHEET_CHART_DATA = 'Grafik Verisi';
 const SHEET_CHARTS = 'Grafikler';
@@ -190,9 +199,9 @@ export async function buildExportWorkbook(
   wb.creator = 'exceltochats';
   wb.created = new Date();
 
-  writeTableSheet(wb, input.table);
-  writeChartDataSheet(wb, input.widgetData);
-  writeChartImagesSheet(wb, input.widgetData, input.chartImages);
+  writeTableSheet(wb, input);
+  writeChartDataSheet(wb, input);
+  writeChartImagesSheet(wb, input);
 
   const written = await wb.xlsx.writeBuffer();
   return toArrayBuffer(written);
@@ -200,9 +209,11 @@ export async function buildExportWorkbook(
 
 function writeTableSheet(
   wb: ExcelJS.Workbook,
-  table: BuildWorkbookInput['table'],
+  input: BuildWorkbookInput,
 ): void {
-  const sheet = wb.addWorksheet(SHEET_TABLE);
+  const table = input.table;
+  const sheetName = input.i18n?.sheetData ?? SHEET_TABLE;
+  const sheet = wb.addWorksheet(sheetName);
   if (table.columns.length === 0) return;
 
   sheet.addRow(table.columns);
@@ -249,12 +260,14 @@ function writeTableSheet(
 
 function writeChartDataSheet(
   wb: ExcelJS.Workbook,
-  widgetData: WidgetExportData[],
+  input: BuildWorkbookInput,
 ): void {
-  const sheet = wb.addWorksheet(SHEET_CHART_DATA);
+  const widgetData = input.widgetData;
+  const sheetName = input.i18n?.sheetChartData ?? SHEET_CHART_DATA;
+  const sheet = wb.addWorksheet(sheetName);
   if (widgetData.length === 0) {
     sheet.getRow(1).getCell(1).value =
-      'Panoda grafik widgetı bulunmadı.';
+      input.i18n?.noChartWidgets ?? 'Panoda grafik widgetı bulunmadı.';
     return;
   }
 
@@ -278,7 +291,7 @@ function writeChartDataSheet(
     // by buildCompareSql's ORDER BY.
     const headers: string[] = isCompare
       ? [
-          'Dönem',
+          input.i18n?.periodCol ?? 'Dönem',
           wd.widget.groupByColumn,
           ...seriesAliases.map((a) => wd.widget.seriesNames[a] ?? a),
         ]
@@ -357,16 +370,18 @@ function writeChartDataSheet(
 
 function writeChartImagesSheet(
   wb: ExcelJS.Workbook,
-  widgetData: WidgetExportData[],
-  images: Record<string, ChartImage>,
+  input: BuildWorkbookInput,
 ): void {
-  const sheet = wb.addWorksheet(SHEET_CHARTS);
+  const widgetData = input.widgetData;
+  const images = input.chartImages;
+  const sheetName = input.i18n?.sheetCharts ?? SHEET_CHARTS;
+  const sheet = wb.addWorksheet(sheetName);
   sheet.getColumn(1).width = 4;
 
   const widgetsWithImage = widgetData.filter((wd) => images[wd.widget.id]);
   if (widgetsWithImage.length === 0) {
     sheet.getRow(1).getCell(2).value =
-      'Hazır grafik bulunmadı. Önce panoda widget ekleyin.';
+      input.i18n?.noChartImages ?? 'Hazır grafik bulunmadı. Önce panoda widget ekleyin.';
     return;
   }
 
