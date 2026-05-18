@@ -82,7 +82,19 @@ export function KpiCard({
     >
       <div className="flex flex-col items-center justify-center h-full gap-1 p-4">
         {data ? (
-          <>
+          compare && compareSummary ? (
+            <CompareKpiBody
+              labelA={compare.labelA}
+              labelB={compare.labelB}
+              valueA={compareSummary.valueA}
+              valueB={compareSummary.valueB}
+              delta={compareSummary.delta}
+              percent={compareSummary.percent}
+              deltaColor={deltaColor}
+              arrow={arrow}
+              format={format}
+            />
+          ) : (
             <span
               className="text-3xl font-bold tabular-nums"
               style={{ color: 'var(--color-fg)' }}
@@ -91,32 +103,7 @@ export function KpiCard({
                 ? format(headline)
                 : '—'}
             </span>
-            {compare && compareSummary && (
-              <div className="flex flex-col items-center gap-0.5 mt-1">
-                <span
-                  className="text-sm font-semibold tabular-nums"
-                  style={{ color: deltaColor }}
-                >
-                  {arrow}{' '}
-                  {compareSummary.delta == null
-                    ? '—'
-                    : `${compareSummary.delta >= 0 ? '+' : ''}${format(
-                        compareSummary.delta,
-                      )}`}
-                  {compareSummary.percent != null &&
-                    `  ·  ${compareSummary.percent >= 0 ? '+' : ''}${(
-                      compareSummary.percent * 100
-                    ).toFixed(1)}%`}
-                </span>
-                <span
-                  className="text-[10px]"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  {compare.labelA} vs {compare.labelB}
-                </span>
-              </div>
-            )}
-          </>
+          )
         ) : (
           <span
             className="text-sm"
@@ -127,5 +114,95 @@ export function KpiCard({
         )}
       </div>
     </WidgetContainer>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Compare-mode body
+// ---------------------------------------------------------------------------
+
+type CompareKpiBodyProps = {
+  labelA: string;
+  labelB: string;
+  valueA: number | null;
+  valueB: number | null;
+  delta: number | null;
+  percent: number | null;
+  /** Sign-encoded colour for the delta badge (success / danger / muted). */
+  deltaColor: string;
+  /** Pre-resolved arrow character. */
+  arrow: string;
+  format: (value: number) => string;
+};
+
+/**
+ * Compare-mode KPI layout. Three-tier vertical hierarchy:
+ *
+ *   1. Period A value                            (headline)
+ *   2. "Mevcut dönem: <labelA>"                  (small muted caption)
+ *   3. "Değişim: <±delta> | <±percent>"          (sign-coloured)
+ *
+ * The headline carries the absolute number for the active period; the
+ * change line carries both the absolute delta and the percent so the
+ * user sees magnitude and proportion in one row. Sign is encoded in
+ * `deltaColor` (green / red / muted) and `arrow` (▲ / ▼).
+ */
+function CompareKpiBody({
+  labelA,
+  labelB: _labelB,
+  valueA,
+  valueB: _valueB,
+  delta,
+  percent,
+  deltaColor,
+  arrow,
+  format,
+}: CompareKpiBodyProps): JSX.Element {
+  const { t } = useTranslation();
+  const headline = valueA != null && Number.isFinite(valueA) ? format(valueA) : '—';
+  const deltaText =
+    delta == null
+      ? '—'
+      : `${delta >= 0 ? '+' : ''}${format(delta)}`;
+  const percentText =
+    percent == null
+      ? '—'
+      : `${percent >= 0 ? '+' : ''}${(percent * 100).toFixed(1)}%`;
+
+  return (
+    <div className="flex flex-col items-center text-center gap-1">
+      <span
+        className="text-3xl font-bold tabular-nums leading-tight"
+        style={{ color: 'var(--color-fg)' }}
+      >
+        {headline}
+      </span>
+      <span
+        className="text-[11px] tabular-nums mt-1"
+        style={{ color: 'var(--color-muted)' }}
+      >
+        {t('compare.kpi.currentPeriod')}:{' '}
+        <span style={{ color: 'var(--color-fg)' }} className="font-medium">
+          {labelA}
+        </span>
+      </span>
+      <span
+        className="inline-flex items-baseline gap-1 text-xs font-semibold tabular-nums"
+        style={{ color: deltaColor }}
+        aria-label={
+          percent == null
+            ? `${t('compare.kpi.change')} —`
+            : `${t('compare.kpi.change')} ${deltaText} ${percentText}`
+        }
+      >
+        <span style={{ color: 'var(--color-muted)' }} className="font-normal">
+          {t('compare.kpi.change')}:
+        </span>
+        <span aria-hidden>{arrow}</span>
+        <span>{deltaText}</span>
+        <span style={{ color: 'var(--color-muted)' }} className="font-normal">|</span>
+        <span>{percentText}</span>
+      </span>
+    </div>
   );
 }
