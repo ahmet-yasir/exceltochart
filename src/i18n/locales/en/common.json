@@ -77,7 +77,8 @@
       "sheetCharts": "Charts",
       "noChartWidgets": "No chart widgets found on the dashboard.",
       "periodCol": "Period",
-      "noChartImages": "No charts ready. Add a widget to the dashboard first."
+      "noChartImages": "No charts ready. Add a widget to the dashboard first.",
+      "breakdownLabel": "Breakdown: __COL__"
     },
     "pdf": {
       "label": "Export to PDF (.pdf)",
