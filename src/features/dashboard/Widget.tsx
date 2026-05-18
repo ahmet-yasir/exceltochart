@@ -101,6 +101,9 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
           note={note}
           seriesNames={seriesNames}
           dateBucket={effectiveBucket}
+          breakdownBy={widget.breakdownBy}
+          breakdownLimit={widget.breakdownLimit}
+          primaryLimit={widget.limit}
         />
       );
     }
@@ -116,6 +119,9 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
           note={note}
           seriesNames={seriesNames}
           dateBucket={effectiveBucket}
+          breakdownBy={widget.breakdownBy}
+          breakdownLimit={widget.breakdownLimit}
+          primaryLimit={widget.limit}
         />
       );
     }

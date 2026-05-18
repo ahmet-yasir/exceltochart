@@ -215,7 +215,7 @@
     "seriesLabels": "Series labels",
     "customLabelPlaceholder": "Custom label (auto if empty)",
     "note": "Note",
-    "notePlaceholder": "Add a note below the chart… (multi-line supported)",
+    "notePlaceholder": "Add a note below the chart",
     "showSql": "Show SQL",
     "copy": "Copy",
     "palette": {
@@ -345,6 +345,15 @@
       "addButton": "+ Metric",
       "removeAria": "Remove metric",
       "hint": "Add metrics to render multiple series."
+    },
+    "breakdown": {
+      "title": "Series breakdown",
+      "hint": "Each distinct value in the selected column becomes its own coloured series.",
+      "enable": "Add series breakdown",
+      "disable": "Remove",
+      "column": "Breakdown column",
+      "limit": "Series limit",
+      "conflictWithExtra": "Unavailable while extra metrics are active."
     }
   },
   "errors": {
@@ -399,6 +408,10 @@
     "noDataBoth": "No data found in either selected period.",
     "disabledInCompare": "Not available in compare mode — switch to normal mode.",
     "disabledInNormal": "Only available in compare mode.",
+    "kpi": {
+      "currentPeriod": "Current period",
+      "change": "Change"
+    },
     "table": {
       "kindLabel": "Comparison Table",
       "winnersHeader": "Risers (Top {{n}})",

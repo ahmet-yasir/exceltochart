@@ -8,6 +8,7 @@ import type { WidgetConfig, WidgetKind } from '@/types/widget';
 import {
   aggregationLabelKey,
   aggregationsForColumn,
+  DEFAULT_BREAKDOWN_LIMIT,
   DEFAULT_CHART_LIMIT,
 } from '@/engine/widget-spec';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -119,10 +120,18 @@ export function QueryBuilderModal({
   );
   const [aggregation, setAggregation] = useState<Aggregation>('count');
   const [extraMetrics, setExtraMetrics] = useState<ExtraMetric[]>([]);
+  const [breakdownBy, setBreakdownBy] = useState<string>('');
+  const [breakdownLimit, setBreakdownLimit] = useState<number>(
+    DEFAULT_BREAKDOWN_LIMIT,
+  );
   const [limit, setLimit] = useState<number>(DEFAULT_CHART_LIMIT);
   const [title, setTitle] = useState<string>('');
   const [titleTouched, setTitleTouched] = useState(false);
   const [rowCountKpi, setRowCountKpi] = useState(false);
+  // Pie-only: show the "Toplam: N" badge from the moment the widget is
+  // first rendered, instead of forcing the user to open Widget Settings
+  // after creation.
+  const [pieShowTotal, setPieShowTotal] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -133,9 +142,12 @@ export function QueryBuilderModal({
     setMetricColumn(secondCol);
     setAggregation('count');
     setExtraMetrics([]);
+    setBreakdownBy('');
+    setBreakdownLimit(DEFAULT_BREAKDOWN_LIMIT);
     setLimit(DEFAULT_CHART_LIMIT);
     setTitleTouched(false);
     setRowCountKpi(false);
+    setPieShowTotal(false);
   }, [open, columns]);
 
   useEffect(() => {
@@ -195,6 +207,11 @@ export function QueryBuilderModal({
       return;
     }
 
+    const breakdownActive =
+      isMulti &&
+      mode !== 'compare' &&
+      !!breakdownBy &&
+      extraMetrics.length === 0;
     const base: WidgetConfig =
       kind === 'kpi'
         ? {
@@ -215,6 +232,18 @@ export function QueryBuilderModal({
             metric: { column: metricColumn, aggregation },
             ...(isMulti && extraMetrics.length > 0
               ? { extraMetrics }
+              : {}),
+            ...(breakdownActive
+              ? {
+                  breakdownBy,
+                  breakdownLimit,
+                }
+              : {}),
+            // Pie's "Toplam: N" toggle is the only pie-specific knob
+            // exposed at creation time — the rest stay defaulted and
+            // can be tweaked from Widget Settings later.
+            ...(kind === 'pie' && pieShowTotal
+              ? { chartOptions: { pieShowTotal: true } }
               : {}),
             limit,
           };
@@ -385,12 +414,48 @@ export function QueryBuilderModal({
                 columns={columns}
                 metrics={extraMetrics}
                 onChange={setExtraMetrics}
+                disabled={!!breakdownBy}
               />
+            )}
+
+            {/* Seri kırılımı — bar / line only, mutually exclusive with
+                extra metrics (the breakdown takes over the second
+                grouping dimension). Hidden entirely in compare mode:
+                the __period__ column already owns the series dimension
+                so adding a breakdown would conflict, and the spec
+                builder gates it server-side anyway. */}
+            {isMulti && mode !== 'compare' && (
+              <BreakdownEditor
+                columns={columns}
+                breakdownBy={breakdownBy}
+                breakdownLimit={breakdownLimit}
+                onBreakdownByChange={setBreakdownBy}
+                onLimitChange={setBreakdownLimit}
+                disabled={extraMetrics.length > 0}
+              />
+            )}
+
+            {/* Pasta — toplam veri sayısı badge'i. Yalnızca pie için
+                görünür; diğer kind'lerde anlamsız. */}
+            {kind === 'pie' && (
+              <label
+                className="flex items-center gap-2 text-xs cursor-pointer"
+                style={{ color: 'var(--color-fg)' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={pieShowTotal}
+                  onChange={(e) => setPieShowTotal(e.target.checked)}
+                />
+                {t('widgetSettings.pieShowTotal')}
+              </label>
             )}
 
             {/* Limit — charts only. `limit === 0` means unlimited; the
                 checkbox toggles that sentinel without losing the previous
-                numeric value. */}
+                numeric value. Compare-table caps at 10 because each
+                winners/losers side is meant to be a short highlight
+                list (item: satır limiti 10 olsun). */}
             {kind !== 'kpi' && (
               <div>
                 <label
@@ -403,12 +468,15 @@ export function QueryBuilderModal({
                   <input
                     type="number"
                     min={1}
-                    max={500}
+                    max={kind === 'compare-table' ? 10 : 500}
                     value={limit === 0 ? '' : limit}
                     disabled={limit === 0}
-                    onChange={(e) =>
-                      setLimit(Math.max(1, Number(e.target.value) || 1))
-                    }
+                    onChange={(e) => {
+                      const cap = kind === 'compare-table' ? 10 : 500;
+                      setLimit(
+                        Math.max(1, Math.min(cap, Number(e.target.value) || 1)),
+                      );
+                    }}
                     className="flex-1 text-xs p-1 rounded disabled:opacity-50"
                     style={{
                       border: '1px solid var(--color-border)',
@@ -484,12 +552,15 @@ type ExtraMetricsEditorProps = {
   columns: ColumnMeta[];
   metrics: ExtraMetric[];
   onChange: (next: ExtraMetric[]) => void;
+  /** Disabled when a Seri kırılımı column is active (mutual exclusion). */
+  disabled?: boolean;
 };
 
 function ExtraMetricsEditor({
   columns,
   metrics,
   onChange,
+  disabled = false,
 }: ExtraMetricsEditorProps): JSX.Element {
   const { t } = useTranslation();
   function addMetric(): void {
@@ -517,7 +588,9 @@ function ExtraMetricsEditor({
         <button
           type="button"
           onClick={addMetric}
-          className="text-xs px-2 py-0.5 rounded hover:opacity-80"
+          disabled={disabled}
+          title={disabled ? t('queryBuilder.breakdown.conflictWithExtra') : ''}
+          className="text-xs px-2 py-0.5 rounded hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
           style={{
             color: 'var(--color-accent)',
             border: '1px dashed var(--color-accent)',
@@ -529,7 +602,9 @@ function ExtraMetricsEditor({
 
       {metrics.length === 0 && (
         <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
-          {t('queryBuilder.extraMetrics.hint')}
+          {disabled
+            ? t('queryBuilder.breakdown.conflictWithExtra')
+            : t('queryBuilder.extraMetrics.hint')}
         </span>
       )}
 
@@ -574,6 +649,127 @@ function ExtraMetricsEditor({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Seri kırılımı editor (bar / line breakdown by a second column)
+// ---------------------------------------------------------------------------
+
+type BreakdownEditorProps = {
+  columns: ColumnMeta[];
+  breakdownBy: string;
+  breakdownLimit: number;
+  onBreakdownByChange: (next: string) => void;
+  onLimitChange: (next: number) => void;
+  /** Disabled while the user has extra metrics configured (mutual exclusion). */
+  disabled?: boolean;
+};
+
+/**
+ * "Seri kırılımı" panel: pick a categorical column whose distinct
+ * values become separate coloured series on a bar / line chart. The
+ * existing groupBy column stays as the X-axis; the breakdown becomes
+ * the series dimension. Mutually exclusive with extra metrics.
+ */
+function BreakdownEditor({
+  columns,
+  breakdownBy,
+  breakdownLimit,
+  onBreakdownByChange,
+  onLimitChange,
+  disabled = false,
+}: BreakdownEditorProps): JSX.Element {
+  const { t } = useTranslation();
+  const active = !!breakdownBy && !disabled;
+
+  return (
+    <div
+      className="flex flex-col gap-2 pt-2 border-t"
+      style={{ borderColor: 'var(--color-border)' }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+          {t('queryBuilder.breakdown.title')}
+        </span>
+        {!active ? (
+          <button
+            type="button"
+            onClick={() => {
+              const firstCol = columns[0]?.name ?? '';
+              if (firstCol) onBreakdownByChange(firstCol);
+            }}
+            disabled={disabled}
+            title={disabled ? t('queryBuilder.breakdown.conflictWithExtra') : ''}
+            className="text-xs px-2 py-0.5 rounded hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{
+              color: 'var(--color-accent)',
+              border: '1px dashed var(--color-accent)',
+            }}
+          >
+            {t('queryBuilder.breakdown.enable')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onBreakdownByChange('')}
+            className="text-xs px-2 py-0.5 rounded hover:opacity-80"
+            style={{ color: 'var(--color-danger)' }}
+          >
+            {t('queryBuilder.breakdown.disable')}
+          </button>
+        )}
+      </div>
+
+      {!active && (
+        <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+          {disabled
+            ? t('queryBuilder.breakdown.conflictWithExtra')
+            : t('queryBuilder.breakdown.hint')}
+        </span>
+      )}
+
+      {active && (
+        <div className="flex flex-col gap-1">
+          <label className="block text-[11px]" style={{ color: 'var(--color-muted)' }}>
+            {t('queryBuilder.breakdown.column')}
+          </label>
+          <select
+            value={breakdownBy}
+            onChange={(e) => onBreakdownByChange(e.target.value)}
+            className="w-full text-xs p-1 rounded"
+            style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
+          >
+            {columns.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name} ({c.sqlType})
+              </option>
+            ))}
+          </select>
+
+          <label
+            className="block text-[11px] mt-1"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            {t('queryBuilder.breakdown.limit')}
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={breakdownLimit}
+            onChange={(e) =>
+              onLimitChange(Math.max(1, Math.min(50, Number(e.target.value) || 1)))
+            }
+            className="w-full text-xs p-1 rounded"
+            style={{
+              border: '1px solid var(--color-border)',
+              background: 'var(--color-bg)',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

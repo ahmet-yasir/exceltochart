@@ -215,7 +215,7 @@
     "seriesLabels": "Seri Etiketleri",
     "customLabelPlaceholder": "Özel etiket (boş bırakılırsa otomatik)",
     "note": "Not",
-    "notePlaceholder": "Grafik altına not ekleyin… (birden fazla satır desteklenir)",
+    "notePlaceholder": "Grafik altına not ekleyin",
     "showSql": "SQL göster",
     "copy": "Kopyala",
     "palette": {
@@ -345,6 +345,15 @@
       "addButton": "+ Metrik",
       "removeAria": "Metrik kaldır",
       "hint": "Birden çok seri göstermek için metrik ekleyin."
+    },
+    "breakdown": {
+      "title": "Seri kırılımı",
+      "hint": "Seçilen sütundaki her değer ayrı bir renkli seri olur.",
+      "enable": "Seri kırılımı ekle",
+      "disable": "Kaldır",
+      "column": "Kırılım sütunu",
+      "limit": "Seri limiti",
+      "conflictWithExtra": "Ek metrikler aktifken kullanılamaz."
     }
   },
   "errors": {
@@ -399,6 +408,10 @@
     "noDataBoth": "Seçilen iki dönemde de veri bulunamadı.",
     "disabledInCompare": "Karşılaştırma modunda kullanılamaz — normal moda geçin.",
     "disabledInNormal": "Yalnızca karşılaştırma modunda kullanılabilir.",
+    "kpi": {
+      "currentPeriod": "Mevcut dönem",
+      "change": "Değişim"
+    },
     "table": {
       "kindLabel": "Karşılaştırma Tablosu",
       "winnersHeader": "Artanlar (Top {{n}})",

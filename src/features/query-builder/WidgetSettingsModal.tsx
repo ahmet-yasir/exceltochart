@@ -5,6 +5,7 @@ import type { WidgetConfig, ChartOptions, ColorPalette } from '@/types/widget';
 import type { DateBucket } from '@/types/query';
 import {
   aggregationLabelKey,
+  DEFAULT_BREAKDOWN_LIMIT,
   DEFAULT_DATE_BUCKET,
   buildSpec,
 } from '@/engine/widget-spec';
@@ -70,6 +71,12 @@ export function WidgetSettingsModal({
   const [dateBucket, setDateBucket] = useState<DateBucket>(
     widget.dateBucket ?? DEFAULT_DATE_BUCKET,
   );
+  const [breakdownBy, setBreakdownBy] = useState<string>(
+    widget.breakdownBy ?? '',
+  );
+  const [breakdownLimit, setBreakdownLimit] = useState<number>(
+    widget.breakdownLimit ?? DEFAULT_BREAKDOWN_LIMIT,
+  );
 
   // Look up groupBy column type to decide whether the date-bucket
   // selector applies. Only DATE/TIMESTAMP columns get bucketing.
@@ -79,6 +86,13 @@ export function WidgetSettingsModal({
     return cols?.find((c) => c.name === widget.groupBy)?.sqlType;
   });
   const isTimeAxis = !!groupBySqlType && isDateType(groupBySqlType);
+  // Dataset columns drive the Seri kırılımı dropdown. Filter out the
+  // current groupBy column (it's already the X axis) and any column
+  // already used as an extra metric to keep options meaningful.
+  const allColumns = useDatasetStore(
+    (s) => s.datasets.get(widget.datasetId)?.columns ?? [],
+  );
+  const breakdownColumns = allColumns.filter((c) => c.name !== widget.groupBy);
 
   // Live SQL preview — what the worker would actually run for this
   // widget under the current global filters + value groupings. Recomputes
@@ -103,6 +117,11 @@ export function WidgetSettingsModal({
   const isPie = widget.kind === 'pie';
   const isLine = widget.kind === 'line';
   const isBar = widget.kind === 'bar';
+  const isCompareTable = widget.kind === 'compare-table';
+  // Compare-table caps "Top N" at 10: each winners/losers side is
+  // already short by design, larger top-Ns produce a wall-of-numbers
+  // that defeats the highlight intent (item: satır limiti 10 olsun).
+  const limitMax = isCompareTable ? 10 : 500;
 
   function handleSave(): void {
     const patch: Partial<WidgetConfig> = { title };
@@ -126,6 +145,19 @@ export function WidgetSettingsModal({
           ...(trimmed ? { label: trimmed } : {}),
         };
       });
+    }
+    // Persist the breakdown selection. Setting undefined clears the
+    // fields so the widgets store's shallow merge can drop them — see
+    // WidgetConfig.breakdownBy where the `| undefined` is explicit
+    // (exactOptionalPropertyTypes is on). Compare-mode widgets always
+    // clear the fields (the UI hides the editor in compare mode; this
+    // catches any stale state inherited from a legacy save).
+    if (breakdownBy && widget.mode !== 'compare') {
+      patch.breakdownBy = breakdownBy;
+      patch.breakdownLimit = breakdownLimit;
+    } else {
+      patch.breakdownBy = undefined;
+      patch.breakdownLimit = undefined;
     }
     patch.note = note.trim() || undefined;
     onSave(patch);
@@ -188,11 +220,13 @@ export function WidgetSettingsModal({
               <input
                 type="number"
                 min={1}
-                max={500}
+                max={limitMax}
                 value={limit === 0 ? '' : limit}
                 disabled={limit === 0}
                 onChange={(e) =>
-                  setLimit(Math.max(1, Number(e.target.value) || 1))
+                  setLimit(
+                    Math.max(1, Math.min(limitMax, Number(e.target.value) || 1)),
+                  )
                 }
                 className="flex-1 text-xs p-1.5 rounded disabled:opacity-50"
                 style={{
@@ -363,6 +397,103 @@ export function WidgetSettingsModal({
                 checked={opts.smooth !== false}
                 onChange={(v) => updateOpt('smooth', v)}
               />
+            )}
+
+            {/* Seri kırılımı — bar / line only. Hidden when the widget
+                has extra metrics configured (mutual exclusion) and when
+                the widget belongs to compare mode (the __period__
+                dimension already owns the series axis). */}
+            {(isBar || isLine) &&
+              widget.mode !== 'compare' &&
+              (widget.extraMetrics?.length ?? 0) === 0 && (
+              <div
+                className="border-t pt-2 mt-1 flex flex-col gap-2"
+                style={{ borderColor: 'var(--color-border)' }}
+              >
+                <div className="flex items-center justify-between">
+                  <h3
+                    className="text-xs font-semibold"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    {t('queryBuilder.breakdown.title')}
+                  </h3>
+                  {breakdownBy ? (
+                    <button
+                      type="button"
+                      onClick={() => setBreakdownBy('')}
+                      className="text-xs px-2 py-0.5 rounded hover:opacity-80"
+                      style={{ color: 'var(--color-danger)' }}
+                    >
+                      {t('queryBuilder.breakdown.disable')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const firstCol = breakdownColumns[0]?.name ?? '';
+                        if (firstCol) setBreakdownBy(firstCol);
+                      }}
+                      disabled={breakdownColumns.length === 0}
+                      className="text-xs px-2 py-0.5 rounded hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                      style={{
+                        color: 'var(--color-accent)',
+                        border: '1px dashed var(--color-accent)',
+                      }}
+                    >
+                      {t('queryBuilder.breakdown.enable')}
+                    </button>
+                  )}
+                </div>
+
+                {!breakdownBy && (
+                  <span
+                    className="text-[11px]"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    {t('queryBuilder.breakdown.hint')}
+                  </span>
+                )}
+
+                {breakdownBy && (
+                  <>
+                    <Field label={t('queryBuilder.breakdown.column')}>
+                      <select
+                        value={breakdownBy}
+                        onChange={(e) => setBreakdownBy(e.target.value)}
+                        className="w-full text-xs p-1.5 rounded"
+                        style={{
+                          border: '1px solid var(--color-border)',
+                          background: 'var(--color-bg)',
+                        }}
+                      >
+                        {breakdownColumns.map((c) => (
+                          <option key={c.name} value={c.name}>
+                            {c.name} ({c.sqlType})
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('queryBuilder.breakdown.limit')}>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={breakdownLimit}
+                        onChange={(e) =>
+                          setBreakdownLimit(
+                            Math.max(1, Math.min(50, Number(e.target.value) || 1)),
+                          )
+                        }
+                        className="w-full text-xs p-1.5 rounded"
+                        style={{
+                          border: '1px solid var(--color-border)',
+                          background: 'var(--color-bg)',
+                        }}
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
             )}
 
             {isBar && (
