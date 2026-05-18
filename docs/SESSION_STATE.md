@@ -1,17 +1,38 @@
 # Session State
 
-**Updated:** 2026-05-15
-**Current branch:** `phase/10-fixes` (uncommitted follow-ups on top of `4980c2f`)
-**Parent:** `master` @ `5e6a1ba` (post phase-09-complete)
+**Updated:** 2026-05-18
+**Current branch:** `master` @ `8fe8012` (just merged `polish/p10-followups`)
+**Parent for phase/11:** `master` @ pre-merge (`399a207`)
+
+## Polish: P10 follow-up (2026-05-18, this session)
+
+One-commit polish branch off master, merged via `--no-ff`:
+
+- **Breakdown export fix** (`196a601`, merge `8fe8012`) — bar / line
+  widgets with seri kırılımı were exporting raw `(primary × breakdown)`
+  rows on sheet 2 with only `[groupBy, metric]` headers; the breakdown
+  column was silently dropped. `WidgetExportSpec` now carries
+  `breakdownBy` / `breakdownLimit` / `breakdownPrimaryLimit`, and
+  `writeChartDataSheet` runs the same `pivotBreakdownRows` the chart
+  uses — header becomes `[primary, ...topBreakdownValues]`, one row per
+  category, plus a "Kırılım: `<col>`" subtitle row under the title.
+  New i18n key `export.excel.breakdownLabel` (tr + en).
+
+Gate at tip:
+- `tsc --noEmit`: 0 errors
+- `vitest run`: **273 / 273** (was 267 → +1 here, plus 5 not-listed-elsewhere)
+- `eslint`: 0 errors
+
+Phase 11 (`phase/11-ui-refresh`) is two docs commits ahead of the
+pre-merge master and needs syncing with `master` before resuming.
 
 ## Phase status
 
 - **Phases 1 — 9:** ✅ all merged + tagged.
 - **Polish: Phase 9 follow-ups:** ✅ merged before this phase opened.
-- **Phase 10 — Post-brief Fixes & UX:** ✅ **shipped on `phase/10-fixes`,
-  awaiting `proceed` to merge + tag.** Steps 10 (multi-sheet Excel)
-  and 12 (new app name) were withdrawn from scope at closeout — both
-  were initially deferred at phase open and then explicitly dropped.
+- **Phase 10 — Post-brief Fixes & UX:** ✅ shipped + merged into
+  master via `399a207`. Steps 10 (multi-sheet Excel) and 12 (new app
+  name) were withdrawn from scope at closeout.
 
 ## Phase 10 — what landed (this session)
 
