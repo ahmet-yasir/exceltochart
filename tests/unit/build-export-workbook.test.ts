@@ -216,6 +216,62 @@ describe('buildExportWorkbook', () => {
     expect(sheet.autoFilter).toBeTruthy();
   });
 
+  it('pivots breakdown widgets into a categories × series block on Grafik Verisi', async () => {
+    const widget = makeWidget({
+      title: 'Sales by month',
+      groupByColumn: 'month',
+      breakdownBy: 'drug',
+      breakdownLimit: 8,
+      breakdownPrimaryLimit: 0,
+    });
+    widget.spec.groupBy = ['month', 'drug'];
+
+    const buf = await buildExportWorkbook({
+      table: { columns: [], rows: [], columnTypes: {} },
+      widgetData: [
+        {
+          widget,
+          rows: [
+            { month: 'Jan', drug: 'A', metric: 10 },
+            { month: 'Jan', drug: 'B', metric: 5 },
+            { month: 'Feb', drug: 'A', metric: 20 },
+            { month: 'Feb', drug: 'B', metric: 7 },
+          ],
+        },
+      ],
+      chartImages: {},
+      i18n: {
+        sheetData: 'Veri',
+        sheetChartData: 'Grafik Verisi',
+        sheetCharts: 'Grafikler',
+        noChartWidgets: 'noChart',
+        periodCol: 'Dönem',
+        noChartImages: 'none',
+        breakdownLabel: 'Kırılım: __COL__',
+      },
+    });
+    const wb = await loadBuffer(buf);
+    const sheet = wb.getWorksheet('Grafik Verisi')!;
+
+    // Row 1: widget title.
+    expect(sheet.getRow(1).getCell(1).value).toBe('Sales by month');
+    // Row 2: breakdown subtitle with the column name substituted.
+    expect(sheet.getRow(2).getCell(1).value).toBe('Kırılım: drug');
+    // Row 3: headers [month, A, B] — A first because it sums to 30 > 12.
+    expect(sheet.getRow(3).getCell(1).value).toBe('month');
+    expect(sheet.getRow(3).getCell(2).value).toBe('A');
+    expect(sheet.getRow(3).getCell(3).value).toBe('B');
+    // Data rows: one per primary category, columns hold the pivoted
+    // metric. With no date axis, categories sort by total metric
+    // descending: Feb=27 outranks Jan=15.
+    expect(sheet.getRow(4).getCell(1).value).toBe('Feb');
+    expect(sheet.getRow(4).getCell(2).value).toBe(20);
+    expect(sheet.getRow(4).getCell(3).value).toBe(7);
+    expect(sheet.getRow(5).getCell(1).value).toBe('Jan');
+    expect(sheet.getRow(5).getCell(2).value).toBe(10);
+    expect(sheet.getRow(5).getCell(3).value).toBe(5);
+  });
+
   it('writes both compare-table widgets side-by-side on Grafik Verisi', async () => {
     function makeCompareTable(
       id: string,

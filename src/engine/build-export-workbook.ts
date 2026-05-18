@@ -21,6 +21,7 @@ import {
   pivotCompareRows,
   type CompareDeltaRow,
 } from '@/features/compare/pivot';
+import { pivotBreakdownRows } from '@/features/breakdown/pivot';
 
 export type WidgetExportData = {
   widget: WidgetExportSpec;
@@ -53,6 +54,11 @@ export type BuildWorkbookInput = {
     compareTableCategoryCol?: string;
     compareTableDiffCol?: string;
     compareTablePercentCol?: string;
+    /**
+     * Template for the breakdown subtitle row, e.g. `"Kırılım: __COL__"`.
+     * The breakdown column name replaces `__COL__` per widget.
+     */
+    breakdownLabel?: string;
   };
 };
 
@@ -320,6 +326,18 @@ function writeChartDataSheet(
       continue;
     }
 
+    // Breakdown widgets ("seri kırılımı"): pivot rows into a
+    // categories × series matrix so each breakdown value is its own
+    // column. This matches the on-screen bar / line layout exactly, so
+    // the exported block is one click away from being re-charted in
+    // Excel. Compare-mode is forbidden alongside breakdown (the spec
+    // builder enforces it), so the two branches never overlap.
+    if (wd.widget.breakdownBy) {
+      cursor = writeBreakdownBlock(sheet, wd, cursor, trackWidth, input);
+      cursor++;
+      continue;
+    }
+
     const isCompare = !!wd.widget.compare;
     const seriesAliases = collectSeriesAliases(wd.widget);
     // Compare-mode block: prepend a "Dönem" column (D-020). Layout
@@ -403,6 +421,101 @@ function writeChartDataSheet(
     const w = colWidths[i] ?? MIN_COL_WIDTH;
     col.width = Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, w));
   });
+}
+
+/**
+ * Render a breakdown-enabled bar / line widget on the chart-data sheet
+ * as a categories × series pivot: one row per primary category, one
+ * column per top-N breakdown value. Layout mirrors the on-screen chart
+ * exactly so the block can be re-charted in Excel with one click.
+ *
+ * The subtitle row "Kırılım: <col>" sits between the widget title and
+ * the header row so the user can see which column drove the breakdown
+ * (the chart only exposes this via the legend chip colors).
+ *
+ * Returns the cursor row index just past the last data row; the
+ * caller adds a trailing blank row before the next widget.
+ */
+function writeBreakdownBlock(
+  sheet: ExcelJS.Worksheet,
+  wd: WidgetExportData,
+  startCursor: number,
+  trackWidth: (i: number, len: number) => void,
+  input: BuildWorkbookInput,
+): number {
+  const widget = wd.widget;
+  const primaryCol = widget.groupByColumn;
+  const breakdownCol = widget.breakdownBy!;
+  const metricAlias = widget.spec.metrics[0]?.alias ?? 'metric';
+
+  const groupIsDate = isDateSqlType(widget.groupByColumnSqlType);
+  const groupIsTimestamp = (widget.groupByColumnSqlType ?? '')
+    .toUpperCase()
+    .startsWith('TIMESTAMP');
+  const groupNumFmt = groupIsDate
+    ? dateNumFmt(widget.groupByColumnSqlType ?? 'DATE')
+    : null;
+
+  const rawPrimaryLimit = widget.breakdownPrimaryLimit;
+  const primaryLimit =
+    rawPrimaryLimit === 0 || rawPrimaryLimit == null
+      ? Infinity
+      : rawPrimaryLimit;
+  const pivot = pivotBreakdownRows(wd.rows, primaryCol, breakdownCol, metricAlias, {
+    preserveCategoryOrder: groupIsDate,
+    breakdownLimit: widget.breakdownLimit ?? 8,
+    primaryLimit,
+  });
+
+  let cursor = startCursor;
+
+  // Subtitle row: "Kırılım: <breakdownCol>". Replaces __COL__ in the
+  // localized template so the same key works for tr / en. Falls back
+  // to a Turkish default to match the rest of the file.
+  const labelTemplate = input.i18n?.breakdownLabel ?? 'Kırılım: __COL__';
+  const subtitleCell = sheet.getRow(cursor).getCell(1);
+  subtitleCell.value = labelTemplate.replace('__COL__', breakdownCol);
+  subtitleCell.font = { italic: true, color: { argb: 'FF666666' } };
+  trackWidth(0, String(subtitleCell.value).length);
+  cursor++;
+
+  // Header row: [primaryCol, series1, series2, …]. Series names are the
+  // raw breakdown values (already truncated to top-N by the pivot).
+  const headers = [primaryCol, ...pivot.series.map((s) => s.name)];
+  const headerRowIdx = cursor;
+  const headerRow = sheet.getRow(cursor);
+  headers.forEach((h, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = h;
+    styleHeaderCell(cell);
+    trackWidth(i, h.length);
+  });
+  cursor++;
+
+  // Data rows: one per primary category. Empty cells default to 0 so
+  // the block stays rectangular (the pivot already fills missing
+  // combinations with 0 — see pivot.ts).
+  for (let r = 0; r < pivot.categories.length; r++) {
+    const row = sheet.getRow(cursor);
+    const rawPrimary = pivot.categories[r];
+    const primaryValue = groupIsDate ? coerceToDate(rawPrimary) : rawPrimary;
+    const primaryCell = row.getCell(1);
+    primaryCell.value = toCellValue(primaryValue);
+    if (groupNumFmt) primaryCell.numFmt = groupNumFmt;
+    trackWidth(0, approxCellLen(primaryValue, groupIsDate, groupIsTimestamp));
+
+    pivot.series.forEach((s, i) => {
+      const cell = row.getCell(i + 2);
+      const v = s.data[r] ?? 0;
+      cell.value = v;
+      cell.numFmt = Number.isInteger(v) ? '#,##0' : '#,##0.##';
+      trackWidth(i + 1, approxCellLen(v, false, false));
+    });
+    cursor++;
+  }
+
+  applyTableBorders(sheet, headerRowIdx, cursor - 1, headers.length);
+  return cursor;
 }
 
 /** Column-span constants for the side-by-side compare-table layout. */

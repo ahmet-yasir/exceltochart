@@ -194,6 +194,12 @@ export type ExportRequest = {
     noChartWidgets: string;
     periodCol: string;
     noChartImages: string;
+    /**
+     * Subtitle row template under each breakdown-enabled widget on
+     * sheet 2 (e.g. "Kırılım: __COL__"). The workbook builder
+     * substitutes `__COL__` with the widget's breakdown column.
+     */
+    breakdownLabel: string;
     /** "Top {n} kazanan" — populated with the widget's limit. */
     compareTableWinnersHeader: string;
     /** "Top {n} kaybeden". */
@@ -228,6 +234,23 @@ export type WidgetExportSpec = {
    * winners / losers blocks emitted on sheet 2 + PDF compare-table pages.
    */
   compareTableLimit?: number;
+  /**
+   * "Seri kırılımı" — when set, sheet 2 pivots the (primary × breakdown)
+   * rows so each distinct breakdown value becomes its own column. This
+   * mirrors the on-screen bar / line chart layout, so the exported block
+   * can be re-charted in Excel with one click. Mutually exclusive with
+   * `extraMetrics` (the spec builder enforces the same exclusivity).
+   */
+  breakdownBy?: string;
+  /** Top-N series cap when `breakdownBy` is set. Defaults to 8. */
+  breakdownLimit?: number;
+  /**
+   * Primary-axis row cap forwarded from `widget.limit`. `0` / undefined
+   * means "no cap" — matches the chart's own pivot. Applied client-side
+   * because the breakdown SQL uses a safety cap instead of the user's
+   * row limit.
+   */
+  breakdownPrimaryLimit?: number;
   /**
    * When set, the export pipeline runs the spec through
    * {@link buildCompareSql} instead of the normal builder so the

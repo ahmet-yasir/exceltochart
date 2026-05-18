@@ -129,6 +129,7 @@ export function ExcelExportButton({
           noChartWidgets: t('export.excel.noChartWidgets'),
           periodCol: t('export.excel.periodCol'),
           noChartImages: t('export.excel.noChartImages'),
+          breakdownLabel: t('export.excel.breakdownLabel'),
           compareTableWinnersHeader: t('compare.table.winnersHeader', {
             n: '__N__',
           }),
@@ -254,6 +255,13 @@ function buildWidgetExportSpecs(
     if (groupByColumnSqlType) item.groupByColumnSqlType = groupByColumnSqlType;
     if (w.kind === 'compare-table') {
       item.compareTableLimit = w.limit ?? 10;
+    }
+    // Mirror the chart's spec-builder gate: breakdown is only active when
+    // the user hasn't also configured extraMetrics (mutually exclusive).
+    if (w.breakdownBy && !w.extraMetrics?.length) {
+      item.breakdownBy = w.breakdownBy;
+      if (w.breakdownLimit != null) item.breakdownLimit = w.breakdownLimit;
+      if (w.limit != null) item.breakdownPrimaryLimit = w.limit;
     }
     if (compareConfig) {
       item.compare = {

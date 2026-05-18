@@ -77,7 +77,8 @@
       "sheetCharts": "Grafikler",
       "noChartWidgets": "Panoda grafik widgetı bulunmadı.",
       "periodCol": "Dönem",
-      "noChartImages": "Hazır grafik bulunmadı. Önce panoda widget ekleyin."
+      "noChartImages": "Hazır grafik bulunmadı. Önce panoda widget ekleyin.",
+      "breakdownLabel": "Kırılım: __COL__"
     },
     "pdf": {
       "label": "PDF'e aktar (.pdf)",
