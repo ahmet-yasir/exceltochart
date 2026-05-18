@@ -6,12 +6,14 @@ import {
   CHART_COLS,
   GRID_BREAKPOINTS,
   KPI_COLS,
+  compareTableExtraRows,
   type GridBreakpoint,
 } from './default-layouts';
 import { usePersistedLayout } from './use-persisted-layout';
 import { Widget } from './Widget';
 import type { LayoutZone } from '@/persistence/config-db';
 import { useModeStore } from '@/store/mode-store';
+import { useWidgetRuntimeStore } from '@/store/widget-runtime-store';
 import type { WidgetConfig, WidgetKind } from '@/types/widget';
 import type { FilterExpression } from '@/types/query';
 
@@ -25,11 +27,16 @@ type DashboardGridProps = {
 };
 
 const KPI_KIND = new Set<WidgetKind>(['kpi']);
-// Standard chart kinds participate in the 2-column RGL layout.
-const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
-// Compare-table widgets render in a separate full-width vertical stack
-// above the chart RGL — they're row-spanning by design (D-020 follow-up).
-const COMPARE_TABLE_KIND: WidgetKind = 'compare-table';
+// Chart-zone kinds participate in the 2-column RGL layout. Compare-table
+// widgets live in the same RGL so they're draggable alongside charts;
+// their footprint expands to the full row via per-kind dims in
+// `default-layouts.ts` (item 3).
+const CHART_ZONE_KINDS = new Set<WidgetKind>([
+  'bar',
+  'line',
+  'pie',
+  'compare-table',
+]);
 
 /**
  * Estimate how many extra grid rows a widget needs to host its note without
@@ -60,21 +67,30 @@ export function DashboardGrid({
     [widgets],
   );
   const chartWidgets = useMemo(
-    () => widgets.filter((w) => CHART_KINDS.has(w.kind)),
+    () => widgets.filter((w) => CHART_ZONE_KINDS.has(w.kind)),
     [widgets],
   );
-  const compareTableWidgets = useMemo(
-    () => widgets.filter((w) => w.kind === COMPARE_TABLE_KIND),
-    [widgets],
-  );
+
+  // Live row counts per compare-table widget (max of winners + losers).
+  // Subscribing keeps the layout snug to the data — when a reload
+  // produces fewer rows the cell shrinks; more rows and the cell grows.
+  // Falls back to the widget's `limit` until the first query resolves
+  // so the very first paint isn't artificially tiny.
+  const compareTableRows = useWidgetRuntimeStore((s) => s.compareTableRows);
 
   const extraRowsById = useMemo(() => {
     const map: Record<string, number> = {};
     for (const w of widgets) {
-      map[w.id] = noteExtraRows(w.note);
+      let extra = noteExtraRows(w.note);
+      if (w.kind === 'compare-table') {
+        const liveRows = compareTableRows[w.id];
+        const rows = liveRows !== undefined ? liveRows : (w.limit ?? 10);
+        extra += compareTableExtraRows(rows);
+      }
+      map[w.id] = extra;
     }
     return map;
-  }, [widgets]);
+  }, [widgets, compareTableRows]);
 
   return (
     <div className="flex flex-col gap-10">
@@ -90,15 +106,6 @@ export function DashboardGrid({
         onRemove={onRemove}
         extraRowsById={extraRowsById}
       />
-      {compareTableWidgets.length > 0 && (
-        <div className="flex flex-col gap-3">
-          {compareTableWidgets.map((w) => (
-            <div key={w.id} className="w-full" style={{ minHeight: 320 }}>
-              <Widget widget={w} filters={filters} onRemove={onRemove} />
-            </div>
-          ))}
-        </div>
-      )}
       <GridZone
         zone="chart"
         datasetId={datasetId}
@@ -142,6 +149,11 @@ function GridZone({
   extraRowsById,
 }: GridZoneProps): JSX.Element | null {
   const widgetIds = useMemo(() => widgets.map((w) => w.id), [widgets]);
+  const widgetKindById = useMemo(() => {
+    const m: Record<string, WidgetKind> = {};
+    for (const w of widgets) m[w.id] = w.kind;
+    return m;
+  }, [widgets]);
   const { width, containerRef, mounted } = useContainerWidth({
     initialWidth: 1200,
   });
@@ -151,6 +163,7 @@ function GridZone({
     zone,
     widgetIds,
     extraRowsById,
+    widgetKindById,
   );
 
   if (widgets.length === 0) {

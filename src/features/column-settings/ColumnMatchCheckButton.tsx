@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useUiStore } from '@/store/ui-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
@@ -16,6 +18,7 @@ import { ImportReviewModal } from '@/features/save-load/ImportReviewModal';
  * reloaded from Dexie.
  */
 export function ColumnMatchCheckButton(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
@@ -24,7 +27,8 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
   const lastConfig = useImportConfigStore((s) => s.lastConfig);
   const mode = useModeStore((s) => s.mode);
 
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((s) => s.activeModal === 'column-match');
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
 
   const entry = useMemo(
     () => (activeId ? datasets.get(activeId) : undefined),
@@ -51,7 +55,7 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setActiveModal('column-match')}
         disabled={!hasConfig}
         className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2 disabled:opacity-40"
         style={{
@@ -60,17 +64,17 @@ export function ColumnMatchCheckButton(): JSX.Element | null {
         }}
         title={
           hasConfig
-            ? 'Son içe aktarılan config ile sütun eşleşmelerini kontrol et'
-            : 'Henüz bir config içe aktarılmadı'
+            ? t('sidebar.button.columnMatchCheckEnabled')
+            : t('sidebar.button.columnMatchCheckDisabled')
         }
       >
-        <span>Eşleşmeleri kontrol et</span>
+        <span>{t('sidebar.button.columnMatchCheck')}</span>
       </button>
 
       {open && lastConfig && (
         <ImportReviewModal
           open
-          onClose={() => setOpen(false)}
+          onClose={() => setActiveModal(null)}
           config={lastConfig}
           targetDatasetId={activeId}
           currentColumns={entry.columns}

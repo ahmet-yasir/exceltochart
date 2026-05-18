@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getQueryWorker } from '@/engine/worker-client';
 import type { DistinctValueEntry } from '@/types/query';
 import {
@@ -20,6 +21,7 @@ const VALUE_LIMIT = 200;
  * pinned-filters store; the parent {@link PinnedFilterBar} owns the commit.
  */
 export function TextSlot({ datasetId, column }: Props): JSX.Element {
+  const { t } = useTranslation();
   const draft = usePinnedFiltersStore((s) => s.drafts[column]);
   const setDraft = usePinnedFiltersStore((s) => s.setDraft);
   const transform = useDatasetStore(
@@ -118,7 +120,10 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
     emit(new Set());
   }
 
-  const buttonLabel = selected.size === 0 ? 'Tümü' : `${selected.size} seçili`;
+  const buttonLabel =
+    selected.size === 0
+      ? t('filters.pinned.all')
+      : t('filters.pinned.selectedCount', { n: selected.size });
 
   return (
     <div ref={containerRef} className="relative flex flex-col gap-0.5">
@@ -126,7 +131,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
         className="text-[10px]"
         style={{ color: 'var(--color-muted)' }}
       >
-        Seçim
+        {t('filters.pinned.selection')}
       </label>
       <div className="flex gap-1 items-stretch">
         <button
@@ -146,7 +151,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
           type="button"
           onClick={clearAll}
           disabled={selected.size === 0}
-          aria-label={`${column} seçimini temizle`}
+          aria-label={t('filters.pinned.clearSelectionAria', { column })}
           className="text-xs px-1.5 rounded disabled:opacity-40"
           style={{
             border: '1px solid var(--color-border)',
@@ -169,7 +174,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
             type="text"
             value={rawSearch}
             onChange={(e) => setRawSearch(e.target.value)}
-            placeholder="Ara…"
+            placeholder={t('filters.pinned.popoverSearch')}
             className="text-xs p-1 rounded"
             style={{ border: '1px solid var(--color-border)' }}
             autoFocus
@@ -181,7 +186,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
               className="hover:opacity-80"
               style={{ color: 'var(--color-accent)' }}
             >
-              Tümünü seç
+              {t('filters.pinned.popoverSelectAll')}
             </button>
             <span style={{ color: 'var(--color-muted)' }}>·</span>
             <button
@@ -190,10 +195,10 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
               className="hover:opacity-80"
               style={{ color: 'var(--color-accent)' }}
             >
-              Temizle
+              {t('filters.pinned.popoverClear')}
             </button>
             <span className="ml-auto" style={{ color: 'var(--color-muted)' }}>
-              {selected.size} seçili
+              {t('filters.pinned.selectedCount', { n: selected.size })}
             </span>
           </div>
           <div
@@ -208,7 +213,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
                 className="text-xs p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Yükleniyor…
+                {t('filters.pinned.loading')}
               </div>
             )}
             {!loading && error && (
@@ -224,7 +229,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
                 className="text-xs p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Eşleşme yok.
+                {t('filters.pinned.noMatch')}
               </div>
             )}
             {!loading &&
@@ -256,7 +261,7 @@ export function TextSlot({ datasetId, column }: Props): JSX.Element {
                 className="text-[10px] px-2 py-1"
                 style={{ color: 'var(--color-muted)' }}
               >
-                … daha fazlası var. Aramayı daraltın.
+                {t('filters.pinned.moreResults')}
               </div>
             )}
           </div>

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { FilterExpression } from '@/types/query';
 
 type FilterChipProps = {
@@ -5,39 +7,36 @@ type FilterChipProps = {
   onRemove: () => void;
 };
 
-/**
- * Render a compact text fragment for the filter value part of the chip.
- * Returns `null` when the chip renders the column + count inline instead
- * (multi-select `in` filters — see `renderBody`).
- */
-function formatValue(filter: FilterExpression): string {
+function formatValue(filter: FilterExpression, t: TFunction): string {
   const { operator, value } = filter;
-  if (operator === 'is_null') return 'is empty';
-  if (operator === 'is_not_null') return 'is not empty';
-  if (operator === 'not_in') return `not in [${(value as Array<string | number>).join(', ')}]`;
+  if (operator === 'is_null') return t('filters.op.isNull');
+  if (operator === 'is_not_null') return t('filters.op.isNotNull');
+  if (operator === 'not_in') {
+    return t('filters.chip.notIn', {
+      values: (value as Array<string | number>).join(', '),
+    });
+  }
   if (operator === 'between') {
     const [lo, hi] = value as [string | number, string | number];
-    return `${lo} – ${hi}`;
+    return t('filters.chip.between', { lo, hi });
   }
-  if (operator === 'contains') return `contains "${value}"`;
-  if (operator === 'not_contains') return `!contains "${value}"`;
-
-  const opLabels: Record<string, string> = {
-    eq: '=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=',
-  };
-  return `${opLabels[operator] ?? operator} ${String(value)}`;
+  if (operator === 'contains') return t('filters.chip.contains', { value });
+  if (operator === 'not_contains') {
+    return t('filters.chip.notContains', { value });
+  }
+  return `${t(`filters.op.${operator}`)} ${String(value)}`;
 }
 
-function renderBody(filter: FilterExpression): string {
-  // Numeric-only "Column: N" for multi-select chips (D-012).
+function renderBody(filter: FilterExpression, t: TFunction): string {
   if (filter.operator === 'in') {
     const count = Array.isArray(filter.value) ? filter.value.length : 0;
-    return `${filter.column}: ${count}`;
+    return t('filters.chip.countIn', { column: filter.column, count });
   }
-  return `${filter.column} ${formatValue(filter)}`;
+  return `${filter.column} ${formatValue(filter, t)}`;
 }
 
 export function FilterChip({ filter, onRemove }: FilterChipProps): JSX.Element {
+  const { t } = useTranslation();
   const isDrilldown = filter.source === 'drilldown';
 
   return (
@@ -49,12 +48,12 @@ export function FilterChip({ filter, onRemove }: FilterChipProps): JSX.Element {
         border: isDrilldown ? 'none' : '1px solid var(--color-border)',
       }}
     >
-      <span className="truncate">{renderBody(filter)}</span>
+      <span className="truncate">{renderBody(filter, t)}</span>
       <button
         type="button"
         onClick={onRemove}
         className="ml-0.5 hover:opacity-70 flex-shrink-0"
-        aria-label={`Remove filter: ${filter.column}`}
+        aria-label={t('filters.chip.removeAria', { column: filter.column })}
         style={{ lineHeight: 1 }}
       >
         &times;

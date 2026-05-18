@@ -1,10 +1,12 @@
+import { useTranslation } from 'react-i18next';
 import { useUiStore } from '@/store/ui-store';
 
 /**
- * Privacy indicator — green lock icon + "Offline Mode" label.
+ * Privacy indicator — green lock icon + offline-mode label.
  * Clicking opens the privacy detail modal.
  */
 export function PrivacyIndicator(): JSX.Element {
+  const { t } = useTranslation();
   const setOpen = useUiStore((s) => s.setPrivacyModalOpen);
 
   return (
@@ -18,7 +20,7 @@ export function PrivacyIndicator(): JSX.Element {
         background: 'transparent',
         border: '1px solid var(--color-success)',
       }}
-      aria-label="Privacy mode: Offline. Click for details."
+      aria-label={t('privacy.indicatorAria')}
     >
       {/* Lock icon — inline SVG, no network */}
       <svg
@@ -35,7 +37,7 @@ export function PrivacyIndicator(): JSX.Element {
         <rect x="3" y="11" width="18" height="11" rx="2" />
         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
       </svg>
-      Offline Mode
+      {t('privacy.indicatorLabel')}
     </button>
   );
 }

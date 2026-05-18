@@ -61,6 +61,44 @@ export function buildCompareDeltas(
   return rows;
 }
 
+/**
+ * Truncate a pivoted compare result to the top-N categories by
+ * `seriesA + seriesB` descending. Selected categories are then
+ * re-sorted into their original source order so a chronological X
+ * axis stays chronological after truncation. No-op when `limit` is
+ * `<= 0` or the pivot already has fewer categories.
+ *
+ * Compare-mode SQL deliberately skips LIMIT (chopping period B for a
+ * low-period-A category would distort the comparison — see
+ * `build-compare-sql.ts`), so widgets apply the user-chosen row cap
+ * here instead, after pivoting onto aligned A/B arrays.
+ */
+export function truncatePivot(
+  pivot: PivotedCompare,
+  limit: number,
+): PivotedCompare {
+  if (limit <= 0 || pivot.categories.length <= limit) return pivot;
+  type Ranked = { cat: string; i: number; sum: number };
+  const ranked: Ranked[] = pivot.categories.map((cat, i) => ({
+    cat,
+    i,
+    sum: (pivot.seriesA[i] ?? 0) + (pivot.seriesB[i] ?? 0),
+  }));
+  ranked.sort((a, b) => b.sum - a.sum);
+  const top = ranked.slice(0, limit);
+  // Re-sort selected by original index so the truncated axis still
+  // reads in the same order the upstream SQL produced (chronological
+  // for time axes, the SQL's deterministic order for the rest).
+  top.sort((a, b) => a.i - b.i);
+  return {
+    categories: top.map((r) => r.cat),
+    seriesA: top.map((r) => pivot.seriesA[r.i] ?? 0),
+    seriesB: top.map((r) => pivot.seriesB[r.i] ?? 0),
+    hasA: pivot.hasA,
+    hasB: pivot.hasB,
+  };
+}
+
 /** Period KPI summary — used by the KPI widget's compare layout. */
 export type CompareKpi = {
   /** Period-A aggregate value, or `null` when missing. */
@@ -81,13 +119,40 @@ export type CompareKpi = {
  * normalisation, `String(date)` would emit
  * `"Tue Jul 02 2024 00:00:00 GMT+0300"` which the formatters can't
  * parse and would render verbatim on the X axis.
+ *
+ * Epoch numbers slip in when DuckDB's CASE-on-DATE result lands on the
+ * JS side as a bigint→number through `executeQueryInner` (observed on
+ * the compare-mode period-shift expression, Phase-10 step 1.3). The
+ * 1e11 threshold is roughly 1973 in ms-since-epoch — small enough to
+ * cover any real dataset, big enough to leave plain numeric categories
+ * (sale amounts, counts, tier ids) untouched.
  */
+const MIN_EPOCH_MS = 1e11;
+
+function isoFromEpoch(ms: number): string | null {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  return `${y}-${m < 10 ? '0' + m : m}-${day < 10 ? '0' + day : day}`;
+}
+
 function categoryKey(value: unknown): string {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    const y = value.getUTCFullYear();
-    const m = value.getUTCMonth() + 1;
-    const d = value.getUTCDate();
-    return `${y}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
+    const iso = isoFromEpoch(value.getTime());
+    if (iso) return iso;
+  }
+  if (typeof value === 'number' && Number.isFinite(value) && value >= MIN_EPOCH_MS) {
+    const iso = isoFromEpoch(value);
+    if (iso) return iso;
+  }
+  if (typeof value === 'bigint') {
+    const n = Number(value);
+    if (Number.isFinite(n) && n >= MIN_EPOCH_MS) {
+      const iso = isoFromEpoch(n);
+      if (iso) return iso;
+    }
   }
   return String(value ?? '');
 }

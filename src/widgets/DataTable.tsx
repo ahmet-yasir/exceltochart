@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef, useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   useReactTable,
   getCoreRowModel,
@@ -15,6 +16,7 @@ import { useDatasetStore } from '@/store/dataset-store';
 import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 
 /**
  * Stable reference for the "no visibility set yet" case. Returning a fresh
@@ -64,7 +66,8 @@ function isDateType(sqlType: string): boolean {
  * Column visibility toggle integrated into the title bar.
  */
 export function DataTable({ title, spec }: DataTableProps): JSX.Element {
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { t } = useTranslation();
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const [sorting, setSorting] = useState<SortingState>([]);
   const columnVisibility = useTableVisibilityStore(
     (s) => s.visibility[spec.source] ?? EMPTY_VISIBILITY,
@@ -97,7 +100,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
       if (key === '__period__' && compare) {
         return columnHelper.accessor((row) => row[key], {
           id: key,
-          header: 'Dönem',
+          header: t('dataTable.periodColumn'),
           cell: (info) => {
             const v = info.getValue();
             if (v === 'A') return compare.labelA;
@@ -120,7 +123,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
         },
       });
     });
-  }, [data, columnTypes]);
+  }, [data, columnTypes, t]);
 
   const table = useReactTable({
     data: data?.rows ?? [],
@@ -147,6 +150,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
 
   const titleBarExtra = (
     <div className="flex items-center gap-1.5">
+      <ReloadButton onReload={reload} disabled={isLoading} />
       <ExcelExportButton variant="compact" />
       <ColumnVisibilityDropdown table={table} />
     </div>
@@ -160,8 +164,8 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
       draggable={false}
       titleBarExtra={titleBarExtra}
     >
-      <div className="flex flex-col">
-        <div className="w-full overflow-x-auto">
+      <div className="flex flex-col h-full">
+        <div className="w-full overflow-x-auto flex-1">
           <table
             className="w-full text-sm border-collapse"
             style={{ color: 'var(--color-fg)' }}
@@ -216,7 +220,30 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               className="flex items-center justify-center p-4 text-sm"
               style={{ color: 'var(--color-muted)' }}
             >
-              No rows
+              {t('dataTable.noRows')}
+            </div>
+          )}
+          {/* Visible-column recovery banner — when the user has hidden
+              every column the table body collapses to a row of empty
+              cells, which feels like the data vanished. Surface a one-
+              click "Tümünü göster" right inside the empty area, with
+              enough vertical breathing room (min-h) that the column-
+              visibility dropdown anchored in the title bar always has
+              room to open below it. */}
+          {table.getVisibleLeafColumns().length === 0 && (
+            <div
+              className="flex flex-col items-center justify-center gap-3 p-6 text-xs min-h-[280px]"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              <span>{t('dataTable.allColumnsHidden')}</span>
+              <button
+                type="button"
+                onClick={() => table.toggleAllColumnsVisible(true)}
+                className="text-xs px-3 py-1 rounded text-white"
+                style={{ background: 'var(--color-accent)' }}
+              >
+                {t('dataTable.showAll')}
+              </button>
             </div>
           )}
         </div>
@@ -229,7 +256,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               borderColor: 'var(--color-border)',
               color: 'var(--color-muted)',
             }}
-            aria-label="Pagination"
+            aria-label={t('dataTable.paginationAria')}
           >
             <span>
               {firstRow.toLocaleString()}–{lastRow.toLocaleString()} / {total.toLocaleString()}
@@ -238,16 +265,16 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               <PagerButton
                 onClick={() => table.setPageIndex(0)}
                 disabled={!table.getCanPreviousPage()}
-                label="İlk sayfa"
+                label={t('dataTable.firstPage')}
               >
                 «
               </PagerButton>
               <PagerButton
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                label="Önceki sayfa"
+                label={t('dataTable.prevPage')}
               >
-                ‹ Önceki
+                {t('dataTable.prevPageLabel')}
               </PagerButton>
               <span
                 className="px-3 py-1 text-sm font-medium"
@@ -258,14 +285,14 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
               <PagerButton
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                label="Sonraki sayfa"
+                label={t('dataTable.nextPage')}
               >
-                Sonraki ›
+                {t('dataTable.nextPageLabel')}
               </PagerButton>
               <PagerButton
                 onClick={() => table.setPageIndex(pageCount - 1)}
                 disabled={!table.getCanNextPage()}
-                label="Son sayfa"
+                label={t('dataTable.lastPage')}
               >
                 »
               </PagerButton>
@@ -288,6 +315,7 @@ type ColumnVisibilityDropdownProps = {
 function ColumnVisibilityDropdown({
   table,
 }: ColumnVisibilityDropdownProps): JSX.Element {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -316,7 +344,7 @@ function ColumnVisibilityDropdown({
           border: '1px solid var(--color-border)',
           background: 'var(--color-bg)',
         }}
-        title="Sütun görünürlüğü"
+        title={t('dataTable.columnVisibility')}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
           <path d="M1.5 3h9M1.5 6h9M1.5 9h9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
@@ -326,27 +354,39 @@ function ColumnVisibilityDropdown({
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[200px] p-2"
+          className="absolute right-0 top-full mt-1 z-50 rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[220px] p-2"
           style={{
             background: 'var(--color-bg)',
             border: '1px solid var(--color-border)',
           }}
         >
-          {/* Toggle all */}
-          <label
-            className="flex items-center gap-2 px-2 py-1 text-xs font-medium cursor-pointer border-b mb-1"
-            style={{
-              color: 'var(--color-fg)',
-              borderColor: 'var(--color-border)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={table.getIsAllColumnsVisible()}
-              onChange={table.getToggleAllColumnsVisibilityHandler()}
-            />
-            Tümünü seç
-          </label>
+          {/* Single toggle that flips label + action based on current
+              state — matches the classic Excel pivot UX the user asked
+              for. When every column is already visible the toggle
+              shifts to "Tümünü kaldır" so the same click can shed the
+              full selection; otherwise it shows "Tümünü seç" as the
+              recovery action. */}
+          {(() => {
+            const allShown = allColumns.every((c) => c.getIsVisible());
+            return (
+              <div
+                className="mb-1 pb-1 border-b"
+                style={{ borderColor: 'var(--color-border)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => table.toggleAllColumnsVisible(!allShown)}
+                  className="w-full text-[11px] px-2 py-1 rounded hover:opacity-80"
+                  style={{
+                    color: 'var(--color-accent)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  {allShown ? t('dataTable.hideAll') : t('dataTable.showAll')}
+                </button>
+              </div>
+            );
+          })()}
           {allColumns.map((column) => (
             <label
               key={column.id}

@@ -45,6 +45,11 @@ export type ChartOptions = {
   pieLabelPosition?: 'outside' | 'inside';
   /** Show as donut (inner radius). Default true. */
   donut?: boolean;
+  /**
+   * Render a small "Toplam: N" overlay in the pie chart's top-left
+   * corner showing the sum of all segment values. Default false.
+   */
+  pieShowTotal?: boolean;
 
   // Bar-specific
   /** Show bar values on top. Default false. */
@@ -85,6 +90,21 @@ export type WidgetConfig = {
     aggregation: Aggregation;
     label?: string;
   }>;
+  /**
+   * "Seri kırılımı" — when set, the chart renders one series per
+   * distinct value of `breakdownBy` (bar / line only). Mutually
+   * exclusive with `extraMetrics`: the breakdown adds the second
+   * grouping dimension that extraMetrics would otherwise reserve for a
+   * different metric column. Allows explicit `undefined` so the
+   * settings modal can clear the field via a partial-update patch.
+   */
+  breakdownBy?: string | undefined;
+  /**
+   * Maximum number of breakdown series rendered, picked as the top-N by
+   * total metric value across the X-axis. Defaults to 8 to keep the
+   * chart legible. Ignored when `breakdownBy` is unset.
+   */
+  breakdownLimit?: number | undefined;
   /** Row limit (charts only — defaults to 10 in the spec builder). */
   limit?: number;
   /** Chart display customization. */

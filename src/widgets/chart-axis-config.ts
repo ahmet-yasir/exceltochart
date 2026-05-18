@@ -130,14 +130,24 @@ type CategoryAxisOptions = {
  *  *past* the labels (not overlapping them). */
 export function getXNameGap(rotate: number, titleFontSize: number, showLabels: boolean): number {
   if (!showLabels) return Math.floor(titleFontSize / 2) + 8;
-  return rotate > 0 ? 44 + Math.floor(titleFontSize / 2) : 18 + Math.floor(titleFontSize / 2);
+  return rotate > 0 ? 64 + Math.floor(titleFontSize / 2) : 18 + Math.floor(titleFontSize / 2);
 }
 
-/** nameGap between the Y axis line and the axis title. */
+/** Left margin (grid.left) when a Y-axis title is rendered. Scales
+ *  linearly with `titleFontSize` so the rotated title (whose visual
+ *  width grows with font size) keeps breathing room from the widget's
+ *  left border at the largest font sizes. */
+export function getYAxisLeftMargin(titleFontSize: number, showLabels: boolean): number {
+  return showLabels ? 48 + titleFontSize : 18 + titleFontSize;
+}
+
+/** nameGap between the Y axis line and the axis title. Grows at half
+ *  the rate of `getYAxisLeftMargin`, so `grid.left − nameGap ≈ fontSize/2`
+ *  — i.e. the title sits a tick-friendly distance inside the widget,
+ *  outside the numeric tick-label band that `containLabel:true` places
+ *  between grid.left and the axis line. */
 export function getYNameGap(titleFontSize: number, showLabels: boolean): number {
-  // A reasonable default for typical numeric labels (e.g. 1M - 100M).
-  // If labels are hidden, we need much less.
-  return showLabels ? 62 + Math.floor(titleFontSize / 2) : 12 + Math.floor(titleFontSize / 2);
+  return showLabels ? 60 + Math.floor(titleFontSize / 2) : 18 + Math.floor(titleFontSize / 2);
 }
 
 /**

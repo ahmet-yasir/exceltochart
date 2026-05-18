@@ -1,5 +1,6 @@
 import type { LayoutItem } from 'react-grid-layout';
 import type { LayoutZone } from '@/persistence/config-db';
+import type { WidgetKind } from '@/types/widget';
 
 export type GridBreakpoint = 'lg' | 'md' | 'sm' | 'xs';
 
@@ -35,16 +36,59 @@ const KPI_H = 2;
 const CHART_W = 1;
 const CHART_H = 5;
 
+/**
+ * Footprint of a compare-table widget. They render winners + losers side
+ * by side and need the full chart-zone width (both columns on `lg`).
+ * Base height is small (just enough for the title bar + header row +
+ * ~2 data rows); the actual height per widget grows with the user's
+ * "Top N" limit via `compareTableExtraRows` so a table with limit=5
+ * stays short and one with limit=50 grows tall instead of leaving a
+ * sea of empty space below the data.
+ */
+const COMPARE_TABLE_W = 2;
+const COMPARE_TABLE_H = 3;
+
 type ZoneDims = {
   w: number;
   h: number;
   cols: number;
 };
 
-function zoneDims(zone: LayoutZone): ZoneDims {
-  return zone === 'kpi'
-    ? { w: KPI_W, h: KPI_H, cols: KPI_COLS.lg }
-    : { w: CHART_W, h: CHART_H, cols: CHART_COLS.lg };
+/**
+ * Per-widget grid footprint within a zone. Chart-zone widgets are
+ * normally `1 × 5`, but compare-table widgets get `2 × 10` so they
+ * occupy the full row at twice the height (item 3).
+ */
+function zoneDims(zone: LayoutZone, kind?: WidgetKind): ZoneDims {
+  if (zone === 'kpi') {
+    return { w: KPI_W, h: KPI_H, cols: KPI_COLS.lg };
+  }
+  if (kind === 'compare-table') {
+    return { w: COMPARE_TABLE_W, h: COMPARE_TABLE_H, cols: CHART_COLS.lg };
+  }
+  return { w: CHART_W, h: CHART_H, cols: CHART_COLS.lg };
+}
+
+/**
+ * Extra grid rows needed for a compare-table widget that displays `rows`
+ * data rows on its longest side (max of winners vs losers). Pairs with
+ * `COMPARE_TABLE_H = 3`. Calibrated so the top-N cap of 10 lands on
+ * 5 grid cells — enough to comfortably fit 10 rows + section / column
+ * headers + widget chrome with a small visual margin.
+ *
+ * Callers pass the live rendered row count from `widget-runtime-store`
+ * when available, falling back to `widget.limit` for the first paint
+ * before the query has resolved.
+ *
+ * Math: with rowHeight=80 px + 6 px margin, 1 grid cell ≈ 86 px ≈
+ * 3.5 table rows. `ceil((rows - 2) / 4)` extra cells gives the snug-
+ * fit pattern: 0–2 rows stay on the 3-cell base, 3–6 rows bump to 4,
+ * 7–10 rows land on 5 cells.
+ */
+export function compareTableExtraRows(rows: number | undefined): number {
+  const n = rows ?? 10;
+  if (n <= 2) return 0;
+  return Math.ceil((n - 2) / 4);
 }
 
 /** Build a fixed-size, non-resizable layout item at the given position. */
@@ -93,8 +137,14 @@ export function computeZoneLayout(
   widgetIds: readonly string[],
   persisted: readonly LayoutItem[] | undefined,
   extraRowsById?: Readonly<Record<string, number>>,
+  widgetKindById?: Readonly<Record<string, WidgetKind>>,
 ): LayoutItem[] {
-  const dims = zoneDims(zone);
+  // Default zone dims — used for KPI zone and as the fallback when a
+  // widget's kind isn't supplied (older callers haven't been updated).
+  const defaultDims = zoneDims(zone);
+  const dimsForId = (id: string): ZoneDims =>
+    zoneDims(zone, widgetKindById?.[id]);
+
   const persistedMap = new Map(
     (persisted ?? []).map((item) => [item.i, item] as const),
   );
@@ -116,26 +166,34 @@ export function computeZoneLayout(
 
   // Append new widgets below the tallest kept widget so they never
   // overlap a neighbour whose note grew its cell.
-  const baseY = placements.reduce(
-    (max, p) => Math.max(max, p.y + dims.h + p.extra),
-    0,
-  );
+  const baseY = placements.reduce((max, p) => {
+    const d = dimsForId(p.id);
+    return Math.max(max, p.y + d.h + p.extra);
+  }, 0);
 
-  // Stream new widgets left-to-right, stepping each new row by
-  // `dims.h + max(extra)` of the row that just completed.
+  // Stream new widgets left-to-right. Each widget consumes `dims.w`
+  // columns of the current row; once the row overflows, advance to the
+  // next row stepping by the tallest placement of the row that just
+  // completed. This keeps the legacy 2-column chart pattern while
+  // letting full-width compare-tables claim their own row cleanly.
   let yCursor = baseY;
+  let colCursor = 0;
+  let rowMaxH = 0;
   let rowMaxExtra = 0;
-  missing.forEach((id, idx) => {
-    const row = Math.floor(idx / dims.cols);
-    const col = idx % dims.cols;
-    if (col === 0 && row > 0) {
-      yCursor += dims.h + rowMaxExtra;
+  for (const id of missing) {
+    const d = dimsForId(id);
+    const extra = getExtra(id);
+    if (colCursor + d.w > defaultDims.cols) {
+      yCursor += rowMaxH + rowMaxExtra;
+      colCursor = 0;
+      rowMaxH = 0;
       rowMaxExtra = 0;
     }
-    const extra = getExtra(id);
-    rowMaxExtra = Math.max(rowMaxExtra, extra);
-    placements.push({ id, x: col, y: yCursor, extra });
-  });
+    placements.push({ id, x: colCursor, y: yCursor, extra });
+    colCursor += d.w;
+    if (d.h > rowMaxH) rowMaxH = d.h;
+    if (extra > rowMaxExtra) rowMaxExtra = extra;
+  }
 
-  return placements.map((p) => makeItem(p.id, p.x, p.y, dims, p.extra));
+  return placements.map((p) => makeItem(p.id, p.x, p.y, dimsForId(p.id), p.extra));
 }

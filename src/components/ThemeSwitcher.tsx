@@ -1,12 +1,14 @@
 import { useUiStore } from '@/store/ui-store';
 import { THEME_LIST, type ThemeName } from '@/themes/theme-config';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Theme switcher dropdown — shows 4 theme options with color swatches.
  * Pure CSS variable switching, no React re-render of the dashboard.
  */
 export function ThemeSwitcher(): JSX.Element {
+  const { t } = useTranslation();
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const [open, setOpen] = useState(false);
@@ -36,7 +38,10 @@ export function ThemeSwitcher(): JSX.Element {
     return () => document.removeEventListener('keydown', handler);
   }, [open]);
 
-  const current = THEME_LIST.find((t) => t.id === theme);
+  const current = THEME_LIST.find((opt) => opt.id === theme);
+  const currentLabel = current
+    ? t(`theme.options.${current.id}`)
+    : t('theme.fallbackLabel');
 
   return (
     <div ref={panelRef} className="relative" id="theme-switcher">
@@ -51,13 +56,13 @@ export function ThemeSwitcher(): JSX.Element {
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Theme: ${current?.label ?? 'Light'}`}
+        aria-label={t('theme.ariaPattern', { label: currentLabel })}
       >
         <span
           className="inline-block w-3 h-3 rounded-full shrink-0"
           style={{ background: current?.swatch ?? '#2563eb' }}
         />
-        {current?.label ?? 'Light'}
+        {currentLabel}
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
           <path d="M3 5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -74,34 +79,34 @@ export function ThemeSwitcher(): JSX.Element {
             minWidth: '140px',
           }}
         >
-          {THEME_LIST.map((t) => (
-            <li key={t.id} role="option" aria-selected={t.id === theme}>
+          {THEME_LIST.map((opt) => (
+            <li key={opt.id} role="option" aria-selected={opt.id === theme}>
               <button
                 type="button"
                 onClick={() => {
-                  setTheme(t.id as ThemeName);
+                  setTheme(opt.id as ThemeName);
                   setOpen(false);
                 }}
                 className="flex items-center gap-2 w-full px-3 py-2 text-sm transition-colors"
                 style={{
                   color: 'var(--color-fg)',
-                  background: t.id === theme ? 'var(--color-hover)' : 'transparent',
+                  background: opt.id === theme ? 'var(--color-hover)' : 'transparent',
                 }}
                 onMouseEnter={(e) => {
                   (e.currentTarget.style.background = 'var(--color-hover)');
                 }}
                 onMouseLeave={(e) => {
-                  if (t.id !== theme) {
+                  if (opt.id !== theme) {
                     e.currentTarget.style.background = 'transparent';
                   }
                 }}
               >
                 <span
                   className="inline-block w-3 h-3 rounded-full shrink-0"
-                  style={{ background: t.swatch }}
+                  style={{ background: opt.swatch }}
                 />
-                {t.label}
-                {t.id === theme && (
+                {t(`theme.options.${opt.id}`)}
+                {opt.id === theme && (
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="ml-auto" aria-hidden>
                     <path d="M3 7.5l3 3 5-6" stroke="var(--color-accent)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

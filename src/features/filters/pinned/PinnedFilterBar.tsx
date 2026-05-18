@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
 import { useModeStore } from '@/store/mode-store';
 import {
@@ -22,6 +23,7 @@ import { NumericSlot } from './NumericSlot';
  * clicks Apply. The pinned-column picker lives in the sidebar.
  */
 export function PinnedFilterBar(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const filters = useDatasetStore((s) => s.filters);
@@ -124,8 +126,7 @@ export function PinnedFilterBar(): JSX.Element | null {
             className="text-xs self-center col-span-full"
             style={{ color: 'var(--color-muted)' }}
           >
-            Kalıcı filtre yok. Sol panelden “Filtre ayarları → Sütunları Yönet”
-            ile başlayın.
+            {t('filters.pinned.noFiltersHint')}
           </span>
         )}
 
@@ -161,7 +162,11 @@ export function PinnedFilterBar(): JSX.Element | null {
           disabled={!isDirty}
           className="p-1.5 rounded text-white disabled:opacity-40"
           style={{ background: 'var(--color-accent)' }}
-          title={`Uygula${isDirty ? ` (${dirtyColumns.length})` : ''}`}
+          title={
+            isDirty
+              ? t('filters.pinned.applyDirtyTitle', { n: dirtyColumns.length })
+              : t('filters.pinned.applyTitle')
+          }
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
@@ -176,7 +181,7 @@ export function PinnedFilterBar(): JSX.Element | null {
             border: '1px solid var(--color-border)',
             color: 'var(--color-muted)',
           }}
-          title="Sıfırla"
+          title={t('filters.pinned.resetTitle')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>

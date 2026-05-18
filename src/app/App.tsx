@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
-import { useDatasetStore } from '@/store/dataset-store';
+import { UploadDropZone } from '@/features/upload/UploadDropZone';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
@@ -18,9 +19,7 @@ import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar, SidebarSection } from '@/components/Sidebar';
-import { StorageQuotaPanel } from '@/components/StorageQuotaPanel';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { DevPanel } from '@/components/DevPanel';
 import { useModeStore } from '@/store/mode-store';
 import { ModeToggle } from '@/components/ModeToggle';
 import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
@@ -55,8 +54,8 @@ export function App(): JSX.Element {
   const compareConfig = useCompareConfigStore((s) => s.config);
 
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
-
-  const [builderOpen, setBuilderOpen] = useState(false);
+  const builderOpen = useUiStore((s) => s.activeModal === 'query-builder');
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
 
   // Load / seed widgets when the active (dataset, mode) changes.
   useEffect(() => {
@@ -136,7 +135,6 @@ export function App(): JSX.Element {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <DevPanel />
       {/* Skip-to-content link — visible only on keyboard focus, lets
           screen-reader / keyboard users jump past the sidebar. */}
       <a
@@ -192,7 +190,7 @@ export function App(): JSX.Element {
             <SidebarSection title={t('sidebar.section.widget')}>
               <button
                 type="button"
-                onClick={() => setBuilderOpen(true)}
+                onClick={() => setActiveModal('query-builder')}
                 className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
                 style={{
                   color: 'var(--color-accent)',
@@ -241,18 +239,9 @@ export function App(): JSX.Element {
           style={{ borderColor: 'var(--color-border)' }}
         />
 
-        <SidebarSection title={t('sidebar.section.appearance')}>
+        <SidebarSection title={t('sidebar.section.preferences')}>
           <ThemeSwitcher />
           <LanguageSwitcher />
-        </SidebarSection>
-
-        <div
-          className="my-1 border-t"
-          style={{ borderColor: 'var(--color-border)' }}
-        />
-
-        <SidebarSection title={t('sidebar.section.storage')}>
-          <StorageQuotaPanel />
         </SidebarSection>
 
         <div className="mt-auto pt-3 pb-2 px-1">
@@ -270,13 +259,14 @@ export function App(): JSX.Element {
         style={{ transition: 'margin-left 0.25s ease' }}
       >
         {/* Compact header */}
-        <header className="flex items-center justify-between mb-4 pl-10">
+        <header className="flex items-center gap-3 mb-4 pl-10">
           <h1
-            className="text-lg font-semibold"
+            className="text-lg font-semibold shrink-0"
             style={{ color: 'var(--color-fg)' }}
           >
             exceltocharts
           </h1>
+          {activeEntry && <DashboardNameInput entry={activeEntry} />}
         </header>
 
         {/* Compare-mode banner + config panel (D-020). Banner shows the
@@ -302,7 +292,7 @@ export function App(): JSX.Element {
                   >
                     {formatPeriod(t, compareConfig.granularity, compareConfig.periodA)}
                   </span>
-                  <span style={{ color: 'var(--color-muted)' }}>vs</span>
+                  <span style={{ color: 'var(--color-muted)' }}>{t('mode.panel.vs')}</span>
                   <span
                     className="text-[10px] px-2 py-0.5 rounded font-semibold"
                     style={{
@@ -339,32 +329,16 @@ export function App(): JSX.Element {
               onRemove={handleRemoveWidget}
               footer={
                 <div className="w-full">
-                  <DataTable title="Data Preview" spec={tableSpec} />
+                  <DataTable title={t('dataTable.previewTitle')} spec={tableSpec} />
                 </div>
               }
             />
           </div>
         ) : (
-          <section className="flex items-center justify-center h-[60vh]">
-            {status.kind === 'idle' && (
-              <div className="text-center">
-                <p
-                  className="text-sm mb-3"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  Başlamak için sol panelden bir CSV veya XLSX dosyası yükleyin.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => useUiStore.getState().setSidebarOpen(true)}
-                  className="text-xs px-4 py-2 rounded-md text-white"
-                  style={{ background: 'var(--color-accent)' }}
-                >
-                  Paneli Aç
-                </button>
-              </div>
-            )}
-          </section>
+          // Empty state — render the drop zone so the landing surface
+          // itself accepts files (Phase 10 step 11). The sidebar Upload
+          // button stays as the secondary path.
+          <UploadDropZone />
         )}
       </main>
 
@@ -375,12 +349,72 @@ export function App(): JSX.Element {
       {activeEntry && (
         <QueryBuilderModal
           open={builderOpen}
-          onClose={() => setBuilderOpen(false)}
+          onClose={() => setActiveModal(null)}
           datasetId={activeEntry.id}
           columns={activeEntry.columns}
           onAdd={handleAddWidget}
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Inline-editable dashboard label rendered next to the app title.
+ * Local state mirrors the entry so typing is responsive; commits to
+ * the store on blur / Enter. Empty submission falls back to the file
+ * basename so users can always see *something*.
+ */
+function DashboardNameInput({
+  entry,
+}: {
+  entry: { id: string; fileName: string; dashboardName?: string };
+}): JSX.Element {
+  const { t } = useTranslation();
+  const setDashboardName = useDatasetStore((s) => s.setDashboardName);
+  const effective = effectiveDashboardName(entry);
+  const [draft, setDraft] = useState(effective);
+
+  // Re-seed local draft when switching datasets or after an external
+  // setDashboardName call (e.g. persisted name loaded post-upload).
+  useEffect(() => {
+    setDraft(effective);
+  }, [effective]);
+
+  const commit = (): void => {
+    const next = draft.trim();
+    // Only persist when the user actually changed something — avoid
+    // writing the file-basename default back into Dexie on every blur.
+    if (next === effective) return;
+    setDashboardName(entry.id, next);
+  };
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(effective);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      placeholder={effective}
+      aria-label={t('dashboardName.label')}
+      title={t('dashboardName.label')}
+      className="text-sm px-2 py-1 rounded flex-1 min-w-0 max-w-md"
+      style={{
+        background: 'transparent',
+        color: 'var(--color-fg)',
+        border: '1px solid transparent',
+      }}
+      onFocus={(e) =>
+        (e.currentTarget.style.borderColor = 'var(--color-border)')
+      }
+    />
   );
 }

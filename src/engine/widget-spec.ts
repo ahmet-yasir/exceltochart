@@ -15,6 +15,17 @@ export const WIDGET_METRIC_ALIAS = 'metric';
 /** Default row limit for chart widgets when the user hasn't set one. */
 export const DEFAULT_CHART_LIMIT = 10;
 
+/** Default number of breakdown series when `widget.breakdownBy` is set. */
+export const DEFAULT_BREAKDOWN_LIMIT = 8;
+
+/**
+ * Safety cap on rows returned for breakdown queries. Each X × breakdown
+ * combination is one row; without a cap a fully-cardinalised pair would
+ * return millions of rows and stall the pivot. 10 000 covers e.g. 365
+ * days × 27 drugs or 1 200 categories × 8 series before truncation.
+ */
+const BREAKDOWN_SAFETY_ROW_CAP = 10_000;
+
 /** Default date bucket when the groupBy column is DATE/TIMESTAMP. */
 export const DEFAULT_DATE_BUCKET: DateBucket = 'month';
 
@@ -82,12 +93,22 @@ export function buildSpec(
     }
   }
 
+  const hasBreakdown = !!widget.breakdownBy && !widget.extraMetrics?.length;
   const groupBy = widget.groupBy ? [widget.groupBy] : [];
+  if (hasBreakdown) groupBy.push(widget.breakdownBy!);
+
   const isTimeAxis =
     !!widget.groupBy &&
     !!groupByColumnSqlType &&
     isDateType(groupByColumnSqlType);
 
+  // `widget.limit === 0` is the explicit "unlimited" sentinel — surfaces
+  // in the Query Builder as a "Limitsiz" checkbox. Anything else (or
+  // undefined) falls back to DEFAULT_CHART_LIMIT.
+  // Breakdown queries can't use the per-group LIMIT directly: each row is
+  // one (X × breakdown) combination, and a 10-row cap would slice the
+  // pivot mid-category. Apply a generous safety cap instead and let the
+  // client-side pivot truncate to the user's primary + breakdown limits.
   const spec: QuerySpec = {
     source: widget.datasetId,
     filters,
@@ -95,9 +116,15 @@ export function buildSpec(
     metrics,
     sort: isTimeAxis
       ? [{ column: widget.groupBy!, direction: 'asc' }]
-      : [{ column: WIDGET_METRIC_ALIAS, direction: 'desc' }],
-    limit: widget.limit ?? DEFAULT_CHART_LIMIT,
+      : hasBreakdown
+        ? [{ column: widget.groupBy!, direction: 'asc' }]
+        : [{ column: WIDGET_METRIC_ALIAS, direction: 'desc' }],
   };
+  if (hasBreakdown) {
+    spec.limit = BREAKDOWN_SAFETY_ROW_CAP;
+  } else if (widget.limit !== 0) {
+    spec.limit = widget.limit ?? DEFAULT_CHART_LIMIT;
+  }
 
   if (isTimeAxis) {
     spec.groupByBuckets = {
@@ -185,7 +212,11 @@ export function aggregationsForColumn(
   return isNumericSqlType(column.sqlType) ? NUMERIC_AGGS : NON_NUMERIC_AGGS;
 }
 
-/** Human-readable label for an aggregation (en). */
+/**
+ * Non-translated fallback labels for aggregations. UI callers should
+ * prefer `t(aggregationLabelKey(agg))`; this map is kept for non-React
+ * contexts (tests, worker, log output) where i18n isn't wired.
+ */
 export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   sum: 'Sum',
   avg: 'Average',
@@ -195,3 +226,12 @@ export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   count: 'Count',
   count_distinct: 'Unique count',
 };
+
+/**
+ * Map an `Aggregation` to its `queryBuilder.aggregations.*` i18n key —
+ * parallel to `opLabelKey` in `features/filters/column-types.ts`. Callers
+ * pass the result to `t(...)` so the label tracks the active locale.
+ */
+export function aggregationLabelKey(agg: Aggregation): string {
+  return `queryBuilder.aggregations.${agg}`;
+}

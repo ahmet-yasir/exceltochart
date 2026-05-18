@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fff; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .swatch { border-radius: 6px; height: 52px; display: flex; flex-direction: column; justify-content: flex-end; padding: 5px 7px; }
+  .swatch span { font-size: 10px; font-weight: 600; color: rgba(0,0,0,0.55); line-height: 1.2; }
+  .swatch span.hex { font-size: 9px; font-weight: 400; opacity: 0.8; }
+  .section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin: 12px 0 6px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+  <div class="section-title">Surfaces</div>
+  <div class="row">
+    <div style="background:#ffffff; border:1px solid #e2e8f0; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:#64748b">bg</span>
+      <span style="font-size:9px;color:#94a3b8">#ffffff</span>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:#64748b">surface</span>
+      <span style="font-size:9px;color:#94a3b8">#f8fafc</span>
+    </div>
+    <div style="background:#f1f5f9; border:1px solid #e2e8f0; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:#64748b">hover</span>
+      <span style="font-size:9px;color:#94a3b8">#f1f5f9</span>
+    </div>
+    <div style="background:#e2e8f0; border:1px solid #e2e8f0; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:#64748b">border</span>
+      <span style="font-size:9px;color:#94a3b8">#e2e8f0</span>
+    </div>
+  </div>
+
+  <div class="section-title">Foregrounds</div>
+  <div class="row">
+    <div style="background:#0f172a; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.6)">fg</span>
+      <span style="font-size:9px;color:rgba(255,255,255,0.4)">#0f172a</span>
+    </div>
+    <div style="background:#64748b; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.7)">muted</span>
+      <span style="font-size:9px;color:rgba(255,255,255,0.5)">#64748b</span>
+    </div>
+  </div>
+
+  <div class="section-title">Accent & Semantic</div>
+  <div class="row">
+    <div style="background:#2563eb; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.8)">accent</span>
+      <span style="font-size:9px;color:rgba(255,255,255,0.6)">#2563eb</span>
+    </div>
+    <div style="background:#dbeafe; border:1px solid #e2e8f0; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:#2563eb">accent-sub</span>
+      <span style="font-size:9px;color:#3b82f6">#dbeafe</span>
+    </div>
+    <div style="background:#dc2626; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.8)">danger</span>
+      <span style="font-size:9px;color:rgba(255,255,255,0.6)">#dc2626</span>
+    </div>
+    <div style="background:#16a34a; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.8)">success</span>
+      <span style="font-size:9px;color:rgba(255,255,255,0.6)">#16a34a</span>
+    </div>
+    <div style="background:#d97706; width:80px; border-radius:6px; height:44px; display:flex; flex-direction:column; justify-content:flex-end; padding:4px 7px;">
+      <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.8)">warning</span>
+      <span style="font-size:9px;color:rgba(255,255,255,0.6)">#d97706</span>
+    </div>
+  </div>
+</body>
+</html>

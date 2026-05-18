@@ -67,6 +67,26 @@ export function isTextType(sqlType: string): boolean {
   return u.includes('VARCHAR') || u === 'TEXT' || u === 'STRING';
 }
 
+/**
+ * i18n key for an operator's user-visible label. The static `.label` on the
+ * arrays above is kept as a non-translated fallback; UI callers should prefer
+ * `t(opLabelKey(op))` so a TR build doesn't show "between" / "is empty".
+ */
+export function opLabelKey(op: FilterOperator): string {
+  switch (op) {
+    case 'is_null':
+      return 'filters.op.isNull';
+    case 'is_not_null':
+      return 'filters.op.isNotNull';
+    case 'not_in':
+      return 'filters.op.notIn';
+    case 'not_contains':
+      return 'filters.op.notContains';
+    default:
+      return `filters.op.${op}`;
+  }
+}
+
 /** Return the operator list appropriate for a SQL type. */
 export function opsForType(
   sqlType: string,

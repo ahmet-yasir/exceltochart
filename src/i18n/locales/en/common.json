@@ -2,6 +2,9 @@
   "app": {
     "title": "exceltocharts"
   },
+  "dashboardName": {
+    "label": "Dashboard name"
+  },
   "sidebar": {
     "open": "Open panel",
     "close": "Close panel",
@@ -11,8 +14,17 @@
       "filterSettings": "Filter settings",
       "dataSettings": "Data settings",
       "dashboard": "Dashboard",
-      "appearance": "Appearance",
-      "storage": "Storage"
+      "preferences": "Preferences"
+    },
+    "button": {
+      "managePinnedFilters": "Manage filter columns",
+      "columnSettings": "Column settings",
+      "valueGroupings": "Value grouping",
+      "columnMatchCheck": "Check column mappings",
+      "columnMatchCheckEnabled": "Check column mappings against the last imported config",
+      "columnMatchCheckDisabled": "No config has been imported yet",
+      "exportJson": "Export dashboard (.json)",
+      "importJson": "Import dashboard (.json)"
     }
   },
   "upload": {
@@ -20,22 +32,329 @@
     "loading": "Loading…",
     "blockedTooltip": "Storage is full",
     "blockedError": "Browser storage is full. Free space using \"Clear all data\" in the sidebar.",
-    "loadingFile": "Loading {{fileName}}…"
+    "loadingFile": "Loading {{fileName}}…",
+    "unsupportedFile": "Unsupported file: {{fileName}}. CSV / XLSX required.",
+    "dropZone": {
+      "aria": "Drag a file or click to select",
+      "primary": "Drag a file here to get started",
+      "secondary": "or click to select — CSV / XLSX supported"
+    }
   },
   "widgetActions": {
     "addWidget": "Add widget",
     "settings": "Settings",
     "remove": "Remove",
+    "reload": "Reload",
     "dragHandle": "Drag to reorder"
+  },
+  "dataTable": {
+    "periodColumn": "Period",
+    "noRows": "No rows",
+    "allColumnsHidden": "All columns are hidden.",
+    "showAll": "Show all",
+    "hideAll": "Hide all",
+    "paginationAria": "Pagination",
+    "firstPage": "First page",
+    "prevPage": "Previous page",
+    "prevPageLabel": "‹ Previous",
+    "nextPage": "Next page",
+    "nextPageLabel": "Next ›",
+    "lastPage": "Last page",
+    "columnVisibility": "Column visibility",
+    "previewTitle": "Data Preview"
+  },
+  "export": {
+    "excel": {
+      "label": "Export to Excel (.xlsx)",
+      "busy": "Exporting…",
+      "compactLabel": "Excel",
+      "compactTooltip": "Export filtered data to Excel",
+      "tooManyRows": "Too many rows ({{rows}}). Excel limit: {{limit}}. Narrow your filters.",
+      "confirmLarge": "This file has {{rows}} rows. The browser may freeze briefly during export. Continue?",
+      "failed": "Excel export failed: {{message}}",
+      "sheetData": "Data",
+      "sheetChartData": "Chart Data",
+      "sheetCharts": "Charts",
+      "noChartWidgets": "No chart widgets found on the dashboard.",
+      "periodCol": "Period",
+      "noChartImages": "No charts ready. Add a widget to the dashboard first."
+    },
+    "pdf": {
+      "label": "Export to PDF (.pdf)",
+      "busy": "Generating PDF…",
+      "noCharts": "No charts to export. Add a widget first.",
+      "notReady": "No chart is ready yet.",
+      "failed": "PDF generation failed: {{message}}",
+      "cover": {
+        "title": "Dashboard report",
+        "source": "Data source: {{name}}",
+        "summary": "{{rows}} rows • {{charts}} charts",
+        "generated": "Generated: {{datetime}}",
+        "filtersHeader": "Active filters",
+        "noFilters": "— no filters —"
+      }
+    },
+    "png": {
+      "notReady": "Chart is not ready yet.",
+      "ariaDownload": "Download {{title}} chart as PNG",
+      "tooltip": "Download as PNG"
+    },
+    "unknownError": "Unknown error."
   },
   "common": {
     "apply": "Apply",
+    "applying": "Applying…",
     "cancel": "Cancel",
     "close": "Close",
     "save": "Save",
     "delete": "Delete",
+    "add": "Add",
     "retry": "Retry",
+    "loading": "Loading…",
+    "searchColumn": "Search column…",
+    "noMatch": "No match.",
+    "noData": "No data.",
     "skipToContent": "Skip to content"
+  },
+  "columnSettings": {
+    "title": "Column settings",
+    "typeAria": "{{column}} type",
+    "dateFormatAria": "{{column}} date format",
+    "types": {
+      "auto": "Auto",
+      "text": "Text",
+      "numeric": "Numeric",
+      "date": "Date"
+    }
+  },
+  "pinnedFilters": {
+    "manage": {
+      "title": "Manage filter columns",
+      "sortingHeader": "Ordering",
+      "availableHeader": "Available columns",
+      "moveUpAria": "Move {{name}} up",
+      "moveDownAria": "Move {{name}} down",
+      "removeAria": "Remove {{name}}"
+    }
+  },
+  "importReview": {
+    "title": "Column mapping",
+    "summary": {
+      "source": "Config file: {{n}} columns.",
+      "target": "Current dataset: {{n}} columns.",
+      "autoMatched": "Auto-matched: {{n}}.",
+      "missing": "Missing: {{n}}."
+    },
+    "failed": "Import failed: {{message}}",
+    "noSuggestion": "No suggested match",
+    "skip": "Skip",
+    "exactMatchSuffix": "exact match"
+  },
+  "valueGroupings": {
+    "title": "Value grouping",
+    "searchColumn": "Search column…",
+    "noColumnMatch": "No matches.",
+    "selectColumn": "Select a column.",
+    "modeRange": "range",
+    "modeMap": "map",
+    "removeGrouping": "Remove grouping",
+    "applying": "Applying…",
+    "map": {
+      "existingValues": "Existing values",
+      "selectAllVisible": "Select all",
+      "clearSelection": "Clear ({{n}})",
+      "searchValue": "Search value…",
+      "loading": "Loading…",
+      "noValues": "No values.",
+      "newLabelPlaceholder": "New label",
+      "groupSelected": "Group selected",
+      "groups": "Groups ({{n}})",
+      "noGroupsYet": "No groups yet. Pick values on the left and label them.",
+      "deleteGroup": "Delete group",
+      "removeMember": "Remove {{value}} from group"
+    },
+    "bin": {
+      "rangeStart": "Min",
+      "rangeEnd": "Max",
+      "label": "Label",
+      "removeAria": "Remove range",
+      "boundsNote": "Range bounds are [min, max) (min inclusive, max exclusive). Leave min or max blank for an open end.",
+      "fallbackLabel": "Out-of-range label:",
+      "fallbackPlaceholder": "Other"
+    }
+  },
+  "widgetSettings": {
+    "title": "Widget settings",
+    "titleField": "Title",
+    "limit": "Row limit",
+    "unlimited": "Unlimited",
+    "chartOptions": "Chart options",
+    "showXAxis": "X axis labels",
+    "showYAxis": "Y axis labels",
+    "showLegend": "Legend",
+    "colorPalette": "Color palette",
+    "axisTitleFontSize": "Axis title font size (px)",
+    "axisTitleFontSizeHint": "Applies only to the X and Y axis titles",
+    "dateBucket": "Time bucket",
+    "dateBucketHint": "Date column grouping (default: month)",
+    "xAxisRotation": "X axis label rotation (°)",
+    "xAxisRotationHint": "0 = auto",
+    "xAxisTitle": "X axis title",
+    "yAxisTitle": "Y axis title",
+    "xAxisTitlePlaceholder": "e.g. {{example}}",
+    "yAxisTitlePlaceholder": "e.g. {{example}}",
+    "categoryPlaceholder": "category",
+    "smooth": "Smooth line",
+    "showBarLabels": "Bar value labels",
+    "pieLabelFormat": "Label format",
+    "pieLabelPosition": "Label position",
+    "donut": "Donut (inner hole)",
+    "pieShowTotal": "Show total in top-left",
+    "pieTotalLabel": "Total",
+    "pieTotalAria": "Total value",
+    "seriesLabels": "Series labels",
+    "customLabelPlaceholder": "Custom label (auto if empty)",
+    "note": "Note",
+    "notePlaceholder": "Add a note below the chart",
+    "showSql": "Show SQL",
+    "copy": "Copy",
+    "palette": {
+      "default": "Default",
+      "vibrant": "Vibrant",
+      "pastel": "Pastel",
+      "cool": "Cool",
+      "warm": "Warm",
+      "mono": "Mono"
+    },
+    "dateBucketOptions": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
+    "pieLabelFormatOptions": {
+      "both": "Name + Value + Percent",
+      "name-value": "Name + Value",
+      "name-percent": "Name + Percent",
+      "percent-value": "Percent + Value",
+      "percent": "Percent only",
+      "value": "Value only",
+      "name": "Name only"
+    },
+    "pieLabelPositionOptions": {
+      "outside": "Outside",
+      "inside": "Inside"
+    }
+  },
+  "filters": {
+    "clearAll": "Clear all",
+    "chip": {
+      "removeAria": "Remove filter: {{column}}",
+      "countIn": "{{column}}: {{count}}",
+      "between": "{{lo}} – {{hi}}",
+      "contains": "contains \"{{value}}\"",
+      "notContains": "doesn't contain \"{{value}}\"",
+      "notIn": "not in [{{values}}]"
+    },
+    "op": {
+      "eq": "=",
+      "neq": "≠",
+      "gt": ">",
+      "gte": "≥",
+      "lt": "<",
+      "lte": "≤",
+      "between": "between",
+      "contains": "contains",
+      "notContains": "doesn't contain",
+      "isNull": "is empty",
+      "isNotNull": "is not empty",
+      "after": "after",
+      "before": "before",
+      "onOrAfter": "on or after",
+      "onOrBefore": "on or before"
+    },
+    "pinned": {
+      "noFiltersHint": "No pinned filters. Use \"Filter settings → Manage columns\" in the left panel to start.",
+      "applyTitle": "Apply",
+      "applyDirtyTitle": "Apply ({{n}})",
+      "resetTitle": "Reset",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "dateFromAria": "{{column}} from",
+      "dateToAria": "{{column}} to",
+      "dateResetAria": "Reset {{column}} date",
+      "operator": "Operator",
+      "operatorAria": "{{column}} operator",
+      "minValue": "Min value",
+      "maxValue": "Max value",
+      "value": "Value",
+      "minPlaceholder": "Min",
+      "maxPlaceholder": "Max",
+      "valuePlaceholder": "Value",
+      "valueAria": "{{column}} value",
+      "upperValueAria": "{{column}} upper value",
+      "numericResetAria": "Reset {{column}}",
+      "selection": "Selection",
+      "all": "All",
+      "selectedCount": "{{n}} selected",
+      "clearSelectionAria": "Clear {{column}} selection",
+      "popoverSearch": "Search…",
+      "popoverSelectAll": "Select all",
+      "popoverClear": "Clear",
+      "loading": "Loading…",
+      "noMatch": "No match.",
+      "moreResults": "… more available. Narrow the search."
+    }
+  },
+  "queryBuilder": {
+    "title": "Add widget",
+    "kindLabel": "Widget kind",
+    "kind": {
+      "kpi": "KPI",
+      "bar": "Bar",
+      "line": "Line",
+      "pie": "Pie",
+      "compareTable": "Comparison Table"
+    },
+    "rowCountKpi": {
+      "title": "Row-count KPI",
+      "hint": "(total rows in the file)",
+      "defaultTitle": "Total Row Count"
+    },
+    "groupBy": "Group by",
+    "metricColumn": "Metric column",
+    "aggregation": "Aggregation",
+    "aggregations": {
+      "sum": "Sum",
+      "avg": "Average",
+      "min": "Min",
+      "max": "Max",
+      "median": "Median",
+      "count": "Count",
+      "count_distinct": "Unique count"
+    },
+    "defaultTitle": {
+      "simple": "{{agg}} of {{col}}",
+      "grouped": "{{agg}} of {{col}} by {{group}}"
+    },
+    "seriesDefault": "{{agg}} {{col}}",
+    "limit": "Row limit",
+    "unlimited": "Unlimited",
+    "titleField": "Title",
+    "extraMetrics": {
+      "title": "Extra metrics",
+      "addButton": "+ Metric",
+      "removeAria": "Remove metric",
+      "hint": "Add metrics to render multiple series."
+    },
+    "breakdown": {
+      "title": "Series breakdown",
+      "hint": "Each distinct value in the selected column becomes its own coloured series.",
+      "enable": "Add series breakdown",
+      "disable": "Remove",
+      "column": "Breakdown column",
+      "limit": "Series limit",
+      "conflictWithExtra": "Unavailable while extra metrics are active."
+    }
   },
   "errors": {
     "widgetFailed": "This widget failed to load.",
@@ -55,6 +374,33 @@
     "tr": "Türkçe",
     "en": "English"
   },
+  "theme": {
+    "ariaPattern": "Theme: {{label}}",
+    "fallbackLabel": "Light",
+    "options": {
+      "light": "Light",
+      "dark": "Dark",
+      "minimal": "Minimal",
+      "colorful": "Colorful"
+    }
+  },
+  "privacy": {
+    "indicatorLabel": "Offline Mode",
+    "indicatorAria": "Privacy mode: Offline. Click for details.",
+    "closeAria": "Close privacy modal",
+    "title": "Your Data Stays Here",
+    "section": {
+      "zeroServerHeading": "Zero-server architecture.",
+      "zeroServerBody": "This application runs entirely in your browser. There is no backend, no cloud service, and no data transmission of any kind.",
+      "sovereigntyHeading": "Complete data sovereignty.",
+      "sovereigntyBody": "All parsing, filtering, and aggregation happens locally using DuckDB-WASM. Your files never leave your machine.",
+      "telemetryHeading": "No telemetry.",
+      "telemetryBody": "No analytics, no tracking pixels, no error reporting services. The network panel stays empty during normal use.",
+      "persistenceHeading": "Local persistence only.",
+      "persistenceBody": "Dashboard layouts and preferences are stored in your browser's IndexedDB. Nothing is sent externally."
+    },
+    "gotIt": "Got it"
+  },
   "compare": {
     "pieUnsupported": "Pie charts are not supported in compare mode — switch chart kind (bar / line).",
     "noDataA": "No data found for {{label}} in this range.",
@@ -62,6 +408,10 @@
     "noDataBoth": "No data found in either selected period.",
     "disabledInCompare": "Not available in compare mode — switch to normal mode.",
     "disabledInNormal": "Only available in compare mode.",
+    "kpi": {
+      "currentPeriod": "Current period",
+      "change": "Change"
+    },
     "table": {
       "kindLabel": "Comparison Table",
       "winnersHeader": "Risers (Top {{n}})",

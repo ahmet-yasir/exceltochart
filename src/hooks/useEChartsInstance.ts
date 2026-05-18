@@ -7,6 +7,7 @@ import {
   TooltipComponent,
   LegendComponent,
   TitleComponent,
+  GraphicComponent,
 } from 'echarts/components';
 import { LegacyGridContainLabel } from 'echarts/features';
 import { useUiStore } from '@/store/ui-store';
@@ -18,6 +19,9 @@ import { CHART_PALETTES } from '@/themes/theme-config';
 // on every setOption call when the feature isn't registered, which
 // floods the DevTools console and eventually freezes the page when the
 // console buffer grows under repeated chart re-renders.
+// GraphicComponent powers the in-canvas "Toplam: N" badge on pie charts;
+// without it ECharts silently drops the `graphic` option and the badge
+// never appears (live nor in PNG export).
 echarts.use([
   CanvasRenderer,
   BarChart,
@@ -27,6 +31,7 @@ echarts.use([
   TooltipComponent,
   LegendComponent,
   TitleComponent,
+  GraphicComponent,
   LegacyGridContainLabel,
 ]);
 

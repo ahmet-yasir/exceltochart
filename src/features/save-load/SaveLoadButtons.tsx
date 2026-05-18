@@ -1,10 +1,13 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useTranslation } from 'react-i18next';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { sanitizeFileName } from '@/lib/sanitize-filename';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { useImportConfigStore } from '@/store/import-config-store';
 import { useModeStore } from '@/store/mode-store';
 import { useCompareConfigStore } from '@/store/compare-config-store';
+import { useUiStore } from '@/store/ui-store';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { configDb } from '@/persistence/config-db';
 import { getQueryWorker } from '@/engine/worker-client';
@@ -17,6 +20,7 @@ import { ImportReviewModal } from './ImportReviewModal';
  * import a JSON file into the current dataset (via review modal).
  */
 export function SaveLoadButtons(): JSX.Element | null {
+  const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
@@ -26,6 +30,9 @@ export function SaveLoadButtons(): JSX.Element | null {
   const loadPinned = usePinnedFiltersStore((s) => s.loadForDataset);
   const loadCompareConfig = useCompareConfigStore((s) => s.loadForDataset);
   const mode = useModeStore((s) => s.mode);
+
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
+  const importModalOpen = useUiStore((s) => s.activeModal === 'import-review');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState<DashboardConfig | null>(null);
@@ -44,10 +51,11 @@ export function SaveLoadButtons(): JSX.Element | null {
         valueGroupings: entry.valueGroupings ?? {},
       });
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      downloadJson(`dashboard-${stamp}.json`, json);
+      const base = sanitizeFileName(effectiveDashboardName(entry)) || 'dashboard';
+      downloadJson(`${base}-${stamp}.json`, json);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
-      setError(`Dışa aktarma başarısız: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
+      setError(`${t('export.failed', { message: msg })}`);
     }
   }
 
@@ -63,10 +71,11 @@ export function SaveLoadButtons(): JSX.Element | null {
       const text = await file.text();
       const config = parseConfig(text);
       setImporting(config);
+      setActiveModal('import-review');
       // Store configuration so 'Eşleşmeleri kontrol et' can reopen later.
       useImportConfigStore.getState().setLastConfig(config);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
       setError(msg);
     }
   }
@@ -120,7 +129,7 @@ export function SaveLoadButtons(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        Panoyu dışa aktar (.json)
+        {t('sidebar.button.exportJson')}
       </button>
       <button
         type="button"
@@ -131,7 +140,7 @@ export function SaveLoadButtons(): JSX.Element | null {
           border: '1px dashed var(--color-accent)',
         }}
       >
-        Panoyu içe aktar (.json)
+        {t('sidebar.button.importJson')}
       </button>
       <input
         ref={fileInputRef}
@@ -150,10 +159,13 @@ export function SaveLoadButtons(): JSX.Element | null {
         </span>
       )}
 
-      {importing && (
+      {importing && importModalOpen && (
         <ImportReviewModal
           open
-          onClose={() => setImporting(null)}
+          onClose={() => {
+            setImporting(null);
+            setActiveModal(null);
+          }}
           config={importing}
           targetDatasetId={activeId}
           currentColumns={entry.columns}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type {
   ColumnDateFormat,
   ColumnMeta,
@@ -19,13 +20,8 @@ type Props = {
   onClose: () => void;
 };
 
-const TYPE_LABELS: Record<'auto' | ColumnOverrideType, string> = {
-  auto: 'Otomatik',
-  text: 'Metin',
-  numeric: 'Sayı',
-  date: 'Tarih',
-};
-
+// Date format strings are pattern templates — they look the same in TR/EN
+// (the letters are mnemonic, not locale-bound). Kept as a module constant.
 const DATE_FORMAT_LABELS: Record<ColumnDateFormat, string> = {
   iso: 'YYYY-MM-DD',
   tr_dot: 'GG.AA.YYYY',
@@ -44,6 +40,7 @@ export function ColumnSettingsModal({
   current,
   onClose,
 }: Props): JSX.Element {
+  const { t } = useTranslation();
   const trapRef = useFocusTrap();
   const applyOverrides = useDatasetStore((s) => s.applyOverrides);
   const setDatasetProfile = useDatasetStore((s) => s.setDatasetProfile);
@@ -141,12 +138,12 @@ export function ColumnSettingsModal({
             className="text-sm font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            Sütun ayarları
+            {t('columnSettings.title')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t('common.close')}
             className="text-lg px-2 rounded hover:opacity-80"
             style={{ color: 'var(--color-muted)' }}
           >
@@ -158,7 +155,7 @@ export function ColumnSettingsModal({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Sütun ara…"
+          placeholder={t('common.searchColumn')}
           className="text-xs p-1.5 rounded"
           style={{ border: '1px solid var(--color-border)' }}
           autoFocus
@@ -173,7 +170,7 @@ export function ColumnSettingsModal({
               className="text-xs p-2"
               style={{ color: 'var(--color-muted)' }}
             >
-              Eşleşme yok.
+              {t('common.noMatch')}
             </div>
           )}
           {filtered.map((c) => {
@@ -205,11 +202,11 @@ export function ColumnSettingsModal({
                   }
                   className="text-xs p-1 rounded"
                   style={{ border: '1px solid var(--color-border)' }}
-                  aria-label={`${c.name} tip`}
+                  aria-label={t('columnSettings.typeAria', { column: c.name })}
                 >
                   {(['auto', 'text', 'numeric', 'date'] as const).map((k) => (
                     <option key={k} value={k}>
-                      {TYPE_LABELS[k]}
+                      {t(`columnSettings.types.${k}`)}
                     </option>
                   ))}
                 </select>
@@ -241,7 +238,7 @@ export function ColumnSettingsModal({
                     }
                     className="text-xs p-1 rounded"
                     style={{ border: '1px solid var(--color-border)' }}
-                    aria-label={`${c.name} tarih formatı`}
+                    aria-label={t('columnSettings.dateFormatAria', { column: c.name })}
                   >
                     {(
                       Object.keys(DATE_FORMAT_LABELS) as ColumnDateFormat[]
@@ -278,7 +275,7 @@ export function ColumnSettingsModal({
             className="text-xs px-3 py-1 rounded disabled:opacity-60"
             style={{ color: 'var(--color-muted)' }}
           >
-            Vazgeç
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -289,7 +286,7 @@ export function ColumnSettingsModal({
             className="text-xs px-3 py-1 rounded text-white disabled:opacity-60"
             style={{ background: 'var(--color-accent)' }}
           >
-            {busy ? 'Uygulanıyor…' : 'Uygula'}
+            {busy ? t('common.applying') : t('common.apply')}
           </button>
         </div>
       </div>

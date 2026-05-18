@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
@@ -7,10 +7,18 @@ import {
   pivotCompareRows,
   type CompareDeltaRow,
 } from '@/features/compare/pivot';
+import {
+  useCompareTableRegistration,
+  type CompareTableSnapshot,
+} from '@/features/export/compare-table-registry';
+import { useWidgetRuntimeStore } from '@/store/widget-runtime-store';
 import { formatAxisLabel } from './chart-axis-config';
 import { WidgetContainer } from './WidgetContainer';
+import { ReloadButton } from './ReloadButton';
 
 type CompareTableWidgetProps = {
+  /** Widget id, used by the compare-table registry for whole-dashboard PDF export. */
+  widgetId: string;
   title: string;
   spec: QuerySpec;
   /** Top-N count per side. Defaults to 10. */
@@ -36,6 +44,7 @@ type CompareTableWidgetProps = {
  * config was cleared after the widget was added).
  */
 export function CompareTableWidget({
+  widgetId,
   title,
   spec,
   limit = 10,
@@ -44,7 +53,7 @@ export function CompareTableWidget({
   note,
 }: CompareTableWidgetProps): JSX.Element {
   const { t } = useTranslation();
-  const { data, isLoading, error } = useQueryResult(spec);
+  const { data, isLoading, error, reload } = useQueryResult(spec);
   const groupBy = spec.groupBy[0] ?? '';
   const metricAlias = spec.metrics[0]?.alias ?? 'metric';
 
@@ -64,6 +73,36 @@ export function CompareTableWidget({
   const labelA = data?.compareMeta?.labelA ?? '';
   const labelB = data?.compareMeta?.labelB ?? '';
 
+  // Park the latest snapshot in a ref so the registry's getSnapshot
+  // closure stays referentially stable — re-registering on every delta
+  // update would cause the PDF button's listCompareTables() snapshot to
+  // flicker mid-export.
+  const snapshotRef = useRef<CompareTableSnapshot | null>(null);
+  snapshotRef.current = data?.compareMeta
+    ? { winners, losers, labelA, labelB, limit }
+    : null;
+  const getSnapshot = useCallback(() => snapshotRef.current, []);
+  useCompareTableRegistration(widgetId, title, getSnapshot);
+
+  // Publish the actual rendered row count to the runtime store so the
+  // dashboard grid can size the cell to fit the data instead of the
+  // user's Top-N cap (item: tablonun veri sayısına göre minimum
+  // yükseklikte olması). Cleared on unmount so a stale row count from
+  // a previous mode doesn't keep an empty grid cell tall.
+  const setCompareTableRows = useWidgetRuntimeStore(
+    (s) => s.setCompareTableRows,
+  );
+  const clearCompareTableRows = useWidgetRuntimeStore(
+    (s) => s.clearCompareTableRows,
+  );
+  const renderedRows = Math.max(winners.length, losers.length);
+  useEffect(() => {
+    setCompareTableRows(widgetId, renderedRows);
+  }, [widgetId, renderedRows, setCompareTableRows]);
+  useEffect(() => {
+    return () => clearCompareTableRows(widgetId);
+  }, [widgetId, clearCompareTableRows]);
+
   return (
     <WidgetContainer
       title={title}
@@ -72,6 +111,7 @@ export function CompareTableWidget({
       onRemove={onRemove}
       onSettings={onSettings}
       note={note}
+      titleBarExtra={<ReloadButton onReload={reload} disabled={isLoading} />}
     >
       {!data?.compareMeta ? (
         <div

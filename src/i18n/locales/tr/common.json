@@ -2,6 +2,9 @@
   "app": {
     "title": "exceltocharts"
   },
+  "dashboardName": {
+    "label": "Pano adı"
+  },
   "sidebar": {
     "open": "Paneli aç",
     "close": "Paneli kapat",
@@ -11,8 +14,17 @@
       "filterSettings": "Filtre ayarları",
       "dataSettings": "Veri ayarları",
       "dashboard": "Pano",
-      "appearance": "Görünüm",
-      "storage": "Depolama"
+      "preferences": "Tercihler"
+    },
+    "button": {
+      "managePinnedFilters": "Sütunları Yönet",
+      "columnSettings": "Sütun ayarları",
+      "valueGroupings": "Değer gruplama",
+      "columnMatchCheck": "Eşleşmeleri kontrol et",
+      "columnMatchCheckEnabled": "Son içe aktarılan config ile sütun eşleşmelerini kontrol et",
+      "columnMatchCheckDisabled": "Henüz bir config içe aktarılmadı",
+      "exportJson": "Panoyu dışa aktar (.json)",
+      "importJson": "Panoyu içe aktar (.json)"
     }
   },
   "upload": {
@@ -20,22 +32,329 @@
     "loading": "Yükleniyor…",
     "blockedTooltip": "Depolama alanı dolu",
     "blockedError": "Tarayıcı depolama alanı dolu. Sol panelden \"Tüm verileri temizle\" ile alan açın.",
-    "loadingFile": "{{fileName}} yükleniyor…"
+    "loadingFile": "{{fileName}} yükleniyor…",
+    "unsupportedFile": "Desteklenmeyen dosya: {{fileName}}. CSV / XLSX gerekli.",
+    "dropZone": {
+      "aria": "Dosya sürükle veya tıklayarak seç",
+      "primary": "Başlamak için dosyayı buraya sürükleyin",
+      "secondary": "veya tıklayarak seçin — CSV / XLSX desteklenir"
+    }
   },
   "widgetActions": {
     "addWidget": "Widget Ekle",
     "settings": "Ayarlar",
     "remove": "Kaldır",
+    "reload": "Yeniden yükle",
     "dragHandle": "Sıralamak için sürükle"
+  },
+  "dataTable": {
+    "periodColumn": "Dönem",
+    "noRows": "Satır yok",
+    "allColumnsHidden": "Tüm sütunlar gizli.",
+    "showAll": "Tümünü göster",
+    "hideAll": "Tümünü gizle",
+    "paginationAria": "Sayfalama",
+    "firstPage": "İlk sayfa",
+    "prevPage": "Önceki sayfa",
+    "prevPageLabel": "‹ Önceki",
+    "nextPage": "Sonraki sayfa",
+    "nextPageLabel": "Sonraki ›",
+    "lastPage": "Son sayfa",
+    "columnVisibility": "Sütun görünürlüğü",
+    "previewTitle": "Veri Önizleme"
+  },
+  "export": {
+    "excel": {
+      "label": "Excel'e aktar (.xlsx)",
+      "busy": "Aktarılıyor…",
+      "compactLabel": "Excel",
+      "compactTooltip": "Filtrelenmiş veriyi Excel'e aktar",
+      "tooManyRows": "Çok fazla satır ({{rows}}). Excel sınırı: {{limit}}. Filtreleri daraltın.",
+      "confirmLarge": "Bu dosyada {{rows}} satır var. Excel'e aktarma sırasında tarayıcı kısa süreliğine donabilir. Devam edilsin mi?",
+      "failed": "Excel'e aktarma başarısız: {{message}}",
+      "sheetData": "Veri",
+      "sheetChartData": "Grafik Verisi",
+      "sheetCharts": "Grafikler",
+      "noChartWidgets": "Panoda grafik widgetı bulunmadı.",
+      "periodCol": "Dönem",
+      "noChartImages": "Hazır grafik bulunmadı. Önce panoda widget ekleyin."
+    },
+    "pdf": {
+      "label": "PDF'e aktar (.pdf)",
+      "busy": "PDF oluşturuluyor…",
+      "noCharts": "Dışa aktarılacak grafik yok. Önce widget ekleyin.",
+      "notReady": "Hiçbir grafik henüz hazır değil.",
+      "failed": "PDF oluşturma başarısız: {{message}}",
+      "cover": {
+        "title": "Pano raporu",
+        "source": "Veri kaynağı: {{name}}",
+        "summary": "{{rows}} satır • {{charts}} grafik",
+        "generated": "Oluşturulma: {{datetime}}",
+        "filtersHeader": "Aktif filtreler",
+        "noFilters": "— filtre yok —"
+      }
+    },
+    "png": {
+      "notReady": "Grafik henüz hazır değil.",
+      "ariaDownload": "{{title}} grafiğini PNG olarak indir",
+      "tooltip": "PNG olarak indir"
+    },
+    "unknownError": "Bilinmeyen hata."
   },
   "common": {
     "apply": "Uygula",
+    "applying": "Uygulanıyor…",
     "cancel": "İptal",
     "close": "Kapat",
     "save": "Kaydet",
     "delete": "Sil",
+    "add": "Ekle",
     "retry": "Yeniden dene",
+    "loading": "Yükleniyor…",
+    "searchColumn": "Sütun ara…",
+    "noMatch": "Eşleşme yok.",
+    "noData": "Veri yok.",
     "skipToContent": "İçeriğe atla"
+  },
+  "columnSettings": {
+    "title": "Sütun ayarları",
+    "typeAria": "{{column}} tip",
+    "dateFormatAria": "{{column}} tarih formatı",
+    "types": {
+      "auto": "Otomatik",
+      "text": "Metin",
+      "numeric": "Sayı",
+      "date": "Tarih"
+    }
+  },
+  "pinnedFilters": {
+    "manage": {
+      "title": "Filtre sütunlarını yönet",
+      "sortingHeader": "Sıralama",
+      "availableHeader": "Mevcut sütunlar",
+      "moveUpAria": "{{name}} yukarı",
+      "moveDownAria": "{{name}} aşağı",
+      "removeAria": "{{name}} kaldır"
+    }
+  },
+  "importReview": {
+    "title": "Sütun eşleştirme",
+    "summary": {
+      "source": "Config dosyası: {{n}} kolon.",
+      "target": "Mevcut veri kümesi: {{n}} kolon.",
+      "autoMatched": "Otomatik eşleşen: {{n}}.",
+      "missing": "Eşleşmeyen: {{n}}."
+    },
+    "failed": "İçe aktarma başarısız: {{message}}",
+    "noSuggestion": "Önerilen eşleşme yok",
+    "skip": "Atla",
+    "exactMatchSuffix": "birebir eşleşme"
+  },
+  "valueGroupings": {
+    "title": "Değer gruplama",
+    "searchColumn": "Sütun ara…",
+    "noColumnMatch": "Eşleşme yok.",
+    "selectColumn": "Bir sütun seçin.",
+    "modeRange": "aralık",
+    "modeMap": "eşleme",
+    "removeGrouping": "Gruplamayı sil",
+    "applying": "Uygulanıyor…",
+    "map": {
+      "existingValues": "Mevcut değerler",
+      "selectAllVisible": "Tümünü seç",
+      "clearSelection": "Temizle ({{n}})",
+      "searchValue": "Değer ara…",
+      "loading": "Yükleniyor…",
+      "noValues": "Değer yok.",
+      "newLabelPlaceholder": "Yeni etiket",
+      "groupSelected": "Seçilenleri grupla",
+      "groups": "Gruplar ({{n}})",
+      "noGroupsYet": "Henüz grup yok. Soldan değer seçip etiket ver.",
+      "deleteGroup": "Grubu sil",
+      "removeMember": "{{value}} değerini gruptan çıkar"
+    },
+    "bin": {
+      "rangeStart": "Min",
+      "rangeEnd": "Max",
+      "label": "Etiket",
+      "removeAria": "Aralığı sil",
+      "boundsNote": "Aralık sınırları [min, max) şeklindedir (min dahil, max dışında). Min veya max boş bırakılırsa açık uçludur.",
+      "fallbackLabel": "Aralık dışı etiketi:",
+      "fallbackPlaceholder": "Diğer"
+    }
+  },
+  "widgetSettings": {
+    "title": "Widget Ayarları",
+    "titleField": "Başlık",
+    "limit": "Satır limiti",
+    "unlimited": "Limitsiz",
+    "chartOptions": "Grafik Seçenekleri",
+    "showXAxis": "X ekseni etiketleri",
+    "showYAxis": "Y ekseni etiketleri",
+    "showLegend": "Açıklama (legend)",
+    "colorPalette": "Renk paleti",
+    "axisTitleFontSize": "Eksen başlığı yazı boyutu (px)",
+    "axisTitleFontSizeHint": "Sadece X ve Y eksen başlıklarına uygulanır",
+    "dateBucket": "Zaman sıklığı",
+    "dateBucketHint": "Tarih kolonu için gruplama (varsayılan: ay)",
+    "xAxisRotation": "X ekseni etiket açısı (°)",
+    "xAxisRotationHint": "0 = otomatik döndürme",
+    "xAxisTitle": "X ekseni başlığı",
+    "yAxisTitle": "Y ekseni başlığı",
+    "xAxisTitlePlaceholder": "örn. {{example}}",
+    "yAxisTitlePlaceholder": "örn. {{example}}",
+    "categoryPlaceholder": "kategori",
+    "smooth": "Yumuşak çizgi",
+    "showBarLabels": "Bar üstü değer etiketi",
+    "pieLabelFormat": "Etiket formatı",
+    "pieLabelPosition": "Etiket konumu",
+    "donut": "Donut (iç boşluk)",
+    "pieShowTotal": "Toplam veri sayısını göster (sol üst)",
+    "pieTotalLabel": "Toplam",
+    "pieTotalAria": "Toplam değer",
+    "seriesLabels": "Seri Etiketleri",
+    "customLabelPlaceholder": "Özel etiket (boş bırakılırsa otomatik)",
+    "note": "Not",
+    "notePlaceholder": "Grafik altına not ekleyin",
+    "showSql": "SQL göster",
+    "copy": "Kopyala",
+    "palette": {
+      "default": "Varsayılan",
+      "vibrant": "Canlı",
+      "pastel": "Pastel",
+      "cool": "Soğuk",
+      "warm": "Sıcak",
+      "mono": "Tek Renk"
+    },
+    "dateBucketOptions": {
+      "day": "Gün",
+      "month": "Ay",
+      "year": "Yıl"
+    },
+    "pieLabelFormatOptions": {
+      "both": "İsim + Değer + Yüzde",
+      "name-value": "İsim + Değer",
+      "name-percent": "İsim + Yüzde",
+      "percent-value": "Yüzde + Değer",
+      "percent": "Sadece Yüzde",
+      "value": "Sadece Değer",
+      "name": "Sadece İsim"
+    },
+    "pieLabelPositionOptions": {
+      "outside": "Dışarıda",
+      "inside": "İçeride"
+    }
+  },
+  "filters": {
+    "clearAll": "Tümünü temizle",
+    "chip": {
+      "removeAria": "Filtreyi kaldır: {{column}}",
+      "countIn": "{{column}}: {{count}}",
+      "between": "{{lo}} – {{hi}}",
+      "contains": "içerir \"{{value}}\"",
+      "notContains": "içermez \"{{value}}\"",
+      "notIn": "şunlarda değil: [{{values}}]"
+    },
+    "op": {
+      "eq": "=",
+      "neq": "≠",
+      "gt": ">",
+      "gte": "≥",
+      "lt": "<",
+      "lte": "≤",
+      "between": "aralık",
+      "contains": "içerir",
+      "notContains": "içermez",
+      "isNull": "boş",
+      "isNotNull": "boş değil",
+      "after": "sonra",
+      "before": "önce",
+      "onOrAfter": "tarih ve sonrası",
+      "onOrBefore": "tarih ve öncesi"
+    },
+    "pinned": {
+      "noFiltersHint": "Kalıcı filtre yok. Sol panelden \"Filtre ayarları → Sütunları Yönet\" ile başlayın.",
+      "applyTitle": "Uygula",
+      "applyDirtyTitle": "Uygula ({{n}})",
+      "resetTitle": "Sıfırla",
+      "dateFrom": "Başlangıç Tarihi",
+      "dateTo": "Bitiş Tarihi",
+      "dateFromAria": "{{column}} başlangıç",
+      "dateToAria": "{{column}} bitiş",
+      "dateResetAria": "{{column}} tarihi sıfırla",
+      "operator": "Koşul",
+      "operatorAria": "{{column}} operatörü",
+      "minValue": "Min Değer",
+      "maxValue": "Max Değer",
+      "value": "Değer",
+      "minPlaceholder": "Min",
+      "maxPlaceholder": "Max",
+      "valuePlaceholder": "Değer",
+      "valueAria": "{{column}} değer",
+      "upperValueAria": "{{column}} üst değer",
+      "numericResetAria": "{{column}} sıfırla",
+      "selection": "Seçim",
+      "all": "Tümü",
+      "selectedCount": "{{n}} seçili",
+      "clearSelectionAria": "{{column}} seçimini temizle",
+      "popoverSearch": "Ara…",
+      "popoverSelectAll": "Tümünü seç",
+      "popoverClear": "Temizle",
+      "loading": "Yükleniyor…",
+      "noMatch": "Eşleşme yok.",
+      "moreResults": "… daha fazlası var. Aramayı daraltın."
+    }
+  },
+  "queryBuilder": {
+    "title": "Widget Ekle",
+    "kindLabel": "Widget türü",
+    "kind": {
+      "kpi": "KPI",
+      "bar": "Bar",
+      "line": "Çizgi",
+      "pie": "Pasta",
+      "compareTable": "Karşılaştırma Tablosu"
+    },
+    "rowCountKpi": {
+      "title": "Veri sayısı KPI'ı",
+      "hint": "(excel'deki toplam satır)",
+      "defaultTitle": "Toplam Satır Sayısı"
+    },
+    "groupBy": "Grupla",
+    "metricColumn": "Metrik sütun",
+    "aggregation": "Toplama işlemi",
+    "aggregations": {
+      "sum": "Toplam",
+      "avg": "Ortalama",
+      "min": "Min",
+      "max": "Maks",
+      "median": "Medyan",
+      "count": "Adet",
+      "count_distinct": "Tekil Adet"
+    },
+    "defaultTitle": {
+      "simple": "{{agg}} {{col}}",
+      "grouped": "{{agg}} {{col}} ({{group}})"
+    },
+    "seriesDefault": "{{agg}} {{col}}",
+    "limit": "Satır limiti",
+    "unlimited": "Limitsiz",
+    "titleField": "Başlık",
+    "extraMetrics": {
+      "title": "Ek metrikler",
+      "addButton": "+ Metrik",
+      "removeAria": "Metrik kaldır",
+      "hint": "Birden çok seri göstermek için metrik ekleyin."
+    },
+    "breakdown": {
+      "title": "Seri kırılımı",
+      "hint": "Seçilen sütundaki her değer ayrı bir renkli seri olur.",
+      "enable": "Seri kırılımı ekle",
+      "disable": "Kaldır",
+      "column": "Kırılım sütunu",
+      "limit": "Seri limiti",
+      "conflictWithExtra": "Ek metrikler aktifken kullanılamaz."
+    }
   },
   "errors": {
     "widgetFailed": "Bu widget yüklenemedi.",
@@ -55,6 +374,33 @@
     "tr": "Türkçe",
     "en": "English"
   },
+  "theme": {
+    "ariaPattern": "Tema: {{label}}",
+    "fallbackLabel": "Açık",
+    "options": {
+      "light": "Açık",
+      "dark": "Koyu",
+      "minimal": "Sade",
+      "colorful": "Renkli"
+    }
+  },
+  "privacy": {
+    "indicatorLabel": "Çevrimdışı Mod",
+    "indicatorAria": "Gizlilik modu: Çevrimdışı. Detay için tıklayın.",
+    "closeAria": "Gizlilik penceresini kapat",
+    "title": "Verileriniz Burada Kalır",
+    "section": {
+      "zeroServerHeading": "Sunucusuz mimari.",
+      "zeroServerBody": "Bu uygulama tamamen tarayıcınızda çalışır. Arka uç, bulut servisi veya herhangi bir veri aktarımı yoktur.",
+      "sovereigntyHeading": "Tam veri kontrolü.",
+      "sovereigntyBody": "Tüm ayrıştırma, filtreleme ve toplama işlemleri DuckDB-WASM ile yerel olarak yapılır. Dosyalarınız makinenizden çıkmaz.",
+      "telemetryHeading": "Telemetri yok.",
+      "telemetryBody": "Analitik, takip pikseli veya hata raporlama servisi yok. Olağan kullanımda ağ paneli boş kalır.",
+      "persistenceHeading": "Sadece yerel kalıcılık.",
+      "persistenceBody": "Pano düzenleri ve tercihler tarayıcınızın IndexedDB'sinde saklanır. Hiçbir şey dışarı gönderilmez."
+    },
+    "gotIt": "Anladım"
+  },
   "compare": {
     "pieUnsupported": "Pasta grafik karşılaştırma modunda desteklenmiyor — tür değiştirin (bar / çizgi).",
     "noDataA": "{{label}} için bu aralıkta veri bulunamadı.",
@@ -62,6 +408,10 @@
     "noDataBoth": "Seçilen iki dönemde de veri bulunamadı.",
     "disabledInCompare": "Karşılaştırma modunda kullanılamaz — normal moda geçin.",
     "disabledInNormal": "Yalnızca karşılaştırma modunda kullanılabilir.",
+    "kpi": {
+      "currentPeriod": "Mevcut dönem",
+      "change": "Değişim"
+    },
     "table": {
       "kindLabel": "Karşılaştırma Tablosu",
       "winnersHeader": "Artanlar (Top {{n}})",

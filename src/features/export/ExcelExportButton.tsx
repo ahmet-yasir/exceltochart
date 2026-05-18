@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDatasetStore } from '@/store/dataset-store';
+import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { sanitizeFileName } from '@/lib/sanitize-filename';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { useModeStore } from '@/store/mode-store';
 import { useCompareConfigStore } from '@/store/compare-config-store';
 import { getQueryWorker } from '@/engine/worker-client';
-import { buildSpec, AGGREGATION_LABELS } from '@/engine/widget-spec';
+import { buildSpec, aggregationLabelKey } from '@/engine/widget-spec';
 import { formatPeriod } from '@/features/compare/format-period';
 import { listCharts } from './chart-registry';
 import type {
+  Aggregation,
   ChartImage,
   ExportRequest,
   WidgetExportSpec,
@@ -36,7 +38,18 @@ type Variant = 'sidebar' | 'compact';
 
 const WARN_THRESHOLD = 500_000;
 const HARD_LIMIT = 1_000_000;
-const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
+/**
+ * Widget kinds that appear on sheet 2 ("Grafik Verisi"). Includes
+ * `compare-table` so its winners/losers rows ride along on the export
+ * even though the renderer treats them differently from a normal
+ * groupBy-by-metric block.
+ */
+const EXPORTABLE_KINDS = new Set<WidgetKind>([
+  'bar',
+  'line',
+  'pie',
+  'compare-table',
+]);
 
 export function ExcelExportButton({
   variant = 'sidebar',
@@ -73,18 +86,23 @@ export function ExcelExportButton({
       const { rowCount } = await api.getExportRowCount(baseReq);
 
       if (rowCount === 0) {
-        showError('Aktarılacak satır yok.');
+        showError(t('errors.noRowsToExport'));
         return;
       }
       if (rowCount > HARD_LIMIT) {
         showError(
-          `Çok fazla satır (${rowCount.toLocaleString()}). Excel sınırı: ${HARD_LIMIT.toLocaleString()}. Filtreleri daraltın.`,
+          t('export.excel.tooManyRows', {
+            rows: rowCount.toLocaleString(),
+            limit: HARD_LIMIT.toLocaleString(),
+          }),
         );
         return;
       }
       if (rowCount > WARN_THRESHOLD) {
         const ok = window.confirm(
-          `Bu dosyada ${rowCount.toLocaleString()} satır var. Excel'e aktarma sırasında tarayıcı kısa süreliğine donabilir. Devam edilsin mi?`,
+          t('export.excel.confirmLarge', {
+            rows: rowCount.toLocaleString(),
+          }),
         );
         if (!ok) return;
       }
@@ -104,13 +122,30 @@ export function ExcelExportButton({
         visibleColumns,
         widgets: widgetSpecs,
         chartImages,
+        i18n: {
+          sheetData: t('export.excel.sheetData'),
+          sheetChartData: t('export.excel.sheetChartData'),
+          sheetCharts: t('export.excel.sheetCharts'),
+          noChartWidgets: t('export.excel.noChartWidgets'),
+          periodCol: t('export.excel.periodCol'),
+          noChartImages: t('export.excel.noChartImages'),
+          compareTableWinnersHeader: t('compare.table.winnersHeader', {
+            n: '__N__',
+          }),
+          compareTableLosersHeader: t('compare.table.losersHeader', {
+            n: '__N__',
+          }),
+          compareTableCategoryCol: t('compare.table.categoryCol'),
+          compareTableDiffCol: t('compare.table.diffCol'),
+          compareTablePercentCol: t('compare.table.percentCol'),
+        },
       };
 
       const { buffer } = await api.exportFilteredRows(req);
-      triggerDownload(buffer, entry.fileName);
+      triggerDownload(buffer, effectiveDashboardName(entry));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
-      showError(`Excel'e aktarma başarısız: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
+      showError(t('export.excel.failed', { message: msg }));
     } finally {
       setBusy(false);
     }
@@ -136,9 +171,9 @@ export function ExcelExportButton({
           border: '1px solid var(--color-border)',
           background: 'var(--color-bg)',
         }}
-        title="Filtrelenmiş veriyi Excel'e aktar"
+        title={t('export.excel.compactTooltip')}
       >
-        {busy ? '…' : 'Excel'}
+        {busy ? '…' : t('export.excel.compactLabel')}
       </button>
     );
   }
@@ -155,7 +190,7 @@ export function ExcelExportButton({
           border: '1px dashed var(--color-accent)',
         }}
       >
-        {busy ? 'Aktarılıyor…' : "Excel'e aktar (.xlsx)"}
+        {busy ? t('export.excel.busy') : t('export.excel.label')}
       </button>
       {error && (
         <span
@@ -198,7 +233,7 @@ function buildWidgetExportSpecs(
 
   const out: WidgetExportSpec[] = [];
   for (const w of widgetsState.widgets) {
-    if (!CHART_KINDS.has(w.kind) || !w.groupBy) continue;
+    if (!EXPORTABLE_KINDS.has(w.kind) || !w.groupBy) continue;
     const groupByColumnSqlType = datasetEntry.columns.find(
       (c) => c.name === w.groupBy,
     )?.sqlType;
@@ -211,12 +246,15 @@ function buildWidgetExportSpecs(
     const item: WidgetExportSpec = {
       id: w.id,
       title: w.title,
-      kind: w.kind as 'bar' | 'line' | 'pie',
+      kind: w.kind as 'bar' | 'line' | 'pie' | 'compare-table',
       spec,
-      seriesNames: buildSeriesNames(w),
+      seriesNames: buildSeriesNames(w, t),
       groupByColumn: w.groupBy,
     };
     if (groupByColumnSqlType) item.groupByColumnSqlType = groupByColumnSqlType;
+    if (w.kind === 'compare-table') {
+      item.compareTableLimit = w.limit ?? 10;
+    }
     if (compareConfig) {
       item.compare = {
         config: {
@@ -234,12 +272,13 @@ function buildWidgetExportSpecs(
   return out;
 }
 
-function buildSeriesNames(w: WidgetConfig): Record<string, string> {
+function buildSeriesNames(w: WidgetConfig, t: TFunction): Record<string, string> {
   const labelOf = (m: {
-    aggregation: keyof typeof AGGREGATION_LABELS;
+    aggregation: Aggregation;
     column: string;
     label?: string;
-  }): string => m.label?.trim() || `${AGGREGATION_LABELS[m.aggregation]} ${m.column}`;
+  }): string =>
+    m.label?.trim() || `${t(aggregationLabelKey(m.aggregation))} ${m.column}`;
   const out: Record<string, string> = { metric: labelOf(w.metric) };
   w.extraMetrics?.forEach((em, i) => {
     out[`metric_${i + 1}`] = labelOf(em);
@@ -279,16 +318,16 @@ function readCssVar(name: string, fallback: string): string {
   return v.length > 0 ? v : fallback;
 }
 
-function triggerDownload(buffer: ArrayBuffer, sourceFileName: string): void {
+function triggerDownload(buffer: ArrayBuffer, dashboardName: string): void {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  const base = sourceFileName.replace(/\.[^.]+$/, '') || 'dashboard';
+  const base = sanitizeFileName(dashboardName) || 'dashboard';
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${base}-dashboard-${stamp}.xlsx`;
+  a.download = `${base}-${stamp}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

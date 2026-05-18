@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { ColumnMeta } from '@/types/dataset';
 import type { DashboardConfig } from '@/types/dashboard-config';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -48,6 +49,7 @@ export function ImportReviewModal({
   currentColumns,
   onImported,
 }: Props): JSX.Element | null {
+  const { t } = useTranslation();
   const trapRef = useFocusTrap(open);
   const plan = useMemo(
     () => planImport(config, currentColumns),
@@ -138,8 +140,8 @@ export function ImportReviewModal({
       onImported();
       onClose();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen hata.';
-      setError(`İçe aktarma başarısız: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('export.unknownError');
+      setError(t('importReview.failed', { message: msg }));
     } finally {
       setBusy(false);
     }
@@ -172,7 +174,7 @@ export function ImportReviewModal({
             className="text-base font-semibold"
             style={{ color: 'var(--color-fg)' }}
           >
-            Sütun eşleştirme
+            {t('importReview.title')}
           </h2>
           <button
             type="button"
@@ -186,18 +188,18 @@ export function ImportReviewModal({
 
         <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
           <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-            Config dosyası: <strong>{config.sourceColumns.length}</strong> kolon.
-            Mevcut veri kümesi: <strong>{currentColumns.length}</strong> kolon.
-            Otomatik eşleşen:{' '}
-            <strong style={{ color: 'var(--color-accent)' }}>{autoCount}</strong>.
-            Eşleşmeyen:{' '}
-            <strong
+            {t('importReview.summary.source', { n: config.sourceColumns.length })}{' '}
+            {t('importReview.summary.target', { n: currentColumns.length })}{' '}
+            <span style={{ color: 'var(--color-accent)' }}>
+              {t('importReview.summary.autoMatched', { n: autoCount })}
+            </span>{' '}
+            <span
               style={{
                 color: missingCount > 0 ? 'var(--color-danger, #ef4444)' : undefined,
               }}
             >
-              {missingCount}
-            </strong>.
+              {t('importReview.summary.missing', { n: missingCount })}
+            </span>
           </p>
 
           <div className="flex flex-col gap-2">
@@ -236,7 +238,7 @@ export function ImportReviewModal({
             className="text-xs px-3 py-1.5 rounded hover:opacity-80"
             style={{ color: 'var(--color-muted)' }}
           >
-            Vazgeç
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -250,7 +252,7 @@ export function ImportReviewModal({
               opacity: canApply ? 1 : 0.6,
             }}
           >
-            {busy ? 'Uygulanıyor…' : 'Uygula'}
+            {busy ? t('common.applying') : t('common.apply')}
           </button>
         </footer>
       </div>
@@ -274,6 +276,7 @@ function ColumnRow({
   currentColumns: ColumnMeta[];
   onDecision: (d: ReviewDecision) => void;
 }): JSX.Element {
+  const { t } = useTranslation();
   // Build options: for auto-matched, put the exact match first then all others.
   // For missing, use fuzzy candidates first then remaining columns.
   const options = useMemo(() => {
@@ -287,7 +290,7 @@ function ColumnRow({
         opts.push({
           name: exact.name,
           sqlType: exact.sqlType,
-          label: `${exact.name} (${exact.sqlType}) — birebir eşleşme`,
+          label: `${exact.name} (${exact.sqlType}) — ${t('importReview.exactMatchSuffix')}`,
         });
         seen.add(exact.name);
       }
@@ -325,7 +328,7 @@ function ColumnRow({
     }
 
     return opts;
-  }, [row, currentColumns]);
+  }, [row, currentColumns, t]);
 
   const isSkipped = decision?.kind === 'skip';
   const mappedTo = decision?.kind === 'map' ? decision.to : '';
@@ -383,7 +386,7 @@ function ColumnRow({
           }}
         >
           {options.length === 0 && (
-            <option value="">Önerilen eşleşme yok</option>
+            <option value="">{t('importReview.noSuggestion')}</option>
           )}
           {options.map((o) => (
             <option key={o.name} value={o.name}>
@@ -408,7 +411,7 @@ function ColumnRow({
               }
             }}
           />
-          Atla
+          {t('importReview.skip')}
         </label>
       </div>
     </div>

@@ -186,6 +186,25 @@ export type ExportRequest = {
    * lives in the DOM.
    */
   chartImages?: Record<string, ChartImage>;
+  /** Translated strings for the generated Excel workbook */
+  i18n?: {
+    sheetData: string;
+    sheetChartData: string;
+    sheetCharts: string;
+    noChartWidgets: string;
+    periodCol: string;
+    noChartImages: string;
+    /** "Top {n} kazanan" — populated with the widget's limit. */
+    compareTableWinnersHeader: string;
+    /** "Top {n} kaybeden". */
+    compareTableLosersHeader: string;
+    /** "Kategori" column header for compare-table blocks. */
+    compareTableCategoryCol: string;
+    /** "Fark" column header for compare-table blocks. */
+    compareTableDiffCol: string;
+    /** "% Değişim" column header for compare-table blocks. */
+    compareTablePercentCol: string;
+  };
 };
 
 /**
@@ -196,7 +215,7 @@ export type ExportRequest = {
 export type WidgetExportSpec = {
   id: string;
   title: string;
-  kind: 'bar' | 'line' | 'pie';
+  kind: 'bar' | 'line' | 'pie' | 'compare-table';
   spec: QuerySpec;
   /** alias → display label, e.g. `{ metric: 'Sum revenue' }`. */
   seriesNames: Record<string, string>;
@@ -204,6 +223,11 @@ export type WidgetExportSpec = {
   groupByColumn: string;
   /** SQL type of the group-by column, used for date formatting. */
   groupByColumnSqlType?: string;
+  /**
+   * Top-N row count, used only when `kind === 'compare-table'` to size the
+   * winners / losers blocks emitted on sheet 2 + PDF compare-table pages.
+   */
+  compareTableLimit?: number;
   /**
    * When set, the export pipeline runs the spec through
    * {@link buildCompareSql} instead of the normal builder so the

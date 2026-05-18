@@ -16,6 +16,11 @@
  */
 import type * as ExcelJS from 'exceljs';
 import type { ChartImage, WidgetExportSpec } from '@/types/query';
+import {
+  buildCompareDeltas,
+  pivotCompareRows,
+  type CompareDeltaRow,
+} from '@/features/compare/pivot';
 
 export type WidgetExportData = {
   widget: WidgetExportSpec;
@@ -31,6 +36,24 @@ export type BuildWorkbookInput = {
   };
   widgetData: WidgetExportData[];
   chartImages: Record<string, ChartImage>;
+  i18n?: {
+    sheetData: string;
+    sheetChartData: string;
+    sheetCharts: string;
+    noChartWidgets: string;
+    periodCol: string;
+    noChartImages: string;
+    /**
+     * Localized headers for compare-table blocks. `__N__` in the
+     * winner/loser headers is replaced with the widget's actual top-N
+     * limit before writing.
+     */
+    compareTableWinnersHeader?: string;
+    compareTableLosersHeader?: string;
+    compareTableCategoryCol?: string;
+    compareTableDiffCol?: string;
+    compareTablePercentCol?: string;
+  };
 };
 
 const DATE_NUMFMT = 'dd.mm.yyyy';
@@ -43,6 +66,19 @@ const ALL_BORDERS: ExcelJS.Borders = {
   bottom: { style: 'thin' },
   right: { style: 'thin' },
 } as ExcelJS.Borders;
+
+/** Solid yellow fill applied to every header cell so column names stand out. */
+const HEADER_FILL: ExcelJS.Fill = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: 'FFFFFF00' },
+} as ExcelJS.Fill;
+
+/** Mark a single cell as a header (bold + yellow fill). */
+function styleHeaderCell(cell: ExcelJS.Cell): void {
+  cell.font = { bold: true };
+  cell.fill = HEADER_FILL;
+}
 
 /**
  * Apply `ALL_BORDERS` to every cell on the rows in `[startRow, endRow]`,
@@ -165,6 +201,7 @@ function autoColumnWidth(
   return Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, maxLen + 2));
 }
 
+// Defaults kept for fallback if i18n is missing
 const SHEET_TABLE = 'Veri';
 const SHEET_CHART_DATA = 'Grafik Verisi';
 const SHEET_CHARTS = 'Grafikler';
@@ -190,9 +227,9 @@ export async function buildExportWorkbook(
   wb.creator = 'exceltochats';
   wb.created = new Date();
 
-  writeTableSheet(wb, input.table);
-  writeChartDataSheet(wb, input.widgetData);
-  writeChartImagesSheet(wb, input.widgetData, input.chartImages);
+  writeTableSheet(wb, input);
+  writeChartDataSheet(wb, input);
+  writeChartImagesSheet(wb, input);
 
   const written = await wb.xlsx.writeBuffer();
   return toArrayBuffer(written);
@@ -200,13 +237,18 @@ export async function buildExportWorkbook(
 
 function writeTableSheet(
   wb: ExcelJS.Workbook,
-  table: BuildWorkbookInput['table'],
+  input: BuildWorkbookInput,
 ): void {
-  const sheet = wb.addWorksheet(SHEET_TABLE);
+  const table = input.table;
+  const sheetName = input.i18n?.sheetData ?? SHEET_TABLE;
+  const sheet = wb.addWorksheet(sheetName);
   if (table.columns.length === 0) return;
 
   sheet.addRow(table.columns);
-  sheet.getRow(1).font = { bold: true };
+  const headerRow = sheet.getRow(1);
+  for (let c = 1; c <= table.columns.length; c++) {
+    styleHeaderCell(headerRow.getCell(c));
+  }
 
   const dateMask = table.columns.map((c) => isDateSqlType(table.columnTypes[c]));
 
@@ -249,12 +291,14 @@ function writeTableSheet(
 
 function writeChartDataSheet(
   wb: ExcelJS.Workbook,
-  widgetData: WidgetExportData[],
+  input: BuildWorkbookInput,
 ): void {
-  const sheet = wb.addWorksheet(SHEET_CHART_DATA);
+  const widgetData = input.widgetData;
+  const sheetName = input.i18n?.sheetChartData ?? SHEET_CHART_DATA;
+  const sheet = wb.addWorksheet(sheetName);
   if (widgetData.length === 0) {
     sheet.getRow(1).getCell(1).value =
-      'Panoda grafik widgetı bulunmadı.';
+      input.i18n?.noChartWidgets ?? 'Panoda grafik widgetı bulunmadı.';
     return;
   }
 
@@ -270,6 +314,12 @@ function writeChartDataSheet(
     titleCell.font = { bold: true, size: 13 };
     cursor++;
 
+    if (wd.widget.kind === 'compare-table') {
+      cursor = writeCompareTableBlock(sheet, wd, cursor, trackWidth, input);
+      cursor++;
+      continue;
+    }
+
     const isCompare = !!wd.widget.compare;
     const seriesAliases = collectSeriesAliases(wd.widget);
     // Compare-mode block: prepend a "Dönem" column (D-020). Layout
@@ -278,7 +328,7 @@ function writeChartDataSheet(
     // by buildCompareSql's ORDER BY.
     const headers: string[] = isCompare
       ? [
-          'Dönem',
+          input.i18n?.periodCol ?? 'Dönem',
           wd.widget.groupByColumn,
           ...seriesAliases.map((a) => wd.widget.seriesNames[a] ?? a),
         ]
@@ -290,7 +340,7 @@ function writeChartDataSheet(
     headers.forEach((h, i) => {
       const cell = headerRow.getCell(i + 1);
       cell.value = h;
-      cell.font = { bold: true };
+      styleHeaderCell(cell);
       trackWidth(i, h.length);
     });
     cursor++;
@@ -355,18 +405,191 @@ function writeChartDataSheet(
   });
 }
 
+/** Column-span constants for the side-by-side compare-table layout. */
+const COMPARE_TABLE_COLS = 5;
+const COMPARE_TABLE_SPACER = 1;
+const COMPARE_TABLE_LOSERS_START = COMPARE_TABLE_COLS + COMPARE_TABLE_SPACER + 1; // col 7
+
+/**
+ * Render a compare-table widget on the chart-data sheet as **two
+ * tables side by side**: winners on the left (cols 1-5), a single
+ * blank spacer column (col 6), losers on the right (cols 7-11). This
+ * mirrors the on-screen widget layout exactly and keeps the export
+ * compact vertically — important when multiple compare-table widgets
+ * stack on the same sheet.
+ *
+ * The pivot + delta math is reused from `@/features/compare/pivot` so
+ * the exported numbers match the rendered table exactly.
+ *
+ * Returns the cursor row index just past the last row written; the
+ * caller adds a trailing blank row between widgets.
+ */
+function writeCompareTableBlock(
+  sheet: ExcelJS.Worksheet,
+  wd: WidgetExportData,
+  startCursor: number,
+  trackWidth: (i: number, len: number) => void,
+  input: BuildWorkbookInput,
+): number {
+  const widget = wd.widget;
+  const groupBy = widget.groupByColumn;
+  const metricAlias = widget.spec.metrics[0]?.alias ?? 'metric';
+  const limit = widget.compareTableLimit ?? 10;
+  const labelA = widget.compare?.labelA ?? 'A';
+  const labelB = widget.compare?.labelB ?? 'B';
+
+  const i18n = input.i18n;
+  const winnersHeader = (i18n?.compareTableWinnersHeader ?? 'Top __N__ kazanan')
+    .replace('__N__', String(limit));
+  const losersHeader = (i18n?.compareTableLosersHeader ?? 'Top __N__ kaybeden')
+    .replace('__N__', String(limit));
+  const categoryCol = i18n?.compareTableCategoryCol ?? 'Kategori';
+  const diffCol = i18n?.compareTableDiffCol ?? 'Fark';
+  const percentCol = i18n?.compareTablePercentCol ?? '% Değişim';
+
+  const pivot = pivotCompareRows(wd.rows, groupBy, metricAlias);
+  const deltas = buildCompareDeltas(pivot);
+  const winners = deltas.filter((d) => d.delta > 0).slice(0, limit);
+  const losers = deltas
+    .filter((d) => d.delta < 0)
+    .sort((a, b) => a.delta - b.delta)
+    .slice(0, limit);
+
+  const columnLabels = [categoryCol, labelA, labelB, diffCol, percentCol];
+  let cursor = startCursor;
+  const losersStart = COMPARE_TABLE_LOSERS_START;
+
+  // Heading row: winners label at col 1, losers label at col 7.
+  const headingRow = sheet.getRow(cursor);
+  const winHeadingCell = headingRow.getCell(1);
+  winHeadingCell.value = winnersHeader;
+  winHeadingCell.font = { bold: true, italic: true };
+  const loseHeadingCell = headingRow.getCell(losersStart);
+  loseHeadingCell.value = losersHeader;
+  loseHeadingCell.font = { bold: true, italic: true };
+  cursor++;
+
+  // Header row: column labels for both sides.
+  const headerRowIdx = cursor;
+  const headerRow = sheet.getRow(cursor);
+  columnLabels.forEach((h, i) => {
+    const winCell = headerRow.getCell(i + 1);
+    winCell.value = h;
+    styleHeaderCell(winCell);
+    trackWidth(i, h.length);
+
+    const loseCell = headerRow.getCell(losersStart + i);
+    loseCell.value = h;
+    styleHeaderCell(loseCell);
+    trackWidth(losersStart - 1 + i, h.length);
+  });
+  cursor++;
+
+  // Data rows: parallel rows, winners cols 1-5, losers cols 7-11.
+  const rowCount = Math.max(winners.length, losers.length);
+  for (let i = 0; i < rowCount; i++) {
+    const row = sheet.getRow(cursor);
+    const w = winners[i];
+    const l = losers[i];
+    if (w) writeDeltaCells(row, 1, w, trackWidth);
+    if (l) writeDeltaCells(row, losersStart, l, trackWidth);
+    cursor++;
+  }
+
+  if (rowCount === 0) {
+    // Both sides empty (e.g. all deltas are zero). One dash row keeps
+    // the block visible so the user sees the widget was processed.
+    const emptyRow = sheet.getRow(cursor);
+    emptyRow.getCell(1).value = '—';
+    emptyRow.getCell(losersStart).value = '—';
+    cursor++;
+  }
+
+  // Borders for each sub-table independently. The spacer column stays
+  // blank and unbordered so the eye picks up two distinct tables.
+  const lastDataRow = cursor - 1;
+  applyTableBordersRange(sheet, headerRowIdx, lastDataRow, 1, COMPARE_TABLE_COLS);
+  applyTableBordersRange(
+    sheet,
+    headerRowIdx,
+    lastDataRow,
+    losersStart,
+    COMPARE_TABLE_COLS,
+  );
+  return cursor;
+}
+
+/**
+ * Apply `ALL_BORDERS` over a rectangular column window starting at
+ * `startCol` and spanning `colCount` columns. Used by the side-by-side
+ * compare-table layout so winners and losers each get their own
+ * outlined sub-table without bordering the blank spacer column.
+ */
+function applyTableBordersRange(
+  sheet: ExcelJS.Worksheet,
+  startRow: number,
+  endRow: number,
+  startCol: number,
+  colCount: number,
+): void {
+  for (let r = startRow; r <= endRow; r++) {
+    const row = sheet.getRow(r);
+    for (let c = 0; c < colCount; c++) {
+      row.getCell(startCol + c).border = ALL_BORDERS;
+    }
+  }
+}
+
+/**
+ * Write one delta row (category / valueA / valueB / delta / percent)
+ * starting at the given column. Used by both sides of the side-by-side
+ * layout.
+ */
+function writeDeltaCells(
+  row: ExcelJS.Row,
+  startCol: number,
+  r: CompareDeltaRow,
+  trackWidth: (i: number, len: number) => void,
+): void {
+  const catCell = row.getCell(startCol);
+  catCell.value = r.category;
+  trackWidth(startCol - 1, r.category.length);
+
+  const aCell = row.getCell(startCol + 1);
+  aCell.value = r.valueA;
+  aCell.numFmt = Number.isInteger(r.valueA) ? '#,##0' : '#,##0.##';
+  trackWidth(startCol, approxCellLen(r.valueA, false, false));
+
+  const bCell = row.getCell(startCol + 2);
+  bCell.value = r.valueB;
+  bCell.numFmt = Number.isInteger(r.valueB) ? '#,##0' : '#,##0.##';
+  trackWidth(startCol + 1, approxCellLen(r.valueB, false, false));
+
+  const deltaCell = row.getCell(startCol + 3);
+  deltaCell.value = r.delta;
+  deltaCell.numFmt = Number.isInteger(r.delta) ? '+#,##0;-#,##0' : '+#,##0.##;-#,##0.##';
+  trackWidth(startCol + 2, approxCellLen(r.delta, false, false));
+
+  const pctCell = row.getCell(startCol + 4);
+  pctCell.value = r.percent;
+  pctCell.numFmt = r.percent == null ? '@' : '+0.0%;-0.0%';
+  trackWidth(startCol + 3, 8);
+}
+
 function writeChartImagesSheet(
   wb: ExcelJS.Workbook,
-  widgetData: WidgetExportData[],
-  images: Record<string, ChartImage>,
+  input: BuildWorkbookInput,
 ): void {
-  const sheet = wb.addWorksheet(SHEET_CHARTS);
+  const widgetData = input.widgetData;
+  const images = input.chartImages;
+  const sheetName = input.i18n?.sheetCharts ?? SHEET_CHARTS;
+  const sheet = wb.addWorksheet(sheetName);
   sheet.getColumn(1).width = 4;
 
   const widgetsWithImage = widgetData.filter((wd) => images[wd.widget.id]);
   if (widgetsWithImage.length === 0) {
     sheet.getRow(1).getCell(2).value =
-      'Hazır grafik bulunmadı. Önce panoda widget ekleyin.';
+      input.i18n?.noChartImages ?? 'Hazır grafik bulunmadı. Önce panoda widget ekleyin.';
     return;
   }
 

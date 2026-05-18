@@ -28,6 +28,25 @@ export type CompareSqlInput = {
 };
 
 /**
+ * Whole-day diff between two ISO `YYYY-MM-DD` strings (UTC midnight).
+ * Used to precompute the integer shift for the period-relative date
+ * alignment (see `buildCompareSql`'s `datePeriodShift` block).
+ */
+function daysBetween(isoLater: string, isoEarlier: string): number {
+  const later = Date.UTC(
+    +isoLater.slice(0, 4),
+    +isoLater.slice(5, 7) - 1,
+    +isoLater.slice(8, 10),
+  );
+  const earlier = Date.UTC(
+    +isoEarlier.slice(0, 4),
+    +isoEarlier.slice(5, 7) - 1,
+    +isoEarlier.slice(8, 10),
+  );
+  return Math.round((later - earlier) / 86_400_000);
+}
+
+/**
  * Produce the SQL that returns the two-period rowset. Period column
  * comes back as the literal string `'A'` or `'B'` so the widget layer
  * can map it onto the user's chosen labels (D-020).
@@ -44,20 +63,49 @@ export type CompareSqlInput = {
 export function buildCompareSql({ spec, config }: CompareSqlInput): string {
   const transforms = spec.transforms;
   const dateExpr = escId(config.dateColumn);
+
+  const a = periodBounds(config.granularity, config.periodA);
+  const b = periodBounds(config.granularity, config.periodB);
+
+  /**
+   * Period-relative alignment for the compare date column. When the
+   * group-by column equals `config.dateColumn`, period A rows pass
+   * their date through unchanged but period B rows get shifted onto
+   * period A's calendar by `(A.start - B.start)` days. Same position
+   * within the period → same projected date → pivot overlays them on
+   * shared x-axis ticks (Phase-10 step 1.3). Skipped when the user has
+   * applied a value-transform on the date column (their transform wins).
+   *
+   * The shift is computed in JS as an integer literal so we emit
+   * `<date> + 365` instead of `<date> + (DATE 'A' - DATE 'B')` — DuckDB
+   * resolves the latter to `+(DATE, BIGINT)` which has no candidate
+   * (only `+(DATE, INTEGER)` exists), so an inline DATE-DATE subtraction
+   * fails to bind even though it would have computed the right value.
+   */
+  const shiftDays = daysBetween(a.start, b.start);
+  // The CAST keeps the Arrow encoding pinned to DATE for both branches —
+  // without it, mixing `${dateExpr}` (raw column ref) and `${dateExpr} + N`
+  // (arithmetic) in a CASE produced a value the JS side received as a
+  // numeric epoch (likely microseconds since epoch via bigint→number in
+  // `executeQueryInner`), which the pivot's `categoryKey` then stringified
+  // into "1656896000…" labels instead of dates.
+  const datePeriodShift = `CAST(CASE
+    WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN ${dateExpr}
+    ELSE ${dateExpr} + ${shiftDays}
+  END AS DATE)`;
+
   const groupExpr = (col: string): string => {
     const t = transforms?.[col];
     if (t) return buildTransformExpr(t);
-    const b = spec.groupByBuckets?.[col];
-    if (!b) return escId(col);
-    return `DATE_TRUNC('${b}', ${escId(col)})`;
+    const baseExpr = col === config.dateColumn ? datePeriodShift : escId(col);
+    const bucket = spec.groupByBuckets?.[col];
+    if (!bucket) return baseExpr;
+    return `DATE_TRUNC('${bucket}', ${baseExpr})`;
   };
   const filterColExpr = (col: string): string => {
     const t = transforms?.[col];
     return t ? buildTransformExpr(t) : escId(col);
   };
-
-  const a = periodBounds(config.granularity, config.periodA);
-  const b = periodBounds(config.granularity, config.periodB);
 
   const periodCase = `CASE
     WHEN ${dateExpr} >= DATE '${a.start}' AND ${dateExpr} < DATE '${a.end}' THEN 'A'

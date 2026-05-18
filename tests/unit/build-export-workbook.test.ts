@@ -215,4 +215,91 @@ describe('buildExportWorkbook', () => {
     expect(sheet.views?.[0]?.state).toBe('frozen');
     expect(sheet.autoFilter).toBeTruthy();
   });
+
+  it('writes both compare-table widgets side-by-side on Grafik Verisi', async () => {
+    function makeCompareTable(
+      id: string,
+      title: string,
+    ): WidgetExportSpec {
+      const spec: QuerySpec = {
+        source: 'ds1',
+        filters: [],
+        groupBy: ['region'],
+        metrics: [{ column: 'value', aggregation: 'sum', alias: 'metric' }],
+      };
+      return {
+        id,
+        title,
+        kind: 'compare-table',
+        spec,
+        seriesNames: { metric: 'Toplam' },
+        groupByColumn: 'region',
+        compareTableLimit: 3,
+        compare: {
+          config: {
+            dateColumn: 'date',
+            granularity: 'monthly',
+            periodA: { year: 2024, sub: 3 },
+            periodB: { year: 2023, sub: 3 },
+          },
+          labelA: 'Mart 2024',
+          labelB: 'Mart 2023',
+        },
+      };
+    }
+
+    const buf = await buildExportWorkbook({
+      table: { columns: [], rows: [], columnTypes: {} },
+      widgetData: [
+        {
+          widget: makeCompareTable('ct1', 'Compare 1'),
+          rows: [
+            { __period__: 'A', region: 'EU', metric: 100 },
+            { __period__: 'B', region: 'EU', metric: 80 },
+            { __period__: 'A', region: 'US', metric: 60 },
+            { __period__: 'B', region: 'US', metric: 90 },
+          ],
+        },
+        {
+          widget: makeCompareTable('ct2', 'Compare 2'),
+          rows: [
+            { __period__: 'A', region: 'TR', metric: 50 },
+            { __period__: 'B', region: 'TR', metric: 30 },
+          ],
+        },
+      ],
+      chartImages: {},
+      i18n: {
+        sheetData: 'Veri',
+        sheetChartData: 'Grafik Verisi',
+        sheetCharts: 'Grafikler',
+        noChartWidgets: 'noChart',
+        periodCol: 'Dönem',
+        noChartImages: 'none',
+        compareTableWinnersHeader: 'Artanlar (Top __N__)',
+        compareTableLosersHeader: 'Azalanlar (Top __N__)',
+        compareTableCategoryCol: 'Kategori',
+        compareTableDiffCol: 'Fark',
+        compareTablePercentCol: '%',
+      },
+    });
+    const wb = await loadBuffer(buf);
+    const sheet = wb.getWorksheet('Grafik Verisi')!;
+    // Both widget titles must appear, proving 2-of-2 widgets were written.
+    const allCells: string[] = [];
+    sheet.eachRow((row) => {
+      row.eachCell((c) => allCells.push(String(c.value ?? '')));
+    });
+    expect(allCells).toContain('Compare 1');
+    expect(allCells).toContain('Compare 2');
+    // Side-by-side: winners heading at col 1, losers heading at col 7
+    // on the same row as the first widget's heading row (row 2).
+    const widget1HeadingRow = sheet.getRow(2);
+    expect(widget1HeadingRow.getCell(1).value).toBe('Artanlar (Top 3)');
+    expect(widget1HeadingRow.getCell(7).value).toBe('Azalanlar (Top 3)');
+    // Column headers on the next row, mirrored across both tables.
+    const widget1HeaderRow = sheet.getRow(3);
+    expect(widget1HeaderRow.getCell(1).value).toBe('Kategori');
+    expect(widget1HeaderRow.getCell(7).value).toBe('Kategori');
+  });
 });

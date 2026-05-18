@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { WidgetConfig, ChartOptions, ColorPalette } from '@/types/widget';
 import type { DateBucket } from '@/types/query';
 import {
-  AGGREGATION_LABELS,
+  aggregationLabelKey,
+  DEFAULT_BREAKDOWN_LIMIT,
   DEFAULT_DATE_BUCKET,
   buildSpec,
 } from '@/engine/widget-spec';
@@ -18,35 +20,33 @@ type WidgetSettingsModalProps = {
   onClose: () => void;
 };
 
-const PIE_LABEL_OPTIONS = [
-  { value: 'both', label: 'İsim + Değer + Yüzde' },
-  { value: 'name-value', label: 'İsim + Değer' },
-  { value: 'name-percent', label: 'İsim + Yüzde' },
-  { value: 'percent-value', label: 'Yüzde + Değer' },
-  { value: 'percent', label: 'Sadece Yüzde' },
-  { value: 'value', label: 'Sadece Değer' },
-  { value: 'name', label: 'Sadece İsim' },
+/**
+ * Option lists carry their underlying value only — display labels
+ * resolve through i18n at render time so the modal repaints on
+ * locale switch. Keep these in source order for the dropdowns.
+ */
+const PIE_LABEL_OPTION_VALUES = [
+  'both',
+  'name-value',
+  'name-percent',
+  'percent-value',
+  'percent',
+  'value',
+  'name',
 ] as const;
 
-const PIE_POSITION_OPTIONS = [
-  { value: 'outside', label: 'Dışarıda' },
-  { value: 'inside', label: 'İçeride' },
-] as const;
+const PIE_POSITION_OPTION_VALUES = ['outside', 'inside'] as const;
 
-const PALETTE_OPTIONS: { value: ColorPalette; label: string }[] = [
-  { value: 'default', label: 'Varsayılan' },
-  { value: 'vibrant', label: 'Canlı' },
-  { value: 'pastel', label: 'Pastel' },
-  { value: 'cool', label: 'Soğuk' },
-  { value: 'warm', label: 'Sıcak' },
-  { value: 'mono', label: 'Tek Renk' },
+const PALETTE_OPTION_VALUES: ColorPalette[] = [
+  'default',
+  'vibrant',
+  'pastel',
+  'cool',
+  'warm',
+  'mono',
 ];
 
-const DATE_BUCKET_OPTIONS: { value: DateBucket; label: string }[] = [
-  { value: 'day', label: 'Gün' },
-  { value: 'month', label: 'Ay' },
-  { value: 'year', label: 'Yıl' },
-];
+const DATE_BUCKET_OPTION_VALUES: DateBucket[] = ['day', 'month', 'year'];
 
 /**
  * Modal for editing an existing widget's settings:
@@ -57,6 +57,7 @@ export function WidgetSettingsModal({
   onSave,
   onClose,
 }: WidgetSettingsModalProps): JSX.Element {
+  const { t } = useTranslation();
   const trapRef = useFocusTrap();
   const [showSql, setShowSql] = useState(false);
   const [title, setTitle] = useState(widget.title);
@@ -70,6 +71,12 @@ export function WidgetSettingsModal({
   const [dateBucket, setDateBucket] = useState<DateBucket>(
     widget.dateBucket ?? DEFAULT_DATE_BUCKET,
   );
+  const [breakdownBy, setBreakdownBy] = useState<string>(
+    widget.breakdownBy ?? '',
+  );
+  const [breakdownLimit, setBreakdownLimit] = useState<number>(
+    widget.breakdownLimit ?? DEFAULT_BREAKDOWN_LIMIT,
+  );
 
   // Look up groupBy column type to decide whether the date-bucket
   // selector applies. Only DATE/TIMESTAMP columns get bucketing.
@@ -79,6 +86,13 @@ export function WidgetSettingsModal({
     return cols?.find((c) => c.name === widget.groupBy)?.sqlType;
   });
   const isTimeAxis = !!groupBySqlType && isDateType(groupBySqlType);
+  // Dataset columns drive the Seri kırılımı dropdown. Filter out the
+  // current groupBy column (it's already the X axis) and any column
+  // already used as an extra metric to keep options meaningful.
+  const allColumns = useDatasetStore(
+    (s) => s.datasets.get(widget.datasetId)?.columns ?? [],
+  );
+  const breakdownColumns = allColumns.filter((c) => c.name !== widget.groupBy);
 
   // Live SQL preview — what the worker would actually run for this
   // widget under the current global filters + value groupings. Recomputes
@@ -103,6 +117,11 @@ export function WidgetSettingsModal({
   const isPie = widget.kind === 'pie';
   const isLine = widget.kind === 'line';
   const isBar = widget.kind === 'bar';
+  const isCompareTable = widget.kind === 'compare-table';
+  // Compare-table caps "Top N" at 10: each winners/losers side is
+  // already short by design, larger top-Ns produce a wall-of-numbers
+  // that defeats the highlight intent (item: satır limiti 10 olsun).
+  const limitMax = isCompareTable ? 10 : 500;
 
   function handleSave(): void {
     const patch: Partial<WidgetConfig> = { title };
@@ -127,6 +146,19 @@ export function WidgetSettingsModal({
         };
       });
     }
+    // Persist the breakdown selection. Setting undefined clears the
+    // fields so the widgets store's shallow merge can drop them — see
+    // WidgetConfig.breakdownBy where the `| undefined` is explicit
+    // (exactOptionalPropertyTypes is on). Compare-mode widgets always
+    // clear the fields (the UI hides the editor in compare mode; this
+    // catches any stale state inherited from a legacy save).
+    if (breakdownBy && widget.mode !== 'compare') {
+      patch.breakdownBy = breakdownBy;
+      patch.breakdownLimit = breakdownLimit;
+    } else {
+      patch.breakdownBy = undefined;
+      patch.breakdownLimit = undefined;
+    }
     patch.note = note.trim() || undefined;
     onSave(patch);
     onClose();
@@ -146,7 +178,7 @@ export function WidgetSettingsModal({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="Widget ayarları"
+        aria-label={t('widgetSettings.title')}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[80vh] overflow-y-auto outline-none"
         style={{
@@ -156,11 +188,11 @@ export function WidgetSettingsModal({
         }}
       >
         <header className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">Widget Ayarları</h2>
+          <h2 className="text-base font-semibold">{t('widgetSettings.title')}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t('common.close')}
             className="text-lg opacity-70 hover:opacity-100"
             style={{ color: 'var(--color-muted)' }}
           >
@@ -169,7 +201,7 @@ export function WidgetSettingsModal({
         </header>
 
         {/* Title */}
-        <Field label="Başlık">
+        <Field label={t('widgetSettings.titleField')}>
           <input
             type="text"
             value={title}
@@ -179,18 +211,41 @@ export function WidgetSettingsModal({
           />
         </Field>
 
-        {/* Row limit — charts only */}
+        {/* Row limit — charts only. `limit === 0` is the unlimited
+            sentinel; the checkbox flips that without losing the previous
+            numeric value, matching the QueryBuilder Add modal. */}
         {isChart && (
-          <Field label="Satır limiti">
-            <input
-              type="number"
-              min={1}
-              max={500}
-              value={limit}
-              onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
-              className="w-full text-xs p-1.5 rounded"
-              style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
-            />
+          <Field label={t('widgetSettings.limit')}>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={limitMax}
+                value={limit === 0 ? '' : limit}
+                disabled={limit === 0}
+                onChange={(e) =>
+                  setLimit(
+                    Math.max(1, Math.min(limitMax, Number(e.target.value) || 1)),
+                  )
+                }
+                className="flex-1 text-xs p-1.5 rounded disabled:opacity-50"
+                style={{
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-bg)',
+                }}
+              />
+              <label
+                className="flex items-center gap-1 text-xs cursor-pointer shrink-0"
+                style={{ color: 'var(--color-muted)' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={limit === 0}
+                  onChange={(e) => setLimit(e.target.checked ? 0 : 10)}
+                />
+                {t('widgetSettings.unlimited')}
+              </label>
+            </div>
           </Field>
         )}
 
@@ -205,20 +260,20 @@ export function WidgetSettingsModal({
                 className="text-xs font-semibold mb-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Grafik Seçenekleri
+                {t('widgetSettings.chartOptions')}
               </h3>
             </div>
 
             {(isBar || isLine) && (
               <>
                 <Toggle
-                  label="X ekseni etiketleri"
+                  label={t('widgetSettings.showXAxis')}
                   checked={opts.showXAxisLabels !== false}
                   onChange={(v) => updateOpt('showXAxisLabels', v)}
                 />
 
                 <Toggle
-                  label="Y ekseni etiketleri"
+                  label={t('widgetSettings.showYAxis')}
                   checked={opts.showYAxisLabels !== false}
                   onChange={(v) => updateOpt('showYAxisLabels', v)}
                 />
@@ -226,12 +281,12 @@ export function WidgetSettingsModal({
             )}
 
             <Toggle
-              label="Açıklama (legend)"
+              label={t('widgetSettings.showLegend')}
               checked={opts.showLegend !== false}
               onChange={(v) => updateOpt('showLegend', v)}
             />
 
-            <Field label="Renk paleti">
+            <Field label={t('widgetSettings.colorPalette')}>
               <select
                 value={opts.colorPalette ?? 'default'}
                 onChange={(e) =>
@@ -240,16 +295,16 @@ export function WidgetSettingsModal({
                 className="w-full text-xs p-1.5 rounded"
                 style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
               >
-                {PALETTE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
+                {PALETTE_OPTION_VALUES.map((v) => (
+                  <option key={v} value={v}>
+                    {t(`widgetSettings.palette.${v}`)}
                   </option>
                 ))}
               </select>
             </Field>
 
             {(isBar || isLine) && (
-              <Field label="Eksen başlığı yazı boyutu (px)">
+              <Field label={t('widgetSettings.axisTitleFontSize')}>
                 <input
                   type="number"
                   min={8}
@@ -265,33 +320,33 @@ export function WidgetSettingsModal({
                   style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                 />
                 <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
-                  Sadece X ve Y eksen başlıklarına uygulanır
+                  {t('widgetSettings.axisTitleFontSizeHint')}
                 </span>
               </Field>
             )}
 
             {isTimeAxis && !isPie && (
-              <Field label="Zaman sıklığı">
+              <Field label={t('widgetSettings.dateBucket')}>
                 <select
                   value={dateBucket}
                   onChange={(e) => setDateBucket(e.target.value as DateBucket)}
                   className="w-full text-xs p-1.5 rounded"
                   style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                 >
-                  {DATE_BUCKET_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
+                  {DATE_BUCKET_OPTION_VALUES.map((v) => (
+                    <option key={v} value={v}>
+                      {t(`widgetSettings.dateBucketOptions.${v}`)}
                     </option>
                   ))}
                 </select>
                 <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
-                  Tarih kolonu için gruplama (varsayılan: ay)
+                  {t('widgetSettings.dateBucketHint')}
                 </span>
               </Field>
             )}
 
             {(isBar || isLine) && (
-              <Field label="X ekseni etiket açısı (°)">
+              <Field label={t('widgetSettings.xAxisRotation')}>
                 <input
                   type="number"
                   min={0}
@@ -302,29 +357,33 @@ export function WidgetSettingsModal({
                   style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                 />
                 <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
-                  0 = otomatik döndürme
+                  {t('widgetSettings.xAxisRotationHint')}
                 </span>
               </Field>
             )}
 
             {(isBar || isLine) && (
               <>
-                <Field label="X ekseni başlığı">
+                <Field label={t('widgetSettings.xAxisTitle')}>
                   <input
                     type="text"
                     value={opts.xAxisTitle ?? ''}
                     onChange={(e) => updateOpt('xAxisTitle', e.target.value)}
-                    placeholder={`örn. ${widget.groupBy ?? 'kategori'}`}
+                    placeholder={t('widgetSettings.xAxisTitlePlaceholder', {
+                      example: widget.groupBy ?? t('widgetSettings.categoryPlaceholder'),
+                    })}
                     className="w-full text-xs p-1.5 rounded"
                     style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                   />
                 </Field>
-                <Field label="Y ekseni başlığı">
+                <Field label={t('widgetSettings.yAxisTitle')}>
                   <input
                     type="text"
                     value={opts.yAxisTitle ?? ''}
                     onChange={(e) => updateOpt('yAxisTitle', e.target.value)}
-                    placeholder={`örn. ${AGGREGATION_LABELS[widget.metric.aggregation]} ${widget.metric.column}`}
+                    placeholder={t('widgetSettings.yAxisTitlePlaceholder', {
+                      example: `${t(aggregationLabelKey(widget.metric.aggregation))} ${widget.metric.column}`,
+                    })}
                     className="w-full text-xs p-1.5 rounded"
                     style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                   />
@@ -334,15 +393,112 @@ export function WidgetSettingsModal({
 
             {isLine && (
               <Toggle
-                label="Yumuşak çizgi"
+                label={t('widgetSettings.smooth')}
                 checked={opts.smooth !== false}
                 onChange={(v) => updateOpt('smooth', v)}
               />
             )}
 
+            {/* Seri kırılımı — bar / line only. Hidden when the widget
+                has extra metrics configured (mutual exclusion) and when
+                the widget belongs to compare mode (the __period__
+                dimension already owns the series axis). */}
+            {(isBar || isLine) &&
+              widget.mode !== 'compare' &&
+              (widget.extraMetrics?.length ?? 0) === 0 && (
+              <div
+                className="border-t pt-2 mt-1 flex flex-col gap-2"
+                style={{ borderColor: 'var(--color-border)' }}
+              >
+                <div className="flex items-center justify-between">
+                  <h3
+                    className="text-xs font-semibold"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    {t('queryBuilder.breakdown.title')}
+                  </h3>
+                  {breakdownBy ? (
+                    <button
+                      type="button"
+                      onClick={() => setBreakdownBy('')}
+                      className="text-xs px-2 py-0.5 rounded hover:opacity-80"
+                      style={{ color: 'var(--color-danger)' }}
+                    >
+                      {t('queryBuilder.breakdown.disable')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const firstCol = breakdownColumns[0]?.name ?? '';
+                        if (firstCol) setBreakdownBy(firstCol);
+                      }}
+                      disabled={breakdownColumns.length === 0}
+                      className="text-xs px-2 py-0.5 rounded hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                      style={{
+                        color: 'var(--color-accent)',
+                        border: '1px dashed var(--color-accent)',
+                      }}
+                    >
+                      {t('queryBuilder.breakdown.enable')}
+                    </button>
+                  )}
+                </div>
+
+                {!breakdownBy && (
+                  <span
+                    className="text-[11px]"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    {t('queryBuilder.breakdown.hint')}
+                  </span>
+                )}
+
+                {breakdownBy && (
+                  <>
+                    <Field label={t('queryBuilder.breakdown.column')}>
+                      <select
+                        value={breakdownBy}
+                        onChange={(e) => setBreakdownBy(e.target.value)}
+                        className="w-full text-xs p-1.5 rounded"
+                        style={{
+                          border: '1px solid var(--color-border)',
+                          background: 'var(--color-bg)',
+                        }}
+                      >
+                        {breakdownColumns.map((c) => (
+                          <option key={c.name} value={c.name}>
+                            {c.name} ({c.sqlType})
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('queryBuilder.breakdown.limit')}>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={breakdownLimit}
+                        onChange={(e) =>
+                          setBreakdownLimit(
+                            Math.max(1, Math.min(50, Number(e.target.value) || 1)),
+                          )
+                        }
+                        className="w-full text-xs p-1.5 rounded"
+                        style={{
+                          border: '1px solid var(--color-border)',
+                          background: 'var(--color-bg)',
+                        }}
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
+            )}
+
             {isBar && (
               <Toggle
-                label="Bar üstü değer etiketi"
+                label={t('widgetSettings.showBarLabels')}
                 checked={opts.showBarLabels === true}
                 onChange={(v) => updateOpt('showBarLabels', v)}
               />
@@ -350,7 +506,7 @@ export function WidgetSettingsModal({
 
             {isPie && (
               <>
-                <Field label="Etiket formatı">
+                <Field label={t('widgetSettings.pieLabelFormat')}>
                   <select
                     value={opts.pieLabelFormat ?? 'both'}
                     onChange={(e) =>
@@ -359,15 +515,15 @@ export function WidgetSettingsModal({
                     className="w-full text-xs p-1.5 rounded"
                     style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                   >
-                    {PIE_LABEL_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
+                    {PIE_LABEL_OPTION_VALUES.map((v) => (
+                      <option key={v} value={v}>
+                        {t(`widgetSettings.pieLabelFormatOptions.${v}`)}
                       </option>
                     ))}
                   </select>
                 </Field>
 
-                <Field label="Etiket konumu">
+                <Field label={t('widgetSettings.pieLabelPosition')}>
                   <select
                     value={opts.pieLabelPosition ?? 'outside'}
                     onChange={(e) =>
@@ -376,18 +532,24 @@ export function WidgetSettingsModal({
                     className="w-full text-xs p-1.5 rounded"
                     style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
                   >
-                    {PIE_POSITION_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
+                    {PIE_POSITION_OPTION_VALUES.map((v) => (
+                      <option key={v} value={v}>
+                        {t(`widgetSettings.pieLabelPositionOptions.${v}`)}
                       </option>
                     ))}
                   </select>
                 </Field>
 
                 <Toggle
-                  label="Donut (iç boşluk)"
+                  label={t('widgetSettings.donut')}
                   checked={opts.donut !== false}
                   onChange={(v) => updateOpt('donut', v)}
+                />
+
+                <Toggle
+                  label={t('widgetSettings.pieShowTotal')}
+                  checked={opts.pieShowTotal === true}
+                  onChange={(v) => updateOpt('pieShowTotal', v)}
                 />
               </>
             )}
@@ -403,16 +565,16 @@ export function WidgetSettingsModal({
             className="text-xs font-semibold"
             style={{ color: 'var(--color-muted)' }}
           >
-            Seri Etiketleri
+            {t('widgetSettings.seriesLabels')}
           </h3>
           <Field
-            label={`${AGGREGATION_LABELS[widget.metric.aggregation]} ${widget.metric.column}`}
+            label={`${t(aggregationLabelKey(widget.metric.aggregation))} ${widget.metric.column}`}
           >
             <input
               type="text"
               value={mainLabel}
               onChange={(e) => setMainLabel(e.target.value)}
-              placeholder="Özel etiket (boş bırakılırsa otomatik)"
+              placeholder={t('widgetSettings.customLabelPlaceholder')}
               className="w-full text-xs p-1.5 rounded"
               style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
             />
@@ -420,7 +582,7 @@ export function WidgetSettingsModal({
           {widget.extraMetrics?.map((em, i) => (
             <Field
               key={`${em.column}-${em.aggregation}-${i}`}
-              label={`${AGGREGATION_LABELS[em.aggregation]} ${em.column}`}
+              label={`${t(aggregationLabelKey(em.aggregation))} ${em.column}`}
             >
               <input
                 type="text"
@@ -430,7 +592,7 @@ export function WidgetSettingsModal({
                   next[i] = e.target.value;
                   setExtraLabels(next);
                 }}
-                placeholder="Özel etiket (boş bırakılırsa otomatik)"
+                placeholder={t('widgetSettings.customLabelPlaceholder')}
                 className="w-full text-xs p-1.5 rounded"
                 style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}
               />
@@ -443,12 +605,12 @@ export function WidgetSettingsModal({
           className="border-t pt-2 mt-1"
           style={{ borderColor: 'var(--color-border)' }}
         >
-          <Field label="Not">
+          <Field label={t('widgetSettings.note')}>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={3}
-              placeholder="Grafik altına not ekleyin… (birden fazla satır desteklenir)"
+              placeholder={t('widgetSettings.notePlaceholder')}
               className="w-full text-xs p-1.5 rounded resize-y"
               style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg)', minHeight: '4.5rem' }}
             />
@@ -468,7 +630,7 @@ export function WidgetSettingsModal({
             style={{ color: 'var(--color-muted)' }}
           >
             <span>{showSql ? '▾' : '▸'}</span>
-            <span>SQL göster</span>
+            <span>{t('widgetSettings.showSql')}</span>
           </button>
           {showSql && (
             <div className="mt-2 flex flex-col gap-1.5">
@@ -490,7 +652,7 @@ export function WidgetSettingsModal({
                 className="self-end text-[11px] underline"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Kopyala
+                {t('widgetSettings.copy')}
               </button>
             </div>
           )}
@@ -503,7 +665,7 @@ export function WidgetSettingsModal({
             className="text-xs px-3 py-1.5 rounded"
             style={{ color: 'var(--color-muted)' }}
           >
-            Vazgeç
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -511,7 +673,7 @@ export function WidgetSettingsModal({
             className="text-xs px-3 py-1.5 rounded text-white"
             style={{ background: 'var(--color-accent)' }}
           >
-            Kaydet
+            {t('common.save')}
           </button>
         </div>
       </div>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fff; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; padding: 16px; color: #0f172a; }
+  .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #94a3b8; margin-bottom: 8px; margin-top: 12px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+  label { font-size: 11px; color: #64748b; display: block; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+  <div class="section-label">Text Inputs</div>
+  <div class="row">
+    <div>
+      <label>Başlık</label>
+      <input type="text" value="Sum of Sales by Region" style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;width:180px;outline:none">
+    </div>
+    <div>
+      <label>Limit</label>
+      <input type="number" value="20" style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;width:72px;outline:none">
+    </div>
+  </div>
+
+  <div class="section-label">Select / Dropdowns</div>
+  <div class="row">
+    <div>
+      <label>Widget türü</label>
+      <select style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;outline:none">
+        <option>Bar</option>
+        <option>Çizgi</option>
+        <option>Pasta</option>
+        <option>KPI</option>
+      </select>
+    </div>
+    <div>
+      <label>Grupla</label>
+      <select style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;outline:none;width:140px">
+        <option>Region (TEXT)</option>
+        <option>Month (DATE)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="section-label">Widget Kind Segmented</div>
+  <div style="display:flex;gap:4px;flex-wrap:wrap">
+    <button style="flex:1;min-width:60px;font-size:11px;padding:5px 8px;border-radius:4px;border:1px solid #e2e8f0;background:#2563eb;color:#fff;cursor:pointer">Bar</button>
+    <button style="flex:1;min-width:60px;font-size:11px;padding:5px 8px;border-radius:4px;border:1px solid #e2e8f0;background:transparent;color:#0f172a;cursor:pointer">Çizgi</button>
+    <button style="flex:1;min-width:60px;font-size:11px;padding:5px 8px;border-radius:4px;border:1px solid #e2e8f0;background:transparent;color:#0f172a;cursor:pointer">Pasta</button>
+    <button style="flex:1;min-width:60px;font-size:11px;padding:5px 8px;border-radius:4px;border:1px solid #e2e8f0;background:transparent;color:#0f172a;cursor:pointer">KPI</button>
+    <button style="flex:1;min-width:60px;font-size:11px;padding:5px 8px;border-radius:4px;border:1px solid #e2e8f0;background:transparent;color:#a1a1aa;cursor:not-allowed;opacity:0.5">Kars. Tab.</button>
+  </div>
+
+  <div class="section-label">Checkbox</div>
+  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#0f172a;cursor:pointer;padding:6px 10px;border:1px solid #e2e8f0;border-radius:6px;width:fit-content;background:#dbeafe">
+    <input type="checkbox" checked>
+    <span><strong>Veri sayısı KPI'ı</strong> <span style="color:#64748b">(excel'deki toplam satır)</span></span>
+  </label>
+</body>
+</html>

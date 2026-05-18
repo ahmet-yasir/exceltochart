@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ColumnTransform } from '@/types/query';
 
 type BinTransform = Extract<ColumnTransform, { kind: 'bin' }>;
@@ -17,6 +18,7 @@ type Row = { min: string; max: string; label: string };
  * (−∞ / +∞). A trailing empty row is always shown so the user can add.
  */
 export function BinEditor({ column, value, onChange }: Props): JSX.Element {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<Row[]>(() => toRows(value));
   const [otherLabel, setOtherLabel] = useState<string>(
     value?.otherLabel ?? '',
@@ -86,11 +88,17 @@ export function BinEditor({ column, value, onChange }: Props): JSX.Element {
       <div
         className="grid grid-cols-[auto_1fr_auto_1fr_2fr_auto] gap-x-2 gap-y-1 items-center"
       >
-        <div style={{ color: 'var(--color-muted)' }}>Min</div>
+        <div style={{ color: 'var(--color-muted)' }}>
+          {t('valueGroupings.bin.rangeStart')}
+        </div>
         <div />
-        <div style={{ color: 'var(--color-muted)' }}>Max</div>
+        <div style={{ color: 'var(--color-muted)' }}>
+          {t('valueGroupings.bin.rangeEnd')}
+        </div>
         <div />
-        <div style={{ color: 'var(--color-muted)' }}>Etiket</div>
+        <div style={{ color: 'var(--color-muted)' }}>
+          {t('valueGroupings.bin.label')}
+        </div>
         <div />
         {rows.map((r, i) => (
           <BinRow
@@ -106,19 +114,18 @@ export function BinEditor({ column, value, onChange }: Props): JSX.Element {
         className="text-[10px]"
         style={{ color: 'var(--color-muted)' }}
       >
-        Aralık sınırları [min, max) şeklindedir (min dahil, max dışında).
-        Min veya max boş bırakılırsa açık uçludur.
+        {t('valueGroupings.bin.boundsNote')}
       </div>
 
       <label className="flex items-center gap-2 mt-2">
         <span style={{ color: 'var(--color-muted)' }}>
-          Aralık dışı etiketi:
+          {t('valueGroupings.bin.fallbackLabel')}
         </span>
         <input
           type="text"
           value={otherLabel}
           onChange={(e) => setOther(e.target.value)}
-          placeholder="Diğer"
+          placeholder={t('valueGroupings.bin.fallbackPlaceholder')}
           className="flex-1 p-1 rounded"
           style={{ border: '1px solid var(--color-border)' }}
         />
@@ -150,6 +157,7 @@ function BinRow({
   onRemove: () => void;
   removable: boolean;
 }): JSX.Element {
+  const { t } = useTranslation();
   return (
     <>
       <input
@@ -179,7 +187,7 @@ function BinRow({
         type="button"
         onClick={onRemove}
         disabled={!removable}
-        aria-label="Satırı sil"
+        aria-label={t('valueGroupings.bin.removeAria')}
         className="px-1 rounded hover:opacity-80 disabled:opacity-30"
         style={{ color: 'var(--color-muted)' }}
       >

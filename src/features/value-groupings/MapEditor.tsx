@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ColumnTransform } from '@/types/query';
 import { getQueryWorker } from '@/engine/worker-client';
 
@@ -24,13 +25,16 @@ export function MapEditor({
   value,
   onChange,
 }: Props): JSX.Element {
+  const { t } = useTranslation();
   const [mapping, setMapping] = useState<Record<string, string>>(
     () => ({ ...(value?.mapping ?? {}) }),
   );
-  const [fallback, setFallback] = useState<'as_is' | 'other'>(
-    value?.fallback ?? 'as_is',
-  );
-  const [otherLabel, setOtherLabel] = useState<string>(value?.otherLabel ?? '');
+  // Fallback / otherLabel UI was removed in Phase 10 step 6. The fields stay
+  // in the persisted shape so older dashboards round-trip unchanged, but the
+  // editor no longer exposes a way to pick "Diğer" or rename the fallback —
+  // users said the section was clutter. New groupings default to `as_is`.
+  const fallback: 'as_is' | 'other' = value?.fallback ?? 'as_is';
+  const otherLabel = value?.otherLabel ?? '';
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [newLabel, setNewLabel] = useState('');
@@ -42,8 +46,6 @@ export function MapEditor({
   // Re-seed when switching column (props.value changes with column).
   useEffect(() => {
     setMapping({ ...(value?.mapping ?? {}) });
-    setFallback(value?.fallback ?? 'as_is');
-    setOtherLabel(value?.otherLabel ?? '');
     setSelected(new Set());
     setNewLabel('');
     setSearch('');
@@ -153,16 +155,6 @@ export function MapEditor({
     emit(next, fallback, otherLabel);
   }
 
-  function setFallbackMode(next: 'as_is' | 'other'): void {
-    setFallback(next);
-    emit(mapping, next, otherLabel);
-  }
-
-  function setOtherLabelText(next: string): void {
-    setOtherLabel(next);
-    emit(mapping, fallback, next);
-  }
-
   // Existing values side: every distinct value plus any source that was
   // mapped but no longer appears in the raw column (so the user can still
   // see/remove stale mappings).
@@ -202,7 +194,7 @@ export function MapEditor({
               className="text-[10px] uppercase"
               style={{ color: 'var(--color-muted)' }}
             >
-              Mevcut değerler
+              {t('valueGroupings.map.existingValues')}
               {!distinctLoading && (
                 <span className="ml-1 normal-case">
                   ({visibleValues.length}
@@ -221,7 +213,7 @@ export function MapEditor({
                 className="text-[11px] px-1.5 py-0.5 rounded hover:opacity-80 disabled:opacity-40"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Tümünü seç
+                {t('valueGroupings.map.selectAllVisible')}
               </button>
               {selected.size > 0 && (
                 <button
@@ -230,7 +222,7 @@ export function MapEditor({
                   className="text-[11px] px-1.5 py-0.5 rounded hover:opacity-80"
                   style={{ color: 'var(--color-muted)' }}
                 >
-                  Temizle ({selected.size})
+                  {t('valueGroupings.map.clearSelection', { n: selected.size })}
                 </button>
               )}
             </div>
@@ -240,7 +232,7 @@ export function MapEditor({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Değer ara…"
+            placeholder={t('valueGroupings.map.searchValue')}
             className="p-1.5 rounded"
             style={{ border: '1px solid var(--color-border)' }}
           />
@@ -258,7 +250,7 @@ export function MapEditor({
                 className="p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Yükleniyor…
+                {t('valueGroupings.map.loading')}
               </div>
             )}
             {!distinctLoading && visibleValues.length === 0 && (
@@ -266,7 +258,7 @@ export function MapEditor({
                 className="p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Değer yok.
+                {t('valueGroupings.map.noValues')}
               </div>
             )}
             {!distinctLoading &&
@@ -318,7 +310,7 @@ export function MapEditor({
               type="text"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              placeholder="Yeni etiket (örn. İç Anadolu)"
+              placeholder={t('valueGroupings.map.newLabelPlaceholder')}
               className="flex-1 p-1.5 rounded"
               style={{ border: '1px solid var(--color-border)' }}
               onKeyDown={(e) => {
@@ -335,7 +327,7 @@ export function MapEditor({
               className="text-xs px-3 py-1.5 rounded text-white disabled:opacity-40"
               style={{ background: 'var(--color-accent)' }}
             >
-              Seçilenleri grupla
+              {t('valueGroupings.map.groupSelected')}
             </button>
           </div>
         </div>
@@ -349,7 +341,7 @@ export function MapEditor({
             className="text-[10px] uppercase"
             style={{ color: 'var(--color-muted)' }}
           >
-            Gruplar ({groups.length})
+            {t('valueGroupings.map.groups', { n: groups.length })}
           </div>
           <div
             className="flex-1 overflow-auto flex flex-col gap-2"
@@ -360,7 +352,7 @@ export function MapEditor({
                 className="p-2"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Henüz grup yok. Soldan değer seçip etiket ver.
+                {t('valueGroupings.map.noGroupsYet')}
               </div>
             )}
             {groups.map(([label, members]) => (
@@ -377,41 +369,6 @@ export function MapEditor({
         </div>
       </div>
 
-      <fieldset className="flex flex-col gap-1">
-        <legend
-          className="text-[10px] uppercase"
-          style={{ color: 'var(--color-muted)' }}
-        >
-          Eşlenmeyen değerler
-        </legend>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="fallback"
-            checked={fallback === 'as_is'}
-            onChange={() => setFallbackMode('as_is')}
-          />
-          Olduğu gibi bırak
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="fallback"
-            checked={fallback === 'other'}
-            onChange={() => setFallbackMode('other')}
-          />
-          <span>"Diğer" olarak etiketle:</span>
-          <input
-            type="text"
-            value={otherLabel}
-            onChange={(e) => setOtherLabelText(e.target.value)}
-            disabled={fallback !== 'other'}
-            placeholder="Diğer"
-            className="flex-1 p-1 rounded text-xs"
-            style={{ border: '1px solid var(--color-border)' }}
-          />
-        </label>
-      </fieldset>
     </div>
   );
 }
@@ -429,6 +386,7 @@ function GroupCard({
   onRemoveMember: (src: string) => void;
   onDelete: () => void;
 }): JSX.Element {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(label);
 
   useEffect(() => {
@@ -464,10 +422,10 @@ function GroupCard({
         <button
           type="button"
           onClick={onDelete}
-          aria-label="Grubu sil"
+          aria-label={t('valueGroupings.map.deleteGroup')}
           className="text-xs px-1.5 py-1 rounded hover:opacity-80"
           style={{ color: 'var(--color-danger)' }}
-          title="Grubu sil"
+          title={t('valueGroupings.map.deleteGroup')}
         >
           ×
         </button>
@@ -489,7 +447,7 @@ function GroupCard({
             <button
               type="button"
               onClick={() => onRemoveMember(m)}
-              aria-label={`${m} değerini gruptan çıkar`}
+              aria-label={t('valueGroupings.map.removeMember', { value: m })}
               className="opacity-60 hover:opacity-100"
               style={{ color: 'var(--color-muted)' }}
             >

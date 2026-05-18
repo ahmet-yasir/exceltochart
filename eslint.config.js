@@ -42,6 +42,7 @@ export default [
         MutationObserver: 'readonly',
         JSX: 'readonly',
         setTimeout: 'readonly',
+        indexedDB: 'readonly',
         clearTimeout: 'readonly',
         performance: 'readonly',
         requestAnimationFrame: 'readonly',
@@ -55,6 +56,9 @@ export default [
         Performance: 'readonly',
         setInterval: 'readonly',
         clearInterval: 'readonly',
+        fetch: 'readonly',
+        btoa: 'readonly',
+        atob: 'readonly',
       },
     },
     plugins: {
