@@ -10,6 +10,7 @@ import {
   computeZoneLayout,
   type GridBreakpoint,
 } from '@/features/dashboard/default-layouts';
+import type { WidgetKind } from '@/types/widget';
 
 type LoadedState = {
   lg: LayoutItem[] | undefined;
@@ -31,6 +32,7 @@ export function usePersistedLayout(
   zone: LayoutZone,
   widgetIds: readonly string[],
   extraRowsById?: Readonly<Record<string, number>>,
+  widgetKindById?: Readonly<Record<string, WidgetKind>>,
 ): {
   layouts: ResponsiveLayouts<GridBreakpoint>;
   onLayoutChange: (
@@ -75,9 +77,15 @@ export function usePersistedLayout(
 
   // Effective layout = persisted + auto-generated for missing ids.
   const layouts = useMemo<ResponsiveLayouts<GridBreakpoint>>(() => {
-    const lg = computeZoneLayout(zone, widgetIds, persisted.lg, extraRowsById);
+    const lg = computeZoneLayout(
+      zone,
+      widgetIds,
+      persisted.lg,
+      extraRowsById,
+      widgetKindById,
+    );
     return { lg };
-  }, [zone, widgetIds, persisted.lg, extraRowsById]);
+  }, [zone, widgetIds, persisted.lg, extraRowsById, widgetKindById]);
 
   const onLayoutChange = useCallback(
     (_currentLayout: unknown, allLayouts: ResponsiveLayouts<GridBreakpoint>) => {

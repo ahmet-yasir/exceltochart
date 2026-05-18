@@ -122,6 +122,7 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     if (widget.kind === 'compare-table') {
       return (
         <CompareTableWidget
+          widgetId={widget.id}
           title={widget.title}
           spec={spec}
           {...(widget.limit ? { limit: widget.limit } : {})}

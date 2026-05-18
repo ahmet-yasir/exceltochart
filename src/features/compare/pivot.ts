@@ -61,6 +61,44 @@ export function buildCompareDeltas(
   return rows;
 }
 
+/**
+ * Truncate a pivoted compare result to the top-N categories by
+ * `seriesA + seriesB` descending. Selected categories are then
+ * re-sorted into their original source order so a chronological X
+ * axis stays chronological after truncation. No-op when `limit` is
+ * `<= 0` or the pivot already has fewer categories.
+ *
+ * Compare-mode SQL deliberately skips LIMIT (chopping period B for a
+ * low-period-A category would distort the comparison — see
+ * `build-compare-sql.ts`), so widgets apply the user-chosen row cap
+ * here instead, after pivoting onto aligned A/B arrays.
+ */
+export function truncatePivot(
+  pivot: PivotedCompare,
+  limit: number,
+): PivotedCompare {
+  if (limit <= 0 || pivot.categories.length <= limit) return pivot;
+  type Ranked = { cat: string; i: number; sum: number };
+  const ranked: Ranked[] = pivot.categories.map((cat, i) => ({
+    cat,
+    i,
+    sum: (pivot.seriesA[i] ?? 0) + (pivot.seriesB[i] ?? 0),
+  }));
+  ranked.sort((a, b) => b.sum - a.sum);
+  const top = ranked.slice(0, limit);
+  // Re-sort selected by original index so the truncated axis still
+  // reads in the same order the upstream SQL produced (chronological
+  // for time axes, the SQL's deterministic order for the rest).
+  top.sort((a, b) => a.i - b.i);
+  return {
+    categories: top.map((r) => r.cat),
+    seriesA: top.map((r) => pivot.seriesA[r.i] ?? 0),
+    seriesB: top.map((r) => pivot.seriesB[r.i] ?? 0),
+    hasA: pivot.hasA,
+    hasB: pivot.hasB,
+  };
+}
+
 /** Period KPI summary — used by the KPI widget's compare layout. */
 export type CompareKpi = {
   /** Period-A aggregate value, or `null` when missing. */

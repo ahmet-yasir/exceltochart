@@ -38,7 +38,18 @@ type Variant = 'sidebar' | 'compact';
 
 const WARN_THRESHOLD = 500_000;
 const HARD_LIMIT = 1_000_000;
-const CHART_KINDS = new Set<WidgetKind>(['bar', 'line', 'pie']);
+/**
+ * Widget kinds that appear on sheet 2 ("Grafik Verisi"). Includes
+ * `compare-table` so its winners/losers rows ride along on the export
+ * even though the renderer treats them differently from a normal
+ * groupBy-by-metric block.
+ */
+const EXPORTABLE_KINDS = new Set<WidgetKind>([
+  'bar',
+  'line',
+  'pie',
+  'compare-table',
+]);
 
 export function ExcelExportButton({
   variant = 'sidebar',
@@ -118,6 +129,15 @@ export function ExcelExportButton({
           noChartWidgets: t('export.excel.noChartWidgets'),
           periodCol: t('export.excel.periodCol'),
           noChartImages: t('export.excel.noChartImages'),
+          compareTableWinnersHeader: t('compare.table.winnersHeader', {
+            n: '__N__',
+          }),
+          compareTableLosersHeader: t('compare.table.losersHeader', {
+            n: '__N__',
+          }),
+          compareTableCategoryCol: t('compare.table.categoryCol'),
+          compareTableDiffCol: t('compare.table.diffCol'),
+          compareTablePercentCol: t('compare.table.percentCol'),
         },
       };
 
@@ -213,7 +233,7 @@ function buildWidgetExportSpecs(
 
   const out: WidgetExportSpec[] = [];
   for (const w of widgetsState.widgets) {
-    if (!CHART_KINDS.has(w.kind) || !w.groupBy) continue;
+    if (!EXPORTABLE_KINDS.has(w.kind) || !w.groupBy) continue;
     const groupByColumnSqlType = datasetEntry.columns.find(
       (c) => c.name === w.groupBy,
     )?.sqlType;
@@ -226,12 +246,15 @@ function buildWidgetExportSpecs(
     const item: WidgetExportSpec = {
       id: w.id,
       title: w.title,
-      kind: w.kind as 'bar' | 'line' | 'pie',
+      kind: w.kind as 'bar' | 'line' | 'pie' | 'compare-table',
       spec,
       seriesNames: buildSeriesNames(w, t),
       groupByColumn: w.groupBy,
     };
     if (groupByColumnSqlType) item.groupByColumnSqlType = groupByColumnSqlType;
+    if (w.kind === 'compare-table') {
+      item.compareTableLimit = w.limit ?? 10;
+    }
     if (compareConfig) {
       item.compare = {
         config: {

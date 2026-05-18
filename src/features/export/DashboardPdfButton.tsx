@@ -5,6 +5,8 @@ import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { sanitizeFileName } from '@/lib/sanitize-filename';
 import type { FilterExpression } from '@/types/query';
 import { listCharts } from './chart-registry';
+import { listCompareTables } from './compare-table-registry';
+import type { CompareDeltaRow } from '@/features/compare/pivot';
 // Roboto TTFs ship as committed binary assets (Phase 10 step 4) — see
 // `src/assets/fonts/README.md`. Vite resolves these `?url` imports to a
 // hashed same-origin asset URL; the actual font bytes are fetched only
@@ -43,7 +45,8 @@ export function DashboardPdfButton(): JSX.Element | null {
     if (!entry || !activeId) return;
     setError(null);
     const charts = listCharts();
-    if (charts.length === 0) {
+    const compareTables = listCompareTables();
+    if (charts.length === 0 && compareTables.length === 0) {
       setError(t('export.pdf.noCharts'));
       return;
     }
@@ -68,7 +71,15 @@ export function DashboardPdfButton(): JSX.Element | null {
         return [{ title: c.title, dataUrl, w, h }];
       });
 
-      if (snapshots.length === 0) {
+      const compareTableSnaps = compareTables.flatMap((c) => {
+        const snap = c.getSnapshot();
+        // Skip widgets that haven't resolved yet — same policy as
+        // chart snapshots above, so the export doesn't emit empty
+        // pages for half-loaded data.
+        return snap ? [{ title: c.title, ...snap }] : [];
+      });
+
+      if (snapshots.length === 0 && compareTableSnaps.length === 0) {
         setError(t('export.pdf.notReady'));
         return;
       }
@@ -91,7 +102,7 @@ export function DashboardPdfButton(): JSX.Element | null {
         // basename via effectiveDashboardName.
         fileName: effectiveDashboardName(entry),
         rowCount: entry.rowCount,
-        chartCount: snapshots.length,
+        chartCount: snapshots.length + compareTableSnaps.length,
         filters,
         bg,
         fg,
@@ -102,6 +113,20 @@ export function DashboardPdfButton(): JSX.Element | null {
       for (const snap of snapshots) {
         doc.addPage();
         drawChartPage(doc, snap, { bg, fg });
+      }
+
+      for (const cts of compareTableSnaps) {
+        doc.addPage();
+        drawCompareTablePage(doc, cts, {
+          bg,
+          fg,
+          winnersHeader: t('compare.table.winnersHeader', { n: cts.limit }),
+          losersHeader: t('compare.table.losersHeader', { n: cts.limit }),
+          categoryCol: t('compare.table.categoryCol'),
+          diffCol: t('compare.table.diffCol'),
+          percentCol: t('compare.table.percentCol'),
+          noRows: t('common.noData'),
+        });
       }
 
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -175,7 +200,16 @@ type Doc = {
   setTextColor: (r: number, g: number, b: number) => Doc;
   setFontSize: (n: number) => Doc;
   setFont: (family: string, style?: string) => Doc;
-  text: (text: string | string[], x: number, y: number) => Doc;
+  text: (
+    text: string | string[],
+    x: number,
+    y: number,
+    opts?: { align?: 'left' | 'center' | 'right' },
+  ) => Doc;
+  /** Set draw colour used by `rect()` outlines. */
+  setDrawColor: (r: number, g: number, b: number) => Doc;
+  /** Pen width (mm) for the stroke style used by `rect()` outlines. */
+  setLineWidth: (w: number) => Doc;
   splitTextToSize: (text: string, maxWidth: number) => string[];
   addImage: (
     data: string,
@@ -328,6 +362,211 @@ function drawChartPage(
   const x = PAGE_PADDING_MM + (availW - drawW) / 2;
   const y = top + (availH - drawH) / 2;
   doc.addImage(snap.dataUrl, 'PNG', x, y, drawW, drawH);
+}
+
+// ---------------------------------------------------------------------------
+// Compare-table PDF page
+// ---------------------------------------------------------------------------
+
+type CompareTablePageInput = {
+  title: string;
+  winners: CompareDeltaRow[];
+  losers: CompareDeltaRow[];
+  labelA: string;
+  labelB: string;
+};
+
+type CompareTableTheme = {
+  bg: string;
+  fg: string;
+  winnersHeader: string;
+  losersHeader: string;
+  categoryCol: string;
+  diffCol: string;
+  percentCol: string;
+  noRows: string;
+};
+
+/** Column widths in mm for a single compare-table sub-table (sum = 130mm). */
+const CT_SUB_COL_WIDTHS_MM = [45, 25, 25, 20, 15] as const;
+const CT_SUB_TABLE_W_MM = CT_SUB_COL_WIDTHS_MM.reduce((s, w) => s + w, 0);
+const CT_ROW_H_MM = 6;
+const CT_SUB_GAP_MM = 13;
+
+/**
+ * Render a compare-table widget on its own A4-landscape page using
+ * native jsPDF primitives — `text()` for content and `rect()` for cell
+ * borders so it actually looks like a table. html2canvas is forbidden
+ * by the brief, and an ECharts snapshot doesn't apply here (the source
+ * is HTML), so the page is composed cell-by-cell.
+ *
+ * Layout: winners on the left, losers on the right, matching the
+ * side-by-side Excel block. Both sub-tables share the column schema
+ * `[category, period A, period B, delta, percent]` and use the
+ * widget's localized headers so the export matches the live UI.
+ */
+function drawCompareTablePage(
+  doc: Doc,
+  input: CompareTablePageInput,
+  theme: CompareTableTheme,
+): void {
+  paintBackground(doc, theme.bg);
+  const fgRgb = hexToRgb(theme.fg);
+  doc.setTextColor(fgRgb.r, fgRgb.g, fgRgb.b);
+
+  const pageW = doc.internal.pageSize.getWidth();
+  let y = PAGE_PADDING_MM + 6;
+
+  doc.setFontSize(14).setFont('Roboto', 'bold');
+  const titleLines = doc.splitTextToSize(
+    input.title,
+    pageW - PAGE_PADDING_MM * 2,
+  );
+  doc.text(titleLines, PAGE_PADDING_MM, y);
+  y += titleLines.length * 6 + 4;
+
+  const colLabels = [
+    theme.categoryCol,
+    input.labelA,
+    input.labelB,
+    theme.diffCol,
+    theme.percentCol,
+  ];
+
+  // Centre the side-by-side pair horizontally on the page so it
+  // doesn't hug the left margin when the inner tables don't fill the
+  // available width.
+  const pairW = CT_SUB_TABLE_W_MM * 2 + CT_SUB_GAP_MM;
+  const leftMargin = Math.max(PAGE_PADDING_MM, (pageW - pairW) / 2);
+  const winnersX = leftMargin;
+  const losersX = leftMargin + CT_SUB_TABLE_W_MM + CT_SUB_GAP_MM;
+
+  // Sub-table headings sit just above each table.
+  doc.setFontSize(11).setFont('Roboto', 'bold');
+  doc.text(theme.winnersHeader, winnersX, y);
+  doc.text(theme.losersHeader, losersX, y);
+  y += 5;
+
+  // Both sub-tables share the same vertical span so the page looks
+  // balanced; the longer side dictates the row count.
+  const rowCount = Math.max(input.winners.length, input.losers.length);
+
+  drawDeltaSubTable(doc, theme, y, winnersX, colLabels, input.winners, rowCount);
+  drawDeltaSubTable(doc, theme, y, losersX, colLabels, input.losers, rowCount);
+}
+
+/**
+ * Draw one delta sub-table starting at `(x, y)`. `rowCount` is the
+ * shared row count between the two sub-tables so winners and losers
+ * line up vertically when one side has fewer rows than the other.
+ */
+function drawDeltaSubTable(
+  doc: Doc,
+  theme: CompareTableTheme,
+  startY: number,
+  x: number,
+  columnLabels: readonly string[],
+  rows: readonly CompareDeltaRow[],
+  rowCount: number,
+): void {
+  let y = startY;
+
+  // Header row.
+  doc.setFontSize(10).setFont('Roboto', 'bold');
+  drawCompareTableRow(
+    doc,
+    x,
+    y,
+    columnLabels,
+    ['left', 'right', 'right', 'right', 'right'],
+    true,
+  );
+  y += CT_ROW_H_MM;
+
+  if (rowCount === 0) {
+    drawCompareTableRow(
+      doc,
+      x,
+      y,
+      [theme.noRows, '', '', '', ''],
+      ['left', 'right', 'right', 'right', 'right'],
+      false,
+    );
+    return;
+  }
+
+  doc.setFont('Roboto', 'normal');
+  for (let i = 0; i < rowCount; i++) {
+    const r = rows[i];
+    const cells = r
+      ? [
+          r.category,
+          formatPdfNumber(r.valueA),
+          formatPdfNumber(r.valueB),
+          formatPdfDelta(r.delta),
+          formatPdfPercent(r.percent),
+        ]
+      : ['', '', '', '', ''];
+    drawCompareTableRow(
+      doc,
+      x,
+      y,
+      cells,
+      ['left', 'right', 'right', 'right', 'right'],
+      false,
+    );
+    y += CT_ROW_H_MM;
+  }
+}
+
+/**
+ * Draw a single table row at `(x, y)`. Each cell is outlined with
+ * `rect()` so the result reads as a bordered table rather than free
+ * floating text. Header rows get a light grey fill behind the text.
+ */
+function drawCompareTableRow(
+  doc: Doc,
+  x: number,
+  y: number,
+  cells: readonly string[],
+  aligns: readonly ('left' | 'right')[],
+  isHeader: boolean,
+): void {
+  let cx = x;
+  for (let i = 0; i < cells.length; i++) {
+    const w = CT_SUB_COL_WIDTHS_MM[i] ?? 25;
+    // Cell background + border. Header rows get a yellow fill so they
+    // stand out the same way the Excel header cells do (item 2 carry).
+    if (isHeader) doc.setFillColor(255, 235, 110);
+    else doc.setFillColor(255, 255, 255);
+    doc.rect(cx, y, w, CT_ROW_H_MM, isHeader ? 'FD' : 'S');
+
+    const text = cells[i] ?? '';
+    const fitted = doc.splitTextToSize(text, w - 2)[0] ?? '';
+    if (aligns[i] === 'right') {
+      doc.text(fitted, cx + w - 2, y + 4, { align: 'right' });
+    } else {
+      doc.text(fitted, cx + 2, y + 4);
+    }
+    cx += w;
+  }
+}
+
+function formatPdfNumber(n: number): string {
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('tr-TR');
+}
+
+function formatPdfDelta(n: number): string {
+  if (!Number.isFinite(n)) return '—';
+  const abs = Math.abs(n).toLocaleString('tr-TR');
+  return n >= 0 ? `+${abs}` : `-${abs}`;
+}
+
+function formatPdfPercent(p: number | null): string {
+  if (p == null) return '—';
+  const v = (p * 100).toFixed(1);
+  return p >= 0 ? `+${v}%` : `${v}%`;
 }
 
 function paintBackground(doc: Doc, bg: string): void {
