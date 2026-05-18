@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { QuerySpec, DateBucket } from '@/types/query';
@@ -31,6 +31,30 @@ type PieChartWidgetProps = {
   /** When the label column is a bucketed date column, this is the bucket. */
   dateBucket?: DateBucket | undefined;
 };
+
+/**
+ * Resolve the CSS variables used for the in-canvas total badge into
+ * literal hex / rgb values. ECharts' canvas renderer doesn't understand
+ * `var(--…)`, so we need the computed values at option-build time so the
+ * badge survives PNG export (item: pasta png indirildiğinde toplam görünsün).
+ * Falls back to a light-theme palette when running outside the browser
+ * (vitest / SSR) so the helper stays pure-safe.
+ */
+function readBadgeColors(): { fg: string; bg: string; border: string } {
+  if (typeof window === 'undefined') {
+    return { fg: '#0f172a', bg: '#ffffff', border: '#d4d4d8' };
+  }
+  const cs = getComputedStyle(document.documentElement);
+  const pick = (name: string, fallback: string): string => {
+    const v = cs.getPropertyValue(name).trim();
+    return v.length > 0 ? v : fallback;
+  };
+  return {
+    fg: pick('--color-fg', '#0f172a'),
+    bg: pick('--color-bg', '#ffffff'),
+    border: pick('--color-border', '#d4d4d8'),
+  };
+}
 
 /**
  * Build the per-segment label formatter. ECharts' built-in `{c}` token
@@ -83,12 +107,29 @@ export function PieChartWidget({
   const labelKey = spec.groupBy[0] ?? '';
   const isCompare = !!data?.compareMeta;
   const showTotal = options?.pieShowTotal === true;
+  // Tracks which legend segments are currently visible. `null` until the
+  // first legendselectchanged event — treated as "everything visible" so
+  // the initial render shows the unfiltered total.
+  const [legendSel, setLegendSel] = useState<Record<string, boolean> | null>(
+    null,
+  );
+  // Date columns arrive as JS Date instances from DuckDB-WASM; calling
+  // String() on them yields "Tue Jul 02 2024 …", which is the user-visible
+  // garbage on pie segments. Reuse the same formatters bar/line use so the
+  // segment names render as DD.MM.YYYY (or bucketed when dateBucket set).
+  // Declared before any hook that references it — `const` hoisting puts
+  // the binding in TDZ, so the legend-aware totalValue memo below would
+  // throw on first render if this lived under it.
+  const formatLabel = (value: unknown): string =>
+    dateBucket ? formatBucketedDate(value, dateBucket) : formatAxisLabel(value);
   const totalValue = useMemo<number | null>(() => {
     if (!showTotal || !data) return null;
     const metricKey = spec.metrics[0]?.alias ?? '';
     let sum = 0;
     let any = false;
     for (const r of data.rows) {
+      const segName = formatLabel(r[labelKey]);
+      if (legendSel && legendSel[segName] === false) continue;
       const raw = r[metricKey];
       const n =
         typeof raw === 'number'
@@ -102,13 +143,11 @@ export function PieChartWidget({
       }
     }
     return any ? sum : null;
-  }, [showTotal, data, spec.metrics]);
-  // Date columns arrive as JS Date instances from DuckDB-WASM; calling
-  // String() on them yields "Tue Jul 02 2024 …", which is the user-visible
-  // garbage on pie segments. Reuse the same formatters bar/line use so the
-  // segment names render as DD.MM.YYYY (or bucketed when dateBucket set).
-  const formatLabel = (value: unknown): string =>
-    dateBucket ? formatBucketedDate(value, dateBucket) : formatAxisLabel(value);
+    // formatLabel is stable per render via its closure dependencies above
+    // (dateBucket); listing it would force the formatter through the deps
+    // array even though its identity doesn't change between rerenders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showTotal, data, spec.metrics, labelKey, legendSel]);
 
   const option = useMemo<EChartsCoreOption | null>(() => {
     if (!data || data.rows.length === 0) return null;
@@ -119,14 +158,42 @@ export function PieChartWidget({
     const donut = options?.donut !== false;
     const labelPosition = options?.pieLabelPosition ?? 'outside';
     const labelFormat = options?.pieLabelFormat ?? 'both';
-    
+
     // Reduce pie size if labels are outside to prevent cropping/overlap
     const isOutside = labelPosition === 'outside';
-    const radius = donut 
+    const radius = donut
       ? (isOutside ? ['30%', '55%'] : ['40%', '70%'])
       : (isOutside ? [0, '55%'] : [0, '70%']);
     const colors = [...paletteColors(options?.colorPalette)];
     const labelFormatter = buildPieLabelFormatter(labelFormat);
+
+    // Bake the "Toplam: N" badge into the chart canvas as an ECharts
+    // `graphic` element so it's captured by `getDataURL()` — the previous
+    // HTML overlay was invisible in the exported PNG (item: pasta png
+    // indirildiğinde toplam görünsün). CSS vars don't resolve inside
+    // canvas paint, so we read the literal computed values up front.
+    const badgeColors = readBadgeColors();
+    const totalBadge =
+      totalValue != null
+        ? [
+            {
+              type: 'text' as const,
+              left: 8,
+              top: 8,
+              z: 100,
+              style: {
+                text: `${t('widgetSettings.pieTotalLabel')}: ${formatNumber(totalValue)}`,
+                fontSize: DEFAULT_AXIS_FONT_SIZE,
+                fill: badgeColors.fg,
+                backgroundColor: badgeColors.bg,
+                padding: [4, 8] as [number, number],
+                borderColor: badgeColors.border,
+                borderWidth: 1,
+                borderRadius: 4,
+              },
+            },
+          ]
+        : [];
 
     return {
       color: colors,
@@ -139,7 +206,13 @@ export function PieChartWidget({
         bottom: 0,
         show: showLegend,
         textStyle: { color: textColor, fontSize: DEFAULT_AXIS_FONT_SIZE },
+        // Preserve the user's hide/show selections across the option
+        // re-render that legendselectchanged → setLegendSel triggers.
+        // Without this, `notMerge: true` in useEChartsInstance would
+        // reset the legend state on every total-overlay refresh.
+        ...(legendSel ? { selected: legendSel } : {}),
       },
+      graphic: totalBadge,
       series: [
         {
           type: 'pie' as const,
@@ -162,10 +235,36 @@ export function PieChartWidget({
       ],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, labelKey, spec.metrics, theme, options, dateBucket]);
+  }, [data, labelKey, spec.metrics, theme, options, dateBucket, totalValue, legendSel, t]);
 
   const { chartRef, getInstance } = useEChartsInstance(option);
   useChartRegistration(widgetId, title, getInstance);
+
+  // Wire the legend visibility map to the React-side total overlay so
+  // toggling a segment off recomputes the displayed sum. Without this,
+  // ECharts hides the slice + adjusts percent labels but the overlay
+  // stays anchored to the unfiltered sum.
+  useEffect(() => {
+    if (!showTotal) return;
+    const inst = getInstance();
+    if (!inst) return;
+    const handler = (...args: unknown[]): void => {
+      const evt = args[0] as { selected?: Record<string, boolean> } | undefined;
+      if (evt?.selected) setLegendSel({ ...evt.selected });
+    };
+    inst.on('legendselectchanged', handler);
+    return () => {
+      inst.off('legendselectchanged', handler);
+    };
+    // option drives the chart's existence — re-attach if it remounts.
+  }, [showTotal, option, getInstance]);
+
+  // Reset the legend tracker when the data shape changes — otherwise a
+  // stale `legendSel` keyed on the previous category set would hide
+  // every new segment.
+  useEffect(() => {
+    setLegendSel(null);
+  }, [data, labelKey]);
 
   return (
     <WidgetContainer
@@ -192,24 +291,15 @@ export function PieChartWidget({
             {t('compare.pieUnsupported')}
           </div>
         ) : (
-          <>
-            <div ref={chartRef} className="w-full h-full" />
-            {totalValue != null && (
-              <div
-                className="absolute top-1 left-2 text-[11px] px-2 py-0.5 rounded tabular-nums"
-                style={{
-                  background:
-                    'color-mix(in srgb, var(--color-bg) 75%, transparent)',
-                  color: 'var(--color-fg)',
-                  border: '1px solid var(--color-border)',
-                }}
-                aria-label={t('widgetSettings.pieTotalAria')}
-                title={t('widgetSettings.pieTotalLabel')}
-              >
-                {t('widgetSettings.pieTotalLabel')}: {formatNumber(totalValue)}
-              </div>
-            )}
-          </>
+          <div
+            ref={chartRef}
+            className="w-full h-full"
+            aria-label={
+              totalValue != null
+                ? `${t('widgetSettings.pieTotalAria')}: ${formatNumber(totalValue)}`
+                : undefined
+            }
+          />
         )}
       </div>
     </WidgetContainer>
