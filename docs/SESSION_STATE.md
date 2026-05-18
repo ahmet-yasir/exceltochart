@@ -1,7 +1,7 @@
 # Session State
 
-**Updated:** 2026-05-13
-**Current branch:** `phase/10-fixes` (tip `4980c2f`)
+**Updated:** 2026-05-15
+**Current branch:** `phase/10-fixes` (uncommitted follow-ups on top of `4980c2f`)
 **Parent:** `master` @ `5e6a1ba` (post phase-09-complete)
 
 ## Phase status
@@ -38,6 +38,68 @@ breakdown:
   widget titles, chart legends, and Excel chart-data headers. Resolved
   via a new `aggregationLabelKey(agg)` helper paralleling
   `opLabelKey` in `filters/column-types.ts`.
+
+## 2026-05-15 follow-up batch (uncommitted on `phase/10-fixes`)
+
+Seven items requested off-band after the phase-10 closeout. Implemented
+on the same branch per user preference (no separate phase-11 branch).
+
+1. **Compare-table export** — Excel sheet 2 now emits a winners +
+   losers block per compare-table widget (reusing `pivotCompareRows` +
+   `buildCompareDeltas` so the numbers match the on-screen widget
+   exactly). PDF gets a dedicated page per compare-table rendered with
+   native jsPDF text + lines (no html2canvas). New
+   `src/features/export/compare-table-registry.ts` mirrors
+   `chart-registry.ts` so the PDF button can read live snapshots
+   without prop-drilling.
+2. **Excel header yellow fill** — `styleHeaderCell` helper in
+   `build-export-workbook.ts` applies solid `FFFFFF00` + bold to the
+   Veri header row and every Grafik Verisi block header.
+3. **Compare-table draggable** — moved from the static vertical stack
+   into the chart RGL. `default-layouts.ts` now picks per-kind dims
+   (compare-table = 2 × 10 cells); `computeZoneLayout` threads a
+   `widgetKindById` map through `usePersistedLayout` → `DashboardGrid`.
+4. **KPI compare-mode redesign** — extracted `CompareKpiBody` with a
+   four-tier vertical hierarchy: period A label → big value → coloured
+   delta pill → "vs labelB: refValue" reference line.
+5. **Seri kırılımı (new feature)** — `WidgetConfig.breakdownBy` +
+   `breakdownLimit`. `buildSpec` appends the breakdown column to
+   `groupBy` and lifts the SQL row cap to 10 000 (the pivot truncates
+   client-side). New `src/features/breakdown/{pivot,category-key}.ts`
+   does the (primary × breakdown) → top-N series pivot. Bar + Line
+   widgets render breakdown series when active. Query Builder + Widget
+   Settings both expose the panel; mutually exclusive with
+   `extraMetrics`.
+6. **Y-axis title fix** — `grid.left = getYNameGap(...) + 4` (was
+   `… - 22`). Short tick labels used to leave the rotated name at
+   negative X.
+7. **Pie total reactive to legend** — `PieChart` subscribes to
+   ECharts' `legendselectchanged` event and recomputes the overlay
+   total from only the visible segments.
+
+### Files touched
+- `src/types/widget.ts` — breakdownBy/breakdownLimit (item 5)
+- `src/types/query.ts` — WidgetExportSpec kind + compareTableLimit, i18n compare-table strings (item 1)
+- `src/engine/widget-spec.ts` — DEFAULT_BREAKDOWN_LIMIT + groupBy/limit/sort branch (item 5)
+- `src/engine/build-export-workbook.ts` — yellow fill + compare-table block (items 1, 2)
+- `src/features/breakdown/{pivot,category-key}.ts` — new (item 5)
+- `src/features/export/compare-table-registry.ts` — new (item 1)
+- `src/features/export/DashboardPdfButton.tsx` — compare-table pages (item 1)
+- `src/features/export/ExcelExportButton.tsx` — exportable kinds + i18n (items 1, 2)
+- `src/features/dashboard/{DashboardGrid,default-layouts,use-persisted-layout}` — per-kind dims threading (item 3)
+- `src/features/dashboard/Widget.tsx` — pass breakdownBy/Limit + widgetId for compare-table (items 1, 5)
+- `src/features/query-builder/{QueryBuilderModal,WidgetSettingsModal}.tsx` — Seri kırılımı UI (item 5)
+- `src/widgets/BarChart.tsx` / `LineChart.tsx` — y-axis fix + breakdown series (items 5, 6)
+- `src/widgets/CompareTableWidget.tsx` — registry registration (item 1)
+- `src/widgets/KpiCard.tsx` — CompareKpiBody redesign (item 4)
+- `src/widgets/PieChart.tsx` — legendselectchanged → reactive total (item 7)
+- `src/i18n/locales/{tr,en}/common.json` — `queryBuilder.breakdown.*` keys
+- `tests/unit/breakdown-pivot.test.ts` — new (+7 tests)
+
+### Gate at tip
+- `tsc --noEmit`: 0 errors
+- `vitest run`: **267 / 267** (was 260 → +7 breakdown pivot)
+- `eslint`: 0 errors
 
 ## Follow-up regression fixes after the docs-closeout
 
