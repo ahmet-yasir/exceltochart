@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fff; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; padding: 16px; color: #0f172a; }
+  .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #94a3b8; margin-bottom: 8px; margin-top: 12px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+  <div class="section-label">Theme Switcher — closed</div>
+  <div class="row">
+    <button style="display:flex;align-items:center;gap:6px;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:500;background:#f8fafc;color:#0f172a;border:1px solid #e2e8f0;cursor:pointer">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></span>
+      Light
+      <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 5l3 3 3-3" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button style="display:flex;align-items:center;gap:6px;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:500;background:#f8fafc;color:#0f172a;border:1px solid #e2e8f0;cursor:pointer">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></span>
+      Dark
+      <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 5l3 3 3-3" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <div class="section-label">Theme Switcher — open dropdown</div>
+  <div style="position:relative;display:inline-block">
+    <button style="display:flex;align-items:center;gap:6px;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:500;background:#f8fafc;color:#0f172a;border:1px solid #e2e8f0;cursor:pointer">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></span>
+      Light
+      <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 5l3 3 3-3" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <ul style="position:absolute;right:0;top:calc(100% + 4px);border-radius:8px;border:1px solid #e2e8f0;background:#fff;box-shadow:0 4px 12px rgba(15,23,42,0.08);min-width:140px;list-style:none;overflow:hidden;z-index:10">
+      <li><button style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 12px;font-size:12px;background:#f1f5f9;color:#0f172a;border:none;cursor:pointer;text-align:left">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></span>Light
+        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" style="margin-left:auto"><path d="M3 7.5l3 3 5-6" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button></li>
+      <li><button style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 12px;font-size:12px;background:transparent;color:#0f172a;border:none;cursor:pointer;text-align:left">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></span>Dark
+      </button></li>
+      <li><button style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 12px;font-size:12px;background:transparent;color:#0f172a;border:none;cursor:pointer;text-align:left">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#18181b"></span>Minimal
+      </button></li>
+      <li><button style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 12px;font-size:12px;background:transparent;color:#0f172a;border:none;cursor:pointer;text-align:left">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#c026d3"></span>Colorful
+      </button></li>
+    </ul>
+  </div>
+
+  <div class="section-label" style="margin-top:96px">Mode Toggle</div>
+  <div style="display:flex;gap:4px">
+    <button style="font-size:12px;padding:5px 14px;border-radius:6px;border:1px solid #e2e8f0;background:#2563eb;color:#fff;cursor:pointer;font-weight:500">Normal</button>
+    <button style="font-size:12px;padding:5px 14px;border-radius:6px;border:1px solid #e2e8f0;background:transparent;color:#0f172a;cursor:pointer">Karşılaştırma</button>
+  </div>
+</body>
+</html>

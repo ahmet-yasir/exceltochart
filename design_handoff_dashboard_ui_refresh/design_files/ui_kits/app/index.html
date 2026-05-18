@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>exceltocharts</title>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;overflow:hidden}
+body{font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font-family:inherit}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--color-border);border-radius:3px}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+:root{
+  --color-bg:#ffffff;--color-surface:#f8fafc;--color-card:#ffffff;
+  --color-hover:#f1f5f9;--color-active:#e8f0fe;
+  --color-fg:#0f172a;--color-muted:#64748b;
+  --color-accent:#2563eb;--color-accent-subtle:#dbeafe;
+  --color-border:#e2e8f0;--color-shadow:rgba(15,23,42,0.08);
+  --color-danger:#dc2626;--color-success:#16a34a;--color-warning:#d97706;
+  --color-chart-1:#2563eb;--color-chart-2:#7c3aed;--color-chart-3:#059669;
+  --color-chart-4:#d97706;--color-chart-5:#dc2626;--color-chart-6:#0891b2;
+}
+[data-theme="dark"]{
+  --color-bg:#0f172a;--color-surface:#1e293b;--color-card:#1e293b;
+  --color-hover:#334155;--color-active:#1e3a5f;
+  --color-fg:#f1f5f9;--color-muted:#94a3b8;
+  --color-accent:#3b82f6;--color-accent-subtle:#1e3a5f;
+  --color-border:#1e293b;--color-shadow:rgba(0,0,0,0.4);
+  --color-danger:#ef4444;--color-success:#22c55e;--color-warning:#fbbf24;
+  --color-chart-1:#60a5fa;--color-chart-2:#a78bfa;--color-chart-3:#34d399;
+  --color-chart-4:#fbbf24;--color-chart-5:#f87171;--color-chart-6:#22d3ee;
+}
+[data-theme="minimal"]{
+  --color-bg:#fafafa;--color-surface:#f4f4f5;--color-card:#ffffff;
+  --color-hover:#e4e4e7;--color-active:#d4d4d8;
+  --color-fg:#18181b;--color-muted:#a1a1aa;
+  --color-accent:#18181b;--color-accent-subtle:#e4e4e7;
+  --color-border:#e4e4e7;--color-shadow:rgba(0,0,0,0.05);
+  --color-danger:#b91c1c;--color-success:#15803d;--color-warning:#92400e;
+  --color-chart-1:#18181b;--color-chart-2:#52525b;--color-chart-3:#71717a;
+  --color-chart-4:#a1a1aa;--color-chart-5:#d4d4d8;--color-chart-6:#3f3f46;
+}
+[data-theme="colorful"]{
+  --color-bg:#fdf4ff;--color-surface:#faf5ff;--color-card:#ffffff;
+  --color-hover:#f3e8ff;--color-active:#e9d5ff;
+  --color-fg:#1e1b4b;--color-muted:#7c3aed;
+  --color-accent:#c026d3;--color-accent-subtle:#f5d0fe;
+  --color-border:#e9d5ff;--color-shadow:rgba(192,38,211,0.1);
+  --color-danger:#e11d48;--color-success:#059669;--color-warning:#d97706;
+  --color-chart-1:#c026d3;--color-chart-2:#7c3aed;--color-chart-3:#2563eb;
+  --color-chart-4:#059669;--color-chart-5:#e11d48;--color-chart-6:#ea580c;
+}
+body{background:var(--color-bg);color:var(--color-fg);transition:background-color .15s,color .15s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{width:18px;height:18px;border:2.5px solid var(--color-border);border-top-color:var(--color-accent);border-radius:50%;animation:spin .8s linear infinite}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useMemo,useRef} = React;
+
+// ── THEME ──────────────────────────────────────────────────────────────────
+const THEMES=[{id:'light',label:'Light',swatch:'#2563eb'},{id:'dark',label:'Dark',swatch:'#3b82f6'},{id:'minimal',label:'Minimal',swatch:'#18181b'},{id:'colorful',label:'Colorful',swatch:'#c026d3'}];
+function applyTheme(n){n==='light'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',n)}
+
+// ── ICONS ──────────────────────────────────────────────────────────────────
+const IP={
+  menu:<><path d="M3 5h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M3 8h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M3 11h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></>,
+  x:<path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>,
+  plus:<path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>,
+  chevD:<path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"/>,
+  chevR:<path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"/>,
+  drag:<><circle cx="5" cy="4" r="1" fill="currentColor"/><circle cx="5" cy="8" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="4" r="1" fill="currentColor"/><circle cx="9" cy="8" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/></>,
+  settings:<><line x1="2" y1="4" x2="14" y2="4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="10" cy="4" r="1.6" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5"/><line x1="2" y1="8" x2="14" y2="8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="5" cy="8" r="1.6" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5"/><line x1="2" y1="12" x2="14" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="10" cy="12" r="1.6" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5"/></>,
+  save:<><path d="M2 2h9l3 3v9a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/><path d="M5 2v4h6V2M5 15v-4h6v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></>,
+  folder:<path d="M2 5a1 1 0 011-1h3l2 2h5a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1V5z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/>,
+  lock:<><rect x="3" y="8" width="10" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M5 8V5.5a3 3 0 016 0V8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></>,
+  bar:<><rect x="2" y="7" width="3" height="7" rx="1" fill="currentColor"/><rect x="6.5" y="4" width="3" height="10" rx="1" fill="currentColor"/><rect x="11" y="1.5" width="3" height="12.5" rx="1" fill="currentColor"/></>,
+  line:<path d="M2 11l3-4 3 2 3-5 3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"/>,
+  pie:<><path d="M8 2v6h6a6 6 0 11-6-6z" fill="currentColor" opacity=".5"/><path d="M8 8V2a6 6 0 016 6H8z" fill="currentColor"/></>,
+  kpi:<><path d="M2 11l3-3.5 3 2 4-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"/><circle cx="12.5" cy="4.5" r="1.5" fill="currentColor"/></>,
+  grid:<><rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4"/><rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4"/><rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4"/><rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4"/></>,
+  compare:<><path d="M2 4h5v8H2zM9 4h5v8H9z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/><path d="M7 8h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></>,
+  check:<path d="M3 8l4 4 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"/>,
+  upload:<><path d="M8 10V3M5 6l3-3 3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M2 12h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></>,
+  calendar:<><rect x="2" y="3" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M5 1v2M11 1v2M2 7h12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></>,
+  filter:<><path d="M2 4h12M4 7h8M6 10h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></>,
+  data:<><rect x="2" y="2" width="12" height="12" rx="1" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M2 6h12M2 10h12M6 2v12" stroke="currentColor" strokeWidth="1.2"/></>,
+  globe:<><circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M8 2c-2 2-3 3.6-3 6s1 4 3 6M8 2c2 2 3 3.6 3 6s-1 4-3 6M2 8h12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/></>,
+  user:<><circle cx="8" cy="5" r="3" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M2 14c0-3.3 2.7-5 6-5s6 1.7 6 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/></>,
+  storage:<><rect x="2" y="4" width="12" height="3" rx="1" stroke="currentColor" strokeWidth="1.4" fill="none"/><rect x="2" y="9" width="12" height="3" rx="1" stroke="currentColor" strokeWidth="1.4" fill="none"/><circle cx="12" cy="5.5" r=".8" fill="currentColor"/><circle cx="12" cy="10.5" r=".8" fill="currentColor"/></>,
+  export:<><path d="M9 2h4a1 1 0 011 1v10a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1h4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinejoin="round"/><path d="M8 2v7M5 6l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></>,
+  refresh:<path d="M3 8a5 5 0 1 0 1-3M3 3v3h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none"/>,
+};
+function Icon({name,size=16,color,style:s}){
+  return <svg width={size} height={size} viewBox="0 0 16 16" fill="none" style={{flexShrink:0,color:color||'currentColor',...s}}>{IP[name]}</svg>;
+}
+
+// ── MOCK DATA ──────────────────────────────────────────────────────────────
+const DATASETS=[
+  {id:'ds1',name:'Sales_Data_Q3.xlsx',rows:98432,cols:['Region','Month','Sales Amount','Quantity','Product Category','Profit']},
+  {id:'ds2',name:'Inventory_Report_Oct.csv',rows:12840,cols:['SKU','Category','Stock','Price','Supplier']},
+];
+const SAVED_DASHBOARDS=['Q3 Performans Özeti','Bölgesel Satış Ekibi B','Ürün Mix Analizi'];
+const PALETTES=['default','vibrant','pastel','cool','warm','mono'];
+const PALETTE_TR={default:'Varsayılan',vibrant:'Canlı',pastel:'Pastel',cool:'Soğuk',warm:'Sıcak',mono:'Tek Renk'};
+const CHART_COLORS=['#3b82f6','#7c3aed','#059669','#d97706','#dc2626','#0891b2','#ef4444','#22c55e','#a78bfa','#fbbf24','#f87171','#34d399'];
+
+// ── CHART SVGs ─────────────────────────────────────────────────────────────
+function BarSVG({multi}){
+  const v1=[42,68,55,85,72,90,63,78],v2=[30,52,40,65,58,74,50,60];
+  const labels=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu'];
+  const W=280,H=118,pl=28,pr=6,pt=14,pb=20,max=100,yS=(H-pt-pb)/max,slotW=(W-pl-pr)/v1.length,bw=multi?10:17,gap=2;
+  return(
+    <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+      {[0,25,50,75,100].map(v=>(
+        <g key={v}>
+          <line x1={pl} y1={H-pb-v*yS} x2={W-pr} y2={H-pb-v*yS} stroke="var(--color-border)" strokeWidth=".6"/>
+          <text x={pl-3} y={H-pb-v*yS+3} textAnchor="end" fontSize="6.5" fill="var(--color-muted)">{v===0?'0':`${v}K`}</text>
+        </g>
+      ))}
+      {v1.map((v,i)=>{
+        const cx=pl+i*slotW+slotW/2,x1=multi?cx-(bw+gap/2):cx-bw/2;
+        return(<g key={i}>
+          <rect x={x1} y={H-pb-v*yS} width={bw} height={v*yS} fill="var(--color-chart-1)" rx="1.5" opacity=".85"/>
+          {multi&&<rect x={cx+gap/2} y={H-pb-v2[i]*yS} width={bw} height={v2[i]*yS} fill="var(--color-chart-4)" rx="1.5" opacity=".8"/>}
+        </g>);
+      })}
+      <line x1={pl} y1={H-pb} x2={W-pr} y2={H-pb} stroke="var(--color-border)" strokeWidth="1"/>
+      {labels.map((l,i)=><text key={i} x={pl+i*slotW+slotW/2} y={H-pb+9} textAnchor="middle" fontSize="6.5" fill="var(--color-muted)">{l}</text>)}
+      {multi&&<g><rect x={pl} y={3} width={6} height={5} fill="var(--color-chart-1)" rx="1"/><text x={pl+8} y={8} fontSize="6.5" fill="var(--color-muted)">Gelir</text><rect x={pl+40} y={3} width={6} height={5} fill="var(--color-chart-4)" rx="1"/><text x={pl+48} y={8} fontSize="6.5" fill="var(--color-muted)">Hedef</text></g>}
+    </svg>
+  );
+}
+function LineSVG(){
+  const a=[[0,30],[1,22],[2,28],[3,18],[4,14],[5,20],[6,16],[7,12]];
+  const b=[[0,8],[1,12],[2,10],[3,15],[4,18],[5,14],[6,22],[7,28]];
+  const W=280,H=118,pl=28,pr=6,pt=14,pb=20,xS=(W-pl-pr)/7,yS=(H-pt-pb)/40;
+  const d=pts=>pts.map(([x,y],i)=>`${i===0?'M':'L'}${pl+x*xS},${H-pb-y*yS}`).join(' ');
+  const wk=['H1','H2','H3','H4','H5','H6','H7','H8'];
+  return(
+    <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+      {[0,10,20,30,40].map(v=><line key={v} x1={pl} y1={H-pb-v*yS} x2={W-pr} y2={H-pb-v*yS} stroke="var(--color-border)" strokeWidth=".6"/>)}
+      <path d={d(a)} fill="none" stroke="var(--color-chart-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={d(b)} fill="none" stroke="var(--color-chart-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 2"/>
+      <line x1={pl} y1={H-pb} x2={W-pr} y2={H-pb} stroke="var(--color-border)" strokeWidth="1"/>
+      {wk.map((l,i)=><text key={i} x={pl+i*xS} y={H-pb+9} textAnchor="middle" fontSize="6.5" fill="var(--color-muted)">{l}</text>)}
+      <g><line x1={pl} y1={5} x2={pl+10} y2={5} stroke="var(--color-chart-3)" strokeWidth="2" strokeLinecap="round"/><text x={pl+13} y={7.5} fontSize="6.5" fill="var(--color-muted)">Yeni Müşteri</text><line x1={pl+65} y1={5} x2={pl+75} y2={5} stroke="var(--color-chart-2)" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 2"/><text x={pl+78} y={7.5} fontSize="6.5" fill="var(--color-muted)">Elde Tutma</text></g>
+    </svg>
+  );
+}
+function PieSVG(){
+  const slices=[{pct:.38,c:'var(--color-chart-1)',l:'İstanbul'},{pct:.24,c:'var(--color-chart-2)',l:'Ankara'},{pct:.18,c:'var(--color-chart-3)',l:'İzmir'},{pct:.20,c:'var(--color-chart-4)',l:'Diğer'}];
+  const cx=62,cy=58,R=46,iR=20;
+  let ang=-Math.PI/2;
+  const arcs=slices.map(s=>{const st=ang,en=ang+s.pct*2*Math.PI;ang=en;const x1=cx+R*Math.cos(st),y1=cy+R*Math.sin(st),x2=cx+R*Math.cos(en),y2=cy+R*Math.sin(en),lg=s.pct>.5?1:0,mid=st+(en-st)/2;return{path:`M${cx},${cy} L${x1},${y1} A${R},${R} 0 ${lg},1 ${x2},${y2} Z`,c:s.c,l:s.l,mid,pct:s.pct};});
+  return(
+    <svg width="100%" height="100%" viewBox="0 0 280 118" preserveAspectRatio="xMidYMid meet">
+      {arcs.map((a,i)=><path key={i} d={a.path} fill={a.c} opacity=".85"/>)}
+      <circle cx={cx} cy={cy} r={iR} fill="var(--color-bg)"/>
+      <text x={cx} y={cy+3.5} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--color-fg)">Bölge</text>
+      {arcs.map((a,i)=>{const lx=cx+(R+13)*Math.cos(a.mid),ly=cy+(R+13)*Math.sin(a.mid);return<text key={i} x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" fontSize="6.5" fill="var(--color-muted)">{a.l}</text>;})}
+      <g transform="translate(134,14)">{slices.map((s,i)=><g key={i} transform={`translate(0,${i*14})`}><rect width="7" height="7" fill={s.c} rx="1" opacity=".85"/><text x="10" y="6.5" fontSize="7" fill="var(--color-muted)">{s.l} {(s.pct*100).toFixed(0)}%</text></g>)}</g>
+    </svg>
+  );
+}
+function CompareTableSVG(){
+  const r=[{c:'İstanbul',d:'+42,300',p:'+18.2%'},{c:'Ankara',d:'+28,100',p:'+14.5%'},{c:'Bursa',d:'+12,400',p:'+9.1%'}];
+  const f=[{c:'İzmir',d:'-8,900',p:'-5.3%'},{c:'Antalya',d:'-4,200',p:'-3.8%'},{c:'Adana',d:'-1,800',p:'-2.1%'}];
+  return(
+    <svg width="100%" height="100%" viewBox="0 0 280 110" preserveAspectRatio="xMidYMid meet">
+      <text x={4} y={12} fontSize="8.5" fontWeight="700" fill="var(--color-fg)">Artanlar (Top 3)</text>
+      <text x={144} y={12} fontSize="8.5" fontWeight="700" fill="var(--color-fg)">Azalanlar (Top 3)</text>
+      <line x1={2} y1={16} x2={136} y2={16} stroke="var(--color-border)" strokeWidth=".8"/>
+      <line x1={142} y1={16} x2={278} y2={16} stroke="var(--color-border)" strokeWidth=".8"/>
+      {r.map((x,i)=><g key={i} transform={`translate(0,${24+i*16})`}><text x={4} y={9} fontSize="8" fill="var(--color-fg)">{x.c}</text><text x={72} y={9} fontSize="8" fill="var(--color-success)">{x.d}</text><text x={112} y={9} fontSize="8" fill="var(--color-success)">{x.p}</text></g>)}
+      {f.map((x,i)=><g key={i} transform={`translate(140,${24+i*16})`}><text x={4} y={9} fontSize="8" fill="var(--color-fg)">{x.c}</text><text x={54} y={9} fontSize="8" fill="var(--color-danger)">{x.d}</text><text x={90} y={9} fontSize="8" fill="var(--color-danger)">{x.p}</text></g>)}
+    </svg>
+  );
+}
+
+// ── ATOMS ──────────────────────────────────────────────────────────────────
+function Divider(){return <div style={{borderTop:'1px solid var(--color-border)',margin:'5px 0'}}/>;}
+function SLabel({children}){return <div style={{fontSize:10,fontWeight:700,textTransform:'uppercase',letterSpacing:'.07em',color:'var(--color-muted)',marginBottom:4}}>{children}</div>;}
+function TagChip({label}){
+  return <span style={{display:'inline-flex',alignItems:'center',gap:4,padding:'2px 7px',borderRadius:4,background:'var(--color-hover)',border:'1px solid var(--color-border)',fontSize:11,color:'var(--color-fg)'}}>{label}<span style={{color:'var(--color-muted)',cursor:'pointer',lineHeight:1,fontSize:12}}>×</span></span>;
+}
+
+// ── WIDGET CONTAINER ───────────────────────────────────────────────────────
+function WidgetContainer({title,children,onSettings,onRemove,note}){
+  return(
+    <section style={{display:'flex',flexDirection:'column',height:'100%',borderRadius:8,border:'1px solid var(--color-border)',background:'var(--color-card)',overflow:'hidden'}}>
+      <header style={{display:'flex',alignItems:'center',gap:5,padding:'6px 10px',background:'var(--color-surface)',borderBottom:'1px solid var(--color-border)',flexShrink:0}}>
+        <span style={{color:'var(--color-muted)',cursor:'grab',display:'flex'}}><Icon name="drag" size={13}/></span>
+        <span className="truncate" style={{flex:1,fontSize:12,fontWeight:500,color:'var(--color-fg)'}}>{title}</span>
+        {onSettings&&<button onClick={onSettings} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-muted)',display:'flex',padding:2,borderRadius:4}}><Icon name="settings" size={13}/></button>}
+        {onRemove&&<button onClick={onRemove} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-muted)',display:'flex',padding:2,borderRadius:4}}><Icon name="x" size={10}/></button>}
+      </header>
+      <div style={{flex:1,minHeight:0,padding:'6px 6px',overflow:'hidden'}}>{children}</div>
+      {note&&<footer style={{padding:'4px 10px',fontSize:11,fontStyle:'italic',background:'var(--color-surface)',borderTop:'1px solid var(--color-border)',color:'var(--color-muted)'}}>{note}</footer>}
+    </section>
+  );
+}
+
+// ── KPI WIDGET ─────────────────────────────────────────────────────────────
+function KpiWidget({w,isCompare,onRemove,onSettings}){
+  const dc=w.up?'var(--color-success)':'var(--color-danger)';
+  return(
+    <WidgetContainer title={w.title} onRemove={onRemove} onSettings={onSettings}>
+      <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',height:'100%',gap:4,padding:'8px 0'}}>
+        <span style={{fontSize:26,fontWeight:700,fontVariantNumeric:'tabular-nums',color:'var(--color-fg)',lineHeight:1}}>{w.value}</span>
+        {w.delta!=null&&(
+          <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:2}}>
+            <span style={{fontSize:12,fontWeight:600,color:dc}}>{w.up?'▲':'▼'} {w.up?'+':''}{w.delta}%</span>
+            {isCompare&&<span style={{fontSize:10,color:'var(--color-muted)'}}>Mart 2025 vs Mart 2024</span>}
+          </div>
+        )}
+      </div>
+    </WidgetContainer>
+  );
+}
+
+// ── RIGHT PANEL (chart-specific, opens from widget settings btn) ───────────
+function RightPanel({widget,onClose}){
+  const [chartType,setChartType]=useState(widget?.kind||'bar');
+  const [opts,setOpts]=useState({showXAxisLabels:true,showYAxisLabels:true,showLegend:true,showBarLabels:false,smooth:true,colorPalette:'default',xAxisRotation:0,donut:true,pieLabelFormat:'both'});
+  const [limit,setLimit]=useState(10);
+  const [note,setNote]=useState('');
+  const [showSql,setShowSql]=useState(false);
+  const [title,setTitle]=useState(widget?.title||'');
+  const toggle=k=>setOpts(p=>({...p,[k]:!p[k]}));
+  const isBar=chartType==='bar'||chartType==='line';
+  const isPie=chartType==='pie';
+  const isKpi=chartType==='kpi';
+  const CT=[{v:'kpi',l:'KPI',icon:'kpi'},{v:'bar',l:'Bar',icon:'bar'},{v:'line',l:'Çizgi',icon:'line'},{v:'pie',l:'Pasta',icon:'pie'},{v:'compare-table',l:'Kars. Tablo',icon:'compare'}];
+  const mockSql=`SELECT "${isKpi?'Sales Amount':widget?.kind==='pie'?'Product Category':'Region'}", \n  SUM("Sales Amount") AS metric\nFROM "Sales_Data_Q3.xlsx"\nWHERE "Month" BETWEEN\n  '2024-07-01' AND '2024-09-30'\n${!isKpi?`GROUP BY 1\nORDER BY metric DESC\nLIMIT ${limit}`:''}`;
+
+  return(
+    <div style={{width:248,flexShrink:0,background:'var(--color-surface)',borderLeft:'1px solid var(--color-border)',display:'flex',flexDirection:'column',overflowY:'auto'}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 14px',borderBottom:'1px solid var(--color-border)',flexShrink:0}}>
+        <div>
+          <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'.07em',color:'var(--color-muted)'}}>PROPERTIES</div>
+          <div style={{fontSize:10,color:'var(--color-muted)',marginTop:1}}>{widget?.title||'Widget Ayarları'}</div>
+        </div>
+        <button onClick={onClose} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-muted)',display:'flex',padding:2}}><Icon name="x" size={13}/></button>
+      </div>
+
+      <div style={{padding:14,display:'flex',flexDirection:'column',gap:14,flex:1}}>
+        {/* Title */}
+        <div style={{display:'flex',flexDirection:'column',gap:3}}>
+          <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>BAŞLIK</label>
+          <input value={title} onChange={e=>setTitle(e.target.value)} style={{width:'100%',fontSize:12,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}/>
+        </div>
+
+        {/* Chart type */}
+        <div>
+          <SLabel>CHART TYPE</SLabel>
+          <div style={{display:'flex',gap:4,flexWrap:'wrap',marginTop:4}}>
+            {CT.map(t=>(
+              <button key={t.v} onClick={()=>setChartType(t.v)} style={{display:'flex',alignItems:'center',gap:4,padding:'4px 8px',borderRadius:6,cursor:'pointer',fontSize:11,border:`1px solid ${chartType===t.v?'var(--color-accent)':'var(--color-border)'}`,background:chartType===t.v?'var(--color-accent)':'transparent',color:chartType===t.v?'#fff':'var(--color-fg)',fontWeight:chartType===t.v?500:400}}>
+                <Icon name={t.icon} size={11} color={chartType===t.v?'#fff':'var(--color-muted)'}/>
+                {t.l}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Row limit */}
+        {!isKpi&&(
+          <div style={{display:'flex',flexDirection:'column',gap:3}}>
+            <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>SATIR LİMİTİ</label>
+            <input type="number" min={1} max={500} value={limit} onChange={e=>setLimit(Number(e.target.value))} style={{fontSize:12,padding:'4px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none',width:80}}/>
+          </div>
+        )}
+
+        {/* Data mapping */}
+        <div>
+          <SLabel>DATA MAPPING</SLabel>
+          <div style={{display:'flex',flexDirection:'column',gap:8,marginTop:4}}>
+            {!isKpi&&<div><div style={{fontSize:10,color:'var(--color-muted)',marginBottom:3}}>X-AXIS / CATEGORY</div><div style={{display:'flex',gap:3,flexWrap:'wrap'}}><TagChip label="Month ×"/></div></div>}
+            <div><div style={{fontSize:10,color:'var(--color-muted)',marginBottom:3}}>Y-AXIS / VALUES</div><div style={{display:'flex',gap:3,flexWrap:'wrap'}}><TagChip label="Sales Amount ×"/></div></div>
+            <div style={{borderTop:'1px solid var(--color-border)',paddingTop:8}}>
+              <div style={{fontSize:10,color:'var(--color-muted)',marginBottom:5}}>Sales_Data_Q3.xlsx</div>
+              <div style={{display:'flex',gap:3,flexWrap:'wrap'}}>
+                {['Region','Month','Sales Amount','Quantity','Product Category'].map(c=><TagChip key={c} label={`${c} ×`}/>)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Chart options */}
+        {!isKpi&&(
+          <div>
+            <SLabel>GRAFIK SEÇENEKLERİ</SLabel>
+            <div style={{display:'flex',flexDirection:'column',gap:7,marginTop:4}}>
+              {isBar&&[['showXAxisLabels','X ekseni etiketleri'],['showYAxisLabels','Y ekseni etiketleri']].map(([k,l])=>(
+                <label key={k} style={{display:'flex',alignItems:'center',gap:7,fontSize:11,cursor:'pointer',color:'var(--color-fg)'}}>
+                  <input type="checkbox" checked={opts[k]} onChange={()=>toggle(k)} style={{accentColor:'var(--color-accent)'}}/>
+                  {l}
+                </label>
+              ))}
+              <label style={{display:'flex',alignItems:'center',gap:7,fontSize:11,cursor:'pointer',color:'var(--color-fg)'}}>
+                <input type="checkbox" checked={opts.showLegend} onChange={()=>toggle('showLegend')} style={{accentColor:'var(--color-accent)'}}/>
+                Açıklama (legend)
+              </label>
+              {chartType==='bar'&&<label style={{display:'flex',alignItems:'center',gap:7,fontSize:11,cursor:'pointer',color:'var(--color-fg)'}}><input type="checkbox" checked={opts.showBarLabels} onChange={()=>toggle('showBarLabels')} style={{accentColor:'var(--color-accent)'}}/>Bar üstü değer etiketi</label>}
+              {chartType==='line'&&<label style={{display:'flex',alignItems:'center',gap:7,fontSize:11,cursor:'pointer',color:'var(--color-fg)'}}><input type="checkbox" checked={opts.smooth} onChange={()=>toggle('smooth')} style={{accentColor:'var(--color-accent)'}}/>Yumuşak çizgi</label>}
+              {isPie&&<label style={{display:'flex',alignItems:'center',gap:7,fontSize:11,cursor:'pointer',color:'var(--color-fg)'}}><input type="checkbox" checked={opts.donut} onChange={()=>toggle('donut')} style={{accentColor:'var(--color-accent)'}}/>Donut (iç boşluk)</label>}
+              {isPie&&(
+                <div style={{display:'flex',flexDirection:'column',gap:3}}>
+                  <label style={{fontSize:10,color:'var(--color-muted)'}}>Etiket formatı</label>
+                  <select value={opts.pieLabelFormat} onChange={e=>setOpts(p=>({...p,pieLabelFormat:e.target.value}))} style={{fontSize:11,padding:'4px 6px',borderRadius:5,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}>
+                    {['İsim + Değer + Yüzde','İsim + Değer','Sadece Yüzde','Sadece Değer'].map(o=><option key={o}>{o}</option>)}
+                  </select>
+                </div>
+              )}
+              <div style={{display:'flex',flexDirection:'column',gap:3}}>
+                <label style={{fontSize:10,color:'var(--color-muted)'}}>Renk paleti</label>
+                <select value={opts.colorPalette} onChange={e=>setOpts(p=>({...p,colorPalette:e.target.value}))} style={{fontSize:11,padding:'4px 6px',borderRadius:5,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}>
+                  {PALETTES.map(p=><option key={p} value={p}>{PALETTE_TR[p]}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Style colors */}
+        <div>
+          <SLabel>STYLE OPTIONS</SLabel>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:4,marginTop:4}}>
+            {CHART_COLORS.map(c=><div key={c} style={{width:16,height:16,borderRadius:3,background:c,cursor:'pointer'}}/>)}
+          </div>
+        </div>
+
+        {/* Note */}
+        <div style={{display:'flex',flexDirection:'column',gap:3}}>
+          <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>NOT</label>
+          <textarea rows={2} value={note} onChange={e=>setNote(e.target.value)} placeholder="Grafik altına not…" style={{fontSize:11,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none',resize:'vertical'}}/>
+        </div>
+
+        {/* SQL */}
+        <div style={{borderTop:'1px solid var(--color-border)',paddingTop:8}}>
+          <button onClick={()=>setShowSql(v=>!v)} style={{background:'none',border:'none',cursor:'pointer',fontSize:11,fontWeight:600,textTransform:'uppercase',letterSpacing:'.05em',color:'var(--color-muted)',display:'flex',alignItems:'center',gap:4}}>
+            <span>{showSql?'▾':'▸'}</span> SQL göster
+          </button>
+          {showSql&&<pre style={{marginTop:6,fontSize:10,padding:'7px',borderRadius:5,background:'var(--color-bg)',border:'1px solid var(--color-border)',color:'var(--color-fg)',fontFamily:'ui-monospace,monospace',whiteSpace:'pre-wrap',wordBreak:'break-all'}}>{mockSql}</pre>}
+        </div>
+
+        {/* Actions */}
+        <div style={{display:'flex',gap:6,justifyContent:'flex-end',paddingTop:4}}>
+          <button onClick={onClose} style={{fontSize:11,padding:'5px 12px',border:'none',background:'none',color:'var(--color-muted)',cursor:'pointer',borderRadius:6}}>Vazgeç</button>
+          <button onClick={onClose} style={{fontSize:11,padding:'5px 14px',borderRadius:6,border:'none',background:'var(--color-accent)',color:'#fff',cursor:'pointer',fontWeight:500}}>Kaydet</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SUB-PANEL content components ───────────────────────────────────────────
+function SubPanelAddWidget({mode,columns,onAdd,onClose}){
+  const [kind,setKind]=useState('bar');
+  const [title,setTitle]=useState('');
+  const KINDS=[{v:'kpi',l:'KPI',both:true},{v:'bar',l:'Bar',both:true},{v:'line',l:'Çizgi',both:true},{v:'pie',l:'Pasta',norm:true},{v:'compare-table',l:'Kars. Tablo',comp:true}];
+  const sug=kind==='kpi'?'Toplam Satır Sayısı':`${kind} grafiği`;
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:12}}>
+      <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Widget Ekle</div>
+      <div>
+        <label style={{fontSize:10,color:'var(--color-muted)',display:'block',marginBottom:5,fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>Widget Türü</label>
+        <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>
+          {KINDS.map(k=>{
+            const dis=(k.norm&&mode==='compare')||(k.comp&&mode==='normal');
+            return<button key={k.v} onClick={()=>!dis&&setKind(k.v)} disabled={dis} style={{flex:'1 1 60px',fontSize:11,padding:'5px 4px',borderRadius:4,border:`1px solid ${kind===k.v&&!dis?'var(--color-accent)':'var(--color-border)'}`,background:kind===k.v&&!dis?'var(--color-accent)':'transparent',color:kind===k.v&&!dis?'#fff':dis?'var(--color-muted)':'var(--color-fg)',opacity:dis?.4:1,cursor:dis?'not-allowed':'pointer'}}>{k.l}</button>;
+          })}
+        </div>
+      </div>
+      {kind!=='kpi'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:3}}>
+          <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>Grupla</label>
+          <select style={{fontSize:12,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}>
+            {columns.map(c=><option key={c}>{c}</option>)}
+          </select>
+        </div>
+      )}
+      <div style={{display:'flex',flexDirection:'column',gap:3}}>
+        <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>Metrik Sütun</label>
+        <select style={{fontSize:12,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}>
+          {columns.map(c=><option key={c}>{c}</option>)}
+        </select>
+      </div>
+      <div style={{display:'flex',flexDirection:'column',gap:3}}>
+        <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>Toplama</label>
+        <select style={{fontSize:12,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}>
+          {['Sum','Count','Average','Max','Min'].map(a=><option key={a}>{a}</option>)}
+        </select>
+      </div>
+      <div style={{display:'flex',flexDirection:'column',gap:3}}>
+        <label style={{fontSize:10,color:'var(--color-muted)',fontWeight:600,textTransform:'uppercase',letterSpacing:'.06em'}}>Başlık</label>
+        <input value={title||sug} onChange={e=>setTitle(e.target.value)} style={{fontSize:12,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}/>
+      </div>
+      <div style={{display:'flex',gap:6,justifyContent:'flex-end',marginTop:4}}>
+        <button onClick={onClose} style={{fontSize:11,padding:'5px 12px',border:'none',background:'none',color:'var(--color-muted)',cursor:'pointer',borderRadius:6}}>Vazgeç</button>
+        <button onClick={()=>{onAdd({id:`w${Date.now()}`,kind,title:title||sug,mode,value:'0',delta:null,up:true,multi:false});onClose();}} style={{fontSize:11,padding:'5px 14px',borderRadius:6,border:'none',background:'var(--color-accent)',color:'#fff',cursor:'pointer',fontWeight:500}}>Ekle</button>
+      </div>
+    </div>
+  );
+}
+
+function SubPanelFilterSettings({columns}){
+  const [search,setSearch]=useState('');
+  const [pinned,setPinned]=useState(['Month','Region']);
+  const cols=columns.filter(c=>c.toLowerCase().includes(search.toLowerCase()));
+  const toggle=c=>setPinned(p=>p.includes(c)?p.filter(x=>x!==c):[...p,c]);
+  const move=(c,d)=>setPinned(p=>{const i=p.indexOf(c),j=i+d;if(i<0||j<0||j>=p.length)return p;const n=[...p];[n[i],n[j]]=[n[j],n[i]];return n;});
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:10}}>
+      <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Filtre Ayarları</div>
+      <div style={{fontSize:11,color:'var(--color-muted)'}}>Filtre çubuğunda gösterilecek sütunları seçin ve sıralayin.</div>
+      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sütun ara…" style={{fontSize:11,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}/>
+      {pinned.length>0&&(
+        <div>
+          <div style={{fontSize:10,color:'var(--color-muted)',fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:5}}>Sıralama</div>
+          <div style={{border:'1px solid var(--color-border)',borderRadius:6,overflow:'hidden'}}>
+            {pinned.map((c,i)=>(
+              <div key={c} style={{display:'flex',alignItems:'center',gap:6,padding:'5px 8px',borderBottom:i<pinned.length-1?'1px solid var(--color-border)':'none',fontSize:11,color:'var(--color-fg)'}}>
+                <span style={{flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c}</span>
+                <button onClick={()=>move(c,-1)} disabled={i===0} style={{background:'none',border:'none',fontSize:9,cursor:'pointer',color:'var(--color-muted)',opacity:i===0?.3:1}}>▲</button>
+                <button onClick={()=>move(c,1)} disabled={i===pinned.length-1} style={{background:'none',border:'none',fontSize:9,cursor:'pointer',color:'var(--color-muted)',opacity:i===pinned.length-1?.3:1}}>▼</button>
+                <button onClick={()=>toggle(c)} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-danger)',fontSize:13,lineHeight:1}}>×</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div>
+        <div style={{fontSize:10,color:'var(--color-muted)',fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:5}}>Mevcut Sütunlar</div>
+        <div style={{border:'1px solid var(--color-border)',borderRadius:6,overflow:'hidden',maxHeight:160,overflowY:'auto'}}>
+          {cols.map((c,i)=>(
+            <label key={c} style={{display:'flex',alignItems:'center',gap:8,padding:'5px 8px',borderBottom:i<cols.length-1?'1px solid var(--color-border)':'none',fontSize:11,color:'var(--color-fg)',cursor:'pointer',background:'transparent'}}>
+              <input type="checkbox" checked={pinned.includes(c)} onChange={()=>toggle(c)} style={{accentColor:'var(--color-accent)'}}/>
+              <span style={{flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c}</span>
+              <span style={{fontSize:9,color:'var(--color-muted)',textTransform:'uppercase',flexShrink:0}}>text</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div style={{display:'flex',gap:6,justifyContent:'flex-end'}}>
+        <button style={{fontSize:11,padding:'5px 14px',borderRadius:6,border:'none',background:'var(--color-accent)',color:'#fff',cursor:'pointer',fontWeight:500}}>Kaydet</button>
+      </div>
+    </div>
+  );
+}
+
+function SubPanelDataSettings({columns}){
+  const [search,setSearch]=useState('');
+  const cols=columns.filter(c=>c.toLowerCase().includes(search.toLowerCase()));
+  const types={Region:'text',Month:'date','Sales Amount':'numeric',Quantity:'numeric','Product Category':'text',Profit:'numeric'};
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:10}}>
+      <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Veri Ayarları</div>
+      <div style={{fontSize:11,color:'var(--color-muted)'}}>Sütun tiplerini manuel olarak değiştirin.</div>
+      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sütun ara…" style={{fontSize:11,padding:'5px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}/>
+      <div style={{border:'1px solid var(--color-border)',borderRadius:6,overflow:'hidden',maxHeight:220,overflowY:'auto'}}>
+        {cols.map((c,i)=>(
+          <div key={c} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 8px',borderBottom:i<cols.length-1?'1px solid var(--color-border)':'none',fontSize:11,color:'var(--color-fg)'}}>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c}</div>
+              <div style={{fontSize:9,color:'var(--color-muted)',textTransform:'uppercase'}}>{types[c]||'text'} · auto</div>
+            </div>
+            <select defaultValue={types[c]||'auto'} style={{fontSize:10,padding:'3px 5px',borderRadius:4,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)',outline:'none'}}>
+              {['auto','text','numeric','date'].map(t=><option key={t} value={t}>{t==='auto'?'Otomatik':t==='text'?'Metin':t==='numeric'?'Sayı':'Tarih'}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+      <div style={{borderTop:'1px solid var(--color-border)',paddingTop:8}}>
+        <div style={{fontSize:11,fontWeight:600,color:'var(--color-fg)',marginBottom:6}}>Değer Gruplandırma</div>
+        <div style={{fontSize:11,color:'var(--color-muted)',marginBottom:8}}>Kategorik eşleştirme veya sayısal aralık tanımlayın.</div>
+        <button style={{fontSize:11,padding:'5px 10px',borderRadius:6,border:'1px dashed var(--color-accent)',background:'transparent',color:'var(--color-accent)',cursor:'pointer',width:'100%'}}>+ Gruplandırma Ekle</button>
+      </div>
+      <div style={{display:'flex',gap:6,justifyContent:'flex-end'}}>
+        <button style={{fontSize:11,padding:'5px 14px',borderRadius:6,border:'none',background:'var(--color-accent)',color:'#fff',cursor:'pointer',fontWeight:500}}>Uygula</button>
+      </div>
+    </div>
+  );
+}
+
+function SubPanelDashboard(){
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:12}}>
+      <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Pano</div>
+      <div style={{display:'flex',flexDirection:'column',gap:6}}>
+        <button style={{width:'100%',display:'flex',alignItems:'center',gap:8,padding:'8px 10px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-hover)',color:'var(--color-fg)',cursor:'pointer',fontSize:12}}>
+          <Icon name="save" size={15}/> Panoyu Kaydet
+        </button>
+        <button style={{width:'100%',display:'flex',alignItems:'center',gap:8,padding:'8px 10px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-hover)',color:'var(--color-fg)',cursor:'pointer',fontSize:12}}>
+          <Icon name="folder" size={15}/> Pano Yükle
+        </button>
+        <button style={{width:'100%',display:'flex',alignItems:'center',gap:8,padding:'8px 10px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-hover)',color:'var(--color-fg)',cursor:'pointer',fontSize:12}}>
+          <Icon name="export" size={15}/> Excel Olarak Dışa Aktar
+        </button>
+        <button style={{width:'100%',display:'flex',alignItems:'center',gap:8,padding:'8px 10px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-hover)',color:'var(--color-fg)',cursor:'pointer',fontSize:12}}>
+          <Icon name="export" size={15}/> PDF Olarak Dışa Aktar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SubPanelAppearance({theme,setTheme,lang,setLang}){
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:12}}>
+      <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Görünüm</div>
+      <div>
+        <SLabel>TEMA</SLabel>
+        <div style={{display:'flex',flexDirection:'column',gap:4,marginTop:4}}>
+          {THEMES.map(t=>(
+            <button key={t.id} onClick={()=>setTheme(t.id)} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 10px',borderRadius:6,border:`1px solid ${theme===t.id?'var(--color-accent)':'var(--color-border)'}`,background:theme===t.id?'var(--color-accent-subtle)':'transparent',color:'var(--color-fg)',cursor:'pointer',fontSize:12,fontWeight:theme===t.id?500:400}}>
+              <span style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:t.swatch,flexShrink:0}}/>
+              {t.label}
+              {theme===t.id&&<Icon name="check" size={13} style={{marginLeft:'auto',color:'var(--color-accent)'}}/>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Divider/>
+      <div>
+        <SLabel>DİL / LANGUAGE</SLabel>
+        <div style={{display:'flex',gap:6,marginTop:4}}>
+          {[{id:'tr',label:'Türkçe'},{id:'en',label:'English'}].map(l=>(
+            <button key={l.id} onClick={()=>setLang(l.id)} style={{flex:1,padding:'6px 8px',borderRadius:6,border:`1px solid ${lang===l.id?'var(--color-accent)':'var(--color-border)'}`,background:lang===l.id?'var(--color-accent-subtle)':'transparent',color:lang===l.id?'var(--color-accent)':'var(--color-fg)',cursor:'pointer',fontSize:12,fontWeight:lang===l.id?600:400}}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SubPanelStorage(){
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:10}}>
+      <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Depolama</div>
+      <div style={{display:'flex',flexDirection:'column',gap:4}}>
+        <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--color-muted)'}}>
+          <span>Tarayıcı depolama kullanımı</span>
+          <span>18% kullanıldı</span>
+        </div>
+        <div style={{height:6,borderRadius:3,background:'var(--color-border)',overflow:'hidden'}}>
+          <div style={{height:'100%',width:'18%',background:'var(--color-success)',borderRadius:3}}/>
+        </div>
+        <div style={{fontSize:11,color:'var(--color-success)'}}>Boş alan yeterli</div>
+      </div>
+      <Divider/>
+      <div style={{display:'flex',flexDirection:'column',gap:6}}>
+        {DATASETS.map(ds=>(
+          <div key={ds.id} style={{padding:'8px 10px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-hover)',display:'flex',alignItems:'center',gap:8}}>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontSize:11,color:'var(--color-fg)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ds.name}</div>
+              <div style={{fontSize:10,color:'var(--color-muted)'}}>{ds.rows.toLocaleString('tr')} satır</div>
+            </div>
+            <button style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-danger)',fontSize:12,padding:2}}>Sil</button>
+          </div>
+        ))}
+      </div>
+      <button style={{width:'100%',padding:'7px',borderRadius:6,border:'1px solid var(--color-danger)',background:'transparent',color:'var(--color-danger)',cursor:'pointer',fontSize:11,fontWeight:600}}>Tüm Verileri Temizle</button>
+    </div>
+  );
+}
+
+// ── FILTER SLOT ────────────────────────────────────────────────────────────
+function FilterSlot({label,value,icon}){
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:9,fontWeight:700,textTransform:'uppercase',letterSpacing:'.08em',color:'var(--color-muted)'}}>{label}</span>
+      <div style={{display:'flex',alignItems:'center',gap:6,padding:'5px 8px',borderRadius:6,border:'1.5px solid var(--color-accent)',background:'var(--color-surface)',fontSize:12,color:'var(--color-fg)',cursor:'pointer',minWidth:130}}>
+        {icon&&<Icon name={icon} size={12} style={{color:'var(--color-muted)'}}/>}
+        <span style={{flex:1}}>{value}</span>
+        <Icon name="chevD" size={10} style={{color:'var(--color-muted)'}}/>
+      </div>
+    </div>
+  );
+}
+
+// ── THEME DROPDOWN ─────────────────────────────────────────────────────────
+function ThemeDropdown({theme,onChange}){
+  const [open,setOpen]=useState(false);
+  const ref=useRef(null);
+  const cur=THEMES.find(t=>t.id===theme)||THEMES[0];
+  useEffect(()=>{if(!open)return;const h=e=>{if(ref.current&&!ref.current.contains(e.target))setOpen(false)};document.addEventListener('mousedown',h);return()=>document.removeEventListener('mousedown',h)},[open]);
+  return(
+    <div ref={ref} style={{position:'relative'}}>
+      <button onClick={()=>setOpen(v=>!v)} style={{display:'flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',background:'var(--color-hover)',color:'var(--color-fg)',border:'1px solid var(--color-border)',width:'100%'}}>
+        <span style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:cur.swatch}}/>
+        {cur.label}
+        <Icon name="chevD" size={10} style={{color:'var(--color-muted)',marginLeft:'auto'}}/>
+      </button>
+      {open&&(
+        <ul style={{position:'absolute',left:0,right:0,top:'calc(100% + 3px)',borderRadius:8,border:'1px solid var(--color-border)',background:'var(--color-card)',boxShadow:'0 4px 12px var(--color-shadow)',listStyle:'none',overflow:'hidden',zIndex:200}}>
+          {THEMES.map(t=>(
+            <li key={t.id}>
+              <button onClick={()=>{onChange(t.id);setOpen(false)}} style={{display:'flex',alignItems:'center',gap:8,width:'100%',padding:'7px 12px',fontSize:12,cursor:'pointer',background:t.id===theme?'var(--color-hover)':'transparent',color:'var(--color-fg)',border:'none',textAlign:'left'}}>
+                <span style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:t.swatch}}/>
+                {t.label}
+                {t.id===theme&&<Icon name="check" size={12} style={{marginLeft:'auto',color:'var(--color-accent)'}}/>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ── MAIN APP ───────────────────────────────────────────────────────────────
+const INITIAL_WIDGETS=[
+  {id:'w1',kind:'bar',title:'Aylık Gelir vs Hedef',multi:true,mode:'normal'},
+  {id:'w2',kind:'line',title:'Yeni Müşteri vs Elde Tutma',multi:false,mode:'normal'},
+  {id:'w3',kind:'kpi',title:'Toplam Satış',value:'₺847,230',delta:17.2,up:true,mode:'normal'},
+  {id:'w4',kind:'kpi',title:'Yeni Müşteri',value:'1,204',delta:-6.9,up:false,mode:'normal'},
+  {id:'w5',kind:'kpi',title:'Ort. Sipariş',value:'₺3,412',delta:7.2,up:true,mode:'normal'},
+  {id:'w6',kind:'kpi',title:'Dönüşüm',value:'%4.8',delta:0.3,up:true,mode:'normal'},
+  {id:'w7',kind:'bar',title:'Bölgeye Göre Satış',multi:false,mode:'compare'},
+  {id:'w8',kind:'line',title:'Aylık Büyüme Trendi',multi:false,mode:'compare'},
+  {id:'w9',kind:'kpi',title:'Toplam Satış A',value:'₺847K',delta:17.2,up:true,mode:'compare'},
+  {id:'w10',kind:'kpi',title:'Toplam Satış B',value:'₺723K',delta:null,up:false,mode:'compare'},
+  {id:'w11',kind:'compare-table',title:'Kategori Karşılaştırması',mode:'compare'},
+  {id:'w12',kind:'pie',title:'Ürün Kategorisi Dağılımı',multi:false,mode:'normal'},
+];
+
+// Sidebar nav items
+const NAV_ITEMS=[
+  {id:'data',      icon:'upload',   label:'Veri'},
+  {id:'widget',    icon:'plus',     label:'Widget Ekle'},
+  {id:'filter',    icon:'filter',   label:'Filtre Ayarları'},
+  {id:'dataconf',  icon:'data',     label:'Veri Ayarları'},
+  {id:'dashboard', icon:'grid',     label:'Pano'},
+  {id:'appearance',icon:'globe',    label:'Görünüm'},
+  {id:'storage',   icon:'storage',  label:'Depolama'},
+];
+
+function App(){
+  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('etc_theme')||'light'}catch{return 'light'}});
+  const [lang,setLang]=useState('tr');
+  const [mode,setMode]=useState('normal');
+  const [sidebarOpen,setSidebarOpen]=useState(true);
+  const [activeNav,setActiveNav]=useState(null); // which nav item's sub-panel is open
+  const [rightWidget,setRightWidget]=useState(null); // widget whose properties are open in right panel
+  const [activeDs,setActiveDs]=useState(DATASETS[0]);
+  const [widgets,setWidgets]=useState(INITIAL_WIDGETS);
+  const [filterChips,setFilterChips]=useState([{label:'Bölge = İstanbul'}]);
+  const [dashTitle,setDashTitle]=useState('Q3 Performans Özeti');
+  const [editTitle,setEditTitle]=useState(false);
+  const [tweaksVisible,setTweaksVisible]=useState(false);
+
+  useEffect(()=>{applyTheme(theme);try{localStorage.setItem('etc_theme',theme)}catch{}},[theme]);
+  useEffect(()=>{const h=e=>{if(e.data?.type==='__activate_edit_mode')setTweaksVisible(true);if(e.data?.type==='__deactivate_edit_mode')setTweaksVisible(false)};window.addEventListener('message',h);window.parent.postMessage({type:'__edit_mode_available'},'*');return()=>window.removeEventListener('message',h)},[]);
+
+  const visibleWidgets=useMemo(()=>widgets.filter(w=>w.mode===mode),[widgets,mode]);
+  const kpiWidgets=visibleWidgets.filter(w=>w.kind==='kpi');
+  const chartWidgets=visibleWidgets.filter(w=>w.kind!=='kpi');
+  const isCompare=mode==='compare';
+
+  const removeWidget=id=>setWidgets(p=>p.filter(w=>w.id!==id));
+  const addWidget=w=>setWidgets(p=>[...p,w]);
+
+  // clicking same nav toggles sub-panel
+  const handleNav=id=>{
+    setActiveNav(p=>p===id?null:id);
+    setRightWidget(null); // close right panel when opening sub-panel
+  };
+
+  // opening right panel closes sub-panel
+  const openRightPanel=w=>{
+    setRightWidget(w);
+    setActiveNav(null);
+  };
+
+  const subPanelOpen = activeNav !== null;
+  const rightPanelOpen = rightWidget !== null;
+
+  return(
+    <div style={{display:'flex',height:'100vh',overflow:'hidden',background:'var(--color-bg)'}}>
+
+      {/* ── NARROW NAV RAIL (icon + label) — always visible ── */}
+      {(
+        <div style={{width:64,flexShrink:0,background:'var(--color-surface)',borderRight:'1px solid var(--color-border)',display:'flex',flexDirection:'column',alignItems:'center',paddingTop:8,gap:2,overflowY:'auto'}}>
+          {/* Brand icon */}
+          <div style={{width:36,height:36,borderRadius:8,background:'var(--color-accent)',display:'flex',alignItems:'center',justifyContent:'center',marginBottom:8,flexShrink:0}}>
+            <Icon name="bar" size={18} style={{color:'#fff'}}/>
+          </div>
+
+          {NAV_ITEMS.map(item=>(
+            <button key={item.id} onClick={()=>handleNav(item.id)} title={item.label} style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,width:52,padding:'7px 4px',borderRadius:8,cursor:'pointer',border:'none',background:activeNav===item.id?'var(--color-active)':'transparent',color:activeNav===item.id?'var(--color-accent)':'var(--color-muted)',transition:'background .12s'}}>
+              <Icon name={item.icon} size={18} color={activeNav===item.id?'var(--color-accent)':'var(--color-muted)'}/>
+              <span style={{fontSize:8.5,fontWeight:activeNav===item.id?700:500,textAlign:'center',lineHeight:1.2,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:52}}>{item.label}</span>
+            </button>
+          ))}
+
+          <div style={{flex:1}}/>
+
+          {/* Privacy */}
+          <button onClick={()=>handleNav('privacy')} title="Offline Mode" style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,width:52,padding:'7px 4px',borderRadius:8,cursor:'pointer',border:'none',background:'transparent',color:'var(--color-success)',marginBottom:8}}>
+            <Icon name="lock" size={18} style={{color:'var(--color-success)'}}/>
+            <span style={{fontSize:8,fontWeight:600,color:'var(--color-success)'}}>Offline</span>
+          </button>
+        </div>
+      )}
+
+      {/* ── SUB-PANEL (slides in next to nav rail) ── */}
+      {sidebarOpen&&subPanelOpen&&(
+        <div style={{width:240,flexShrink:0,background:'var(--color-bg)',borderRight:'1px solid var(--color-border)',display:'flex',flexDirection:'column',overflowY:'auto'}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 14px',borderBottom:'1px solid var(--color-border)',flexShrink:0}}>
+            <span style={{fontSize:12,fontWeight:700,color:'var(--color-fg)'}}>
+              {NAV_ITEMS.find(n=>n.id===activeNav)?.label||''}
+            </span>
+            <button onClick={()=>setActiveNav(null)} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-muted)',display:'flex',padding:2}}><Icon name="x" size={13}/></button>
+          </div>
+          <div style={{padding:14,flex:1,overflowY:'auto'}}>
+            {activeNav==='data'&&(
+              <div style={{display:'flex',flexDirection:'column',gap:10}}>
+                <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Veri</div>
+                <button style={{width:'100%',padding:'8px 10px',borderRadius:6,border:'none',cursor:'pointer',background:'var(--color-accent)',color:'#fff',fontSize:12,fontWeight:600,display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+                  <Icon name="plus" size={14} style={{color:'#fff'}}/> IMPORT NEW EXCEL
+                </button>
+                <Divider/>
+                <SLabel>YÜKLÜ DOSYALAR</SLabel>
+                {DATASETS.map(ds=>(
+                  <div key={ds.id} onClick={()=>setActiveDs(ds)} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 8px',borderRadius:6,cursor:'pointer',background:activeDs.id===ds.id?'var(--color-active)':'var(--color-hover)',border:`1px solid ${activeDs.id===ds.id?'var(--color-accent)':'var(--color-border)'}`,marginBottom:4}}>
+                    <div style={{width:7,height:7,borderRadius:'50%',background:activeDs.id===ds.id?'var(--color-accent)':'var(--color-border)',flexShrink:0}}/>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{fontSize:11,color:'var(--color-fg)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ds.name}</div>
+                      <div style={{fontSize:9,color:'var(--color-muted)'}}>{ds.rows.toLocaleString('tr')} satır · {ds.cols.length} sütun</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {activeNav==='widget'&&<SubPanelAddWidget mode={mode} columns={activeDs.cols} onAdd={addWidget} onClose={()=>setActiveNav(null)}/>}
+            {activeNav==='filter'&&<SubPanelFilterSettings columns={activeDs.cols}/>}
+            {activeNav==='dataconf'&&<SubPanelDataSettings columns={activeDs.cols}/>}
+            {activeNav==='dashboard'&&<SubPanelDashboard/>}
+            {activeNav==='appearance'&&<SubPanelAppearance theme={theme} setTheme={setTheme} lang={lang} setLang={setLang}/>}
+            {activeNav==='storage'&&<SubPanelStorage/>}
+            {activeNav==='privacy'&&(
+              <div style={{display:'flex',flexDirection:'column',gap:10}}>
+                <div style={{fontSize:12,fontWeight:600,color:'var(--color-fg)'}}>Privacy & Offline Mode</div>
+                <p style={{fontSize:12,color:'var(--color-muted)',lineHeight:1.6}}>Verileriniz tarayıcınızı asla terk etmez. Tüm işlemler DuckDB-WASM ile yerel olarak çalışır.</p>
+                <ul style={{fontSize:11,color:'var(--color-muted)',lineHeight:1.8,paddingLeft:16}}>
+                  <li>Sıfır ağ çağrısı</li>
+                  <li>Dosyalar OPFS'de saklanır</li>
+                  <li>Yapılandırmalar IndexedDB'de</li>
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── MAIN AREA ── */}
+      <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',minWidth:0}}>
+
+        {/* TOP BAR */}
+        <div style={{display:'flex',alignItems:'center',gap:10,padding:'0 14px',height:48,flexShrink:0,background:'var(--color-surface)',borderBottom:'1px solid var(--color-border)'}}>
+          {/* Dashboard title */}
+          <div style={{display:'flex',alignItems:'center',gap:8,flex:1,minWidth:0}}>
+            <span style={{fontSize:12,fontWeight:700,color:'var(--color-muted)',textTransform:'uppercase',letterSpacing:'.06em',whiteSpace:'nowrap'}}>DASHBOARD:</span>
+            {editTitle?(
+              <input autoFocus value={dashTitle} onChange={e=>setDashTitle(e.target.value)} onBlur={()=>setEditTitle(false)} onKeyDown={e=>e.key==='Enter'&&setEditTitle(false)} style={{fontSize:14,fontWeight:500,color:'var(--color-fg)',background:'var(--color-card)',border:'1px solid var(--color-accent)',borderRadius:4,padding:'2px 8px',outline:'none',width:240}}/>
+            ):(
+              <span onClick={()=>setEditTitle(true)} className="truncate" style={{fontSize:14,fontWeight:500,color:'var(--color-fg)',cursor:'pointer',padding:'2px 4px',borderRadius:4}}>{dashTitle}</span>
+            )}
+          </div>
+
+          {/* Mode toggle in top bar */}
+          <div style={{display:'flex',gap:5}}>
+            {[{id:'normal',l:'NORMAL MODE',icon:'grid'},{id:'compare',l:'COMPARISON MODE',icon:'compare'}].map(m=>(
+              <button key={m.id} onClick={()=>setMode(m.id)} style={{display:'flex',alignItems:'center',gap:5,padding:'5px 10px',borderRadius:6,cursor:'pointer',fontSize:11,fontWeight:700,letterSpacing:'.04em',border:`1.5px solid ${mode===m.id?'var(--color-accent)':'var(--color-border)'}`,background:'transparent',color:mode===m.id?'var(--color-fg)':'var(--color-muted)'}}>
+                <Icon name={m.icon} size={12} style={{color:mode===m.id?'var(--color-accent)':'var(--color-muted)'}}/>
+                {m.l}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* CANVAS */}
+        <div style={{flex:1,overflowY:'auto',padding:'14px 16px',display:'flex',flexDirection:'column',gap:12}}>
+
+          {/* Compare banner */}
+          {isCompare&&(
+            <div style={{display:'flex',alignItems:'stretch',gap:0,borderRadius:10,border:'1px solid var(--color-border)',background:'var(--color-card)',overflow:'hidden',boxShadow:'0 1px 2px var(--color-shadow)'}}>
+              <div style={{flex:1,padding:'10px 14px',display:'flex',alignItems:'center',gap:10,borderRight:'1px solid var(--color-border)'}}>
+                <div style={{width:6,height:30,borderRadius:3,background:'var(--color-accent)'}}/>
+                <div style={{display:'flex',flexDirection:'column',gap:1}}>
+                  <span style={{fontSize:9,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--color-muted)'}}>Dönem A</span>
+                  <span style={{fontSize:13,fontWeight:600,color:'var(--color-fg)'}}>Mart 2025</span>
+                </div>
+                <span style={{marginLeft:'auto',fontSize:10,padding:'2px 8px',borderRadius:99,background:'var(--color-accent-subtle)',color:'var(--color-accent)',fontWeight:600}}>Aylık</span>
+              </div>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'center',padding:'0 14px',background:'var(--color-surface)',fontSize:11,fontWeight:700,color:'var(--color-muted)',letterSpacing:'.1em'}}>VS</div>
+              <div style={{flex:1,padding:'10px 14px',display:'flex',alignItems:'center',gap:10,borderLeft:'1px solid var(--color-border)'}}>
+                <div style={{width:6,height:30,borderRadius:3,background:'var(--color-warning)'}}/>
+                <div style={{display:'flex',flexDirection:'column',gap:1}}>
+                  <span style={{fontSize:9,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--color-muted)'}}>Dönem B</span>
+                  <span style={{fontSize:13,fontWeight:600,color:'var(--color-fg)'}}>Mart 2024</span>
+                </div>
+                <button style={{marginLeft:'auto',background:'none',border:'1px solid var(--color-border)',borderRadius:6,padding:'4px 8px',fontSize:10,color:'var(--color-muted)',cursor:'pointer',display:'flex',alignItems:'center',gap:4}}>
+                  <Icon name="calendar" size={11}/> Düzenle
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Filter bar */}
+          <div style={{display:'flex',alignItems:'flex-end',gap:12,flexWrap:'wrap',padding:'10px 14px',borderRadius:8,border:'1.5px solid var(--color-accent)',background:'var(--color-surface)'}}>
+            <FilterSlot label="DATE:" value="July 1 – Sep 30" icon="calendar"/>
+            <FilterSlot label="REGION" value="All Regions"/>
+            <FilterSlot label="PRODUCT CATEGORY" value="All Categories"/>
+            {filterChips.length>0&&(
+              <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:6,marginLeft:'auto'}}>
+                {filterChips.map((c,i)=>(
+                  <span key={i} style={{display:'inline-flex',alignItems:'center',gap:4,padding:'2px 8px',borderRadius:4,background:'var(--color-accent-subtle)',border:'1px solid var(--color-accent)',fontSize:11,fontWeight:500,color:'var(--color-accent)'}}>
+                    {c.label}
+                    <button onClick={()=>setFilterChips(p=>p.filter((_,j)=>j!==i))} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-accent)',fontSize:14,lineHeight:1,padding:0}}>×</button>
+                  </span>
+                ))}
+                <button onClick={()=>setFilterChips([])} style={{fontSize:11,color:'var(--color-danger)',background:'none',border:'none',cursor:'pointer'}}>Tümünü temizle</button>
+              </div>
+            )}
+          </div>
+
+          {/* KPI row */}
+          {kpiWidgets.length>0&&(
+            <div style={{display:'grid',gridTemplateColumns:`repeat(${Math.min(kpiWidgets.length,4)},1fr)`,gap:10}}>
+              {kpiWidgets.map(w=>(
+                <div key={w.id} style={{height:110}}>
+                  <KpiWidget w={w} isCompare={isCompare} onRemove={()=>removeWidget(w.id)} onSettings={()=>openRightPanel(w)}/>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Chart grid */}
+          <div style={{display:'grid',gridTemplateColumns:'repeat(2,1fr)',gap:10}}>
+            {chartWidgets.map(w=>(
+              <div key={w.id} style={{height:w.kind==='compare-table'?150:210}}>
+                <WidgetContainer title={w.title} onRemove={()=>removeWidget(w.id)} onSettings={()=>openRightPanel(w)}>
+                  {w.kind==='bar'&&<BarSVG multi={w.multi}/>}
+                  {w.kind==='line'&&<LineSVG/>}
+                  {w.kind==='pie'&&<PieSVG/>}
+                  {w.kind==='compare-table'&&<CompareTableSVG/>}
+                </WidgetContainer>
+              </div>
+            ))}
+            {/* Drop zone */}
+            <div onClick={()=>handleNav('widget')} style={{height:210,borderRadius:8,border:'1.5px dashed var(--color-border)',background:'var(--color-surface)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:8,cursor:'pointer',color:'var(--color-muted)'}}>
+              <Icon name="grid" size={28} style={{color:'var(--color-border)'}}/>
+              <span style={{fontSize:12}}>[ Drag graphs here to add to dashboard ]</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* ── RIGHT PANEL (widget properties) ── */}
+      {rightPanelOpen&&<RightPanel widget={rightWidget} onClose={()=>setRightWidget(null)}/>}
+
+      {/* ── TWEAKS ── */}
+      {tweaksVisible&&(
+        <div style={{position:'fixed',bottom:20,right:rightPanelOpen?260:20,zIndex:300,background:'var(--color-card)',border:'1px solid var(--color-border)',borderRadius:10,padding:'14px 16px',boxShadow:'0 8px 24px var(--color-shadow)',minWidth:200,fontSize:12,color:'var(--color-fg)',display:'flex',flexDirection:'column',gap:10}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+            <span style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',color:'var(--color-muted)'}}>Tweaks</span>
+            <button onClick={()=>{setTweaksVisible(false);window.parent.postMessage({type:'__edit_mode_dismissed'},'*')}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--color-muted)',fontSize:16}}>×</button>
+          </div>
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            <div>
+              <label style={{fontSize:11,color:'var(--color-muted)',display:'block',marginBottom:4}}>Tema</label>
+              <select value={theme} onChange={e=>setTheme(e.target.value)} style={{width:'100%',fontSize:12,padding:'4px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)'}}>
+                {THEMES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{fontSize:11,color:'var(--color-muted)',display:'block',marginBottom:4}}>Mod</label>
+              <select value={mode} onChange={e=>setMode(e.target.value)} style={{width:'100%',fontSize:12,padding:'4px 8px',borderRadius:6,border:'1px solid var(--color-border)',background:'var(--color-bg)',color:'var(--color-fg)'}}>
+                <option value="normal">Normal</option>
+                <option value="compare">Karşılaştırma</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

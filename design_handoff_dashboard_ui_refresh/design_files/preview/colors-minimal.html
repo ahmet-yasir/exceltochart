@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fafafa; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; padding: 16px; }
+  .section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #a1a1aa; margin: 12px 0 6px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 80px; border-radius: 6px; height: 44px; display: flex; flex-direction: column; justify-content: flex-end; padding: 4px 7px; }
+  .n { font-size: 10px; font-weight: 600; }
+  .h { font-size: 9px; }
+</style>
+</head>
+<body>
+  <div class="section-title">Surfaces</div>
+  <div class="row">
+    <div class="sw" style="background:#fafafa;border:1px solid #e4e4e7">
+      <span class="n" style="color:#a1a1aa">bg</span><span class="h" style="color:#d4d4d8">#fafafa</span>
+    </div>
+    <div class="sw" style="background:#f4f4f5;border:1px solid #e4e4e7">
+      <span class="n" style="color:#a1a1aa">surface</span><span class="h" style="color:#d4d4d8">#f4f4f5</span>
+    </div>
+    <div class="sw" style="background:#e4e4e7;border:1px solid #d4d4d8">
+      <span class="n" style="color:#71717a">hover</span><span class="h" style="color:#a1a1aa">#e4e4e7</span>
+    </div>
+    <div class="sw" style="background:#e4e4e7;border:1px solid #d4d4d8">
+      <span class="n" style="color:#71717a">border</span><span class="h" style="color:#a1a1aa">#e4e4e7</span>
+    </div>
+  </div>
+  <div class="section-title">Accent = fg (monochrome)</div>
+  <div class="row">
+    <div class="sw" style="background:#18181b">
+      <span class="n" style="color:rgba(255,255,255,0.7)">accent/fg</span><span class="h" style="color:rgba(255,255,255,0.4)">#18181b</span>
+    </div>
+    <div class="sw" style="background:#e4e4e7;border:1px solid #d4d4d8">
+      <span class="n" style="color:#52525b">acc-subtle</span><span class="h" style="color:#71717a">#e4e4e7</span>
+    </div>
+    <div class="sw" style="background:#a1a1aa">
+      <span class="n" style="color:rgba(255,255,255,0.8)">muted</span><span class="h" style="color:rgba(255,255,255,0.5)">#a1a1aa</span>
+    </div>
+    <div class="sw" style="background:#b91c1c">
+      <span class="n" style="color:rgba(255,255,255,0.8)">danger</span><span class="h" style="color:rgba(255,255,255,0.5)">#b91c1c</span>
+    </div>
+    <div class="sw" style="background:#15803d">
+      <span class="n" style="color:rgba(255,255,255,0.8)">success</span><span class="h" style="color:rgba(255,255,255,0.5)">#15803d</span>
+    </div>
+  </div>
+</body>
+</html>
