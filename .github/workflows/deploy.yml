@@ -1,0 +1,58 @@
+name: Deploy to GitHub Pages
+
+on:
+  # Auto-deploy on every push to main.
+  push:
+    branches: [main, master]
+  # Allow manual runs from the Actions tab.
+  workflow_dispatch:
+
+# Only one deploy at a time; skip queued runs if a newer commit lands.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # Override at workflow level if the repo is renamed. Falls back
+          # to the vite.config.ts default ('/exceltochart/').
+          VITE_BASE: /${{ github.event.repository.name }}/
+
+      - name: Deploy to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          # Empty commit prevents the SW caching pages from a previous
+          # deploy when an artifact-hash collision would otherwise skip
+          # the push.
+          allow_empty_commit: true
+          # Friendly commit subject so the gh-pages history reads well.
+          commit_message: "deploy: ${{ github.event.head_commit.message }}"
