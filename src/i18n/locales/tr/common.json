@@ -388,6 +388,7 @@
     "en": "English"
   },
   "theme": {
+    "label": "Tema",
     "ariaPattern": "Tema: {{label}}",
     "fallbackLabel": "Açık",
     "options": {

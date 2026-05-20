@@ -16,31 +16,23 @@ export function LanguageSwitcher(): JSX.Element {
   };
 
   return (
-    <div className="flex items-center gap-2 px-1">
-      <label
-        className="text-[11px] uppercase tracking-wide font-semibold"
-        style={{ color: 'var(--color-muted)' }}
-        htmlFor="lang-select"
-      >
-        {t('language.label')}
-      </label>
-      <select
-        id="lang-select"
-        value={i18n.language.startsWith('en') ? 'en' : 'tr'}
-        onChange={(e) => onChange(e.target.value as Locale)}
-        className="text-xs rounded border px-2 py-1"
-        style={{
-          background: 'var(--color-surface)',
-          color: 'var(--color-fg)',
-          borderColor: 'var(--color-border)',
-        }}
-      >
-        {SUPPORTED_LOCALES.map((loc) => (
-          <option key={loc} value={loc}>
-            {t(`language.${loc}`)}
-          </option>
-        ))}
-      </select>
-    </div>
+    <select
+      id="lang-select"
+      value={i18n.language.startsWith('en') ? 'en' : 'tr'}
+      onChange={(e) => onChange(e.target.value as Locale)}
+      aria-label={t('language.label')}
+      className="w-full text-xs rounded-md px-2.5 py-1.5"
+      style={{
+        background: 'var(--color-bg)',
+        color: 'var(--color-fg)',
+        border: '1px solid var(--color-border)',
+      }}
+    >
+      {SUPPORTED_LOCALES.map((loc) => (
+        <option key={loc} value={loc}>
+          {t(`language.${loc}`)}
+        </option>
+      ))}
+    </select>
   );
 }

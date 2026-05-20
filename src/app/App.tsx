@@ -226,9 +226,25 @@ export function App(): JSX.Element {
   ) : null;
 
   const appearanceSubPanel = (
-    <div className="flex flex-col gap-2">
-      <ThemeSwitcher />
-      <LanguageSwitcher />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span
+          className="text-[10px] font-bold uppercase tracking-wide"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          {t('theme.label')}
+        </span>
+        <ThemeSwitcher />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span
+          className="text-[10px] font-bold uppercase tracking-wide"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          {t('language.label')}
+        </span>
+        <LanguageSwitcher />
+      </div>
     </div>
   );
 

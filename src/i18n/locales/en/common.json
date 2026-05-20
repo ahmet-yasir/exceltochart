@@ -388,6 +388,7 @@
     "en": "English"
   },
   "theme": {
+    "label": "Theme",
     "ariaPattern": "Theme: {{label}}",
     "fallbackLabel": "Light",
     "options": {
