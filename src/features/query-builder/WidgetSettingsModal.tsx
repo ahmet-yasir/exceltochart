@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WidgetConfig, ChartOptions, ColorPalette } from '@/types/widget';
 import type { DateBucket } from '@/types/query';
@@ -12,9 +11,8 @@ import {
 import { buildSql, formatSqlForDisplay } from '@/engine/build-sql';
 import { useDatasetStore } from '@/store/dataset-store';
 import { isDateType } from '@/features/filters/column-types';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
 
-type WidgetSettingsModalProps = {
+type WidgetSettingsFormProps = {
   widget: WidgetConfig;
   onSave: (patch: Partial<WidgetConfig>) => void;
   onClose: () => void;
@@ -49,16 +47,16 @@ const PALETTE_OPTION_VALUES: ColorPalette[] = [
 const DATE_BUCKET_OPTION_VALUES: DateBucket[] = ['day', 'month', 'year'];
 
 /**
- * Modal for editing an existing widget's settings:
- * title, chart display options, note, and row limit.
+ * Inline settings form for an existing widget — rendered inside the
+ * right panel (Phase 11 batch 4). Edits title, chart display options,
+ * note, and row limit; submit applies via `onSave`, then `onClose`.
  */
-export function WidgetSettingsModal({
+export function WidgetSettingsForm({
   widget,
   onSave,
   onClose,
-}: WidgetSettingsModalProps): JSX.Element {
+}: WidgetSettingsFormProps): JSX.Element {
   const { t } = useTranslation();
-  const trapRef = useFocusTrap();
   const [showSql, setShowSql] = useState(false);
   const [title, setTitle] = useState(widget.title);
   const [limit, setLimit] = useState(widget.limit ?? 10);
@@ -104,14 +102,6 @@ export function WidgetSettingsModal({
   const previewSql = formatSqlForDisplay(
     buildSql(buildSpec(widget, filters, groupBySqlType, valueGroupings)),
   );
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
 
   const isChart = widget.kind !== 'kpi';
   const isPie = widget.kind === 'pie';
@@ -168,38 +158,8 @@ export function WidgetSettingsModal({
     setOpts((prev) => ({ ...prev, [key]: val }));
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0, 0, 0, 0.4)' }}
-    >
-      <div
-        ref={trapRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('widgetSettings.title')}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[80vh] overflow-y-auto outline-none"
-        style={{
-          background: 'var(--color-bg)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--color-fg)',
-        }}
-      >
-        <header className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">{t('widgetSettings.title')}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close')}
-            className="text-lg opacity-70 hover:opacity-100"
-            style={{ color: 'var(--color-muted)' }}
-          >
-            ×
-          </button>
-        </header>
-
+  return (
+    <div className="flex flex-col gap-3" style={{ color: 'var(--color-fg)' }}>
         {/* Title */}
         <Field label={t('widgetSettings.titleField')}>
           <input
@@ -676,9 +636,71 @@ export function WidgetSettingsModal({
             {t('common.save')}
           </button>
         </div>
+    </div>
+  );
+}
+
+/**
+ * Right-side panel wrapper that hosts {@link WidgetSettingsForm}
+ * (Phase 11 batch 4). Sits beside the main canvas at 248px width;
+ * mount/unmount is driven by `useUiStore.widgetSettingsTarget`.
+ */
+export function WidgetSettingsRightPanel({
+  widget,
+  onSave,
+  onClose,
+}: WidgetSettingsFormProps): JSX.Element {
+  const { t } = useTranslation();
+  return (
+    <aside
+      className="shrink-0 flex flex-col overflow-y-auto"
+      style={{
+        width: 'var(--right-panel-width)',
+        background: 'var(--color-surface)',
+        borderLeft: '1px solid var(--color-border)',
+      }}
+      aria-label={t('widgetSettings.title')}
+    >
+      <header
+        className="flex items-start justify-between gap-2 px-3.5 py-2.5 border-b shrink-0"
+        style={{ borderColor: 'var(--color-border)' }}
+      >
+        <div className="min-w-0 flex-1">
+          <div
+            className="text-[11px] font-bold uppercase"
+            style={{ color: 'var(--color-muted)', letterSpacing: '0.07em' }}
+          >
+            {t('widgetSettings.title')}
+          </div>
+          <div
+            className="text-[10px] truncate"
+            style={{ color: 'var(--color-muted)' }}
+            title={widget.title}
+          >
+            {widget.title}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('common.close')}
+          className="flex items-center justify-center p-0.5 border-0 bg-transparent cursor-pointer hover:opacity-80 shrink-0"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
+            <path
+              d="M2 2L12 12M12 2L2 12"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      </header>
+      <div className="flex-1 p-3.5">
+        <WidgetSettingsForm widget={widget} onSave={onSave} onClose={onClose} />
       </div>
-    </div>,
-    document.body,
+    </aside>
   );
 }
 

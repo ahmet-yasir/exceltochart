@@ -16,6 +16,7 @@ import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { DashboardPdfButton } from '@/features/export/DashboardPdfButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
 import { QueryBuilderForm } from '@/features/query-builder/QueryBuilderModal';
+import { WidgetSettingsRightPanel } from '@/features/query-builder/WidgetSettingsModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar } from '@/components/Sidebar';
@@ -55,6 +56,12 @@ export function App(): JSX.Element {
   const pinnedCols = usePinnedFiltersStore((s) => s.columns);
 
   const setActiveNav = useUiStore((s) => s.setActiveNav);
+  const widgetSettingsTarget = useUiStore((s) => s.widgetSettingsTarget);
+  const setWidgetSettingsTarget = useUiStore((s) => s.setWidgetSettingsTarget);
+  const updateWidget = useWidgetsStore((s) => s.updateWidget);
+  const settingsWidget = widgetSettingsTarget
+    ? widgets.find((w) => w.id === widgetSettingsTarget)
+    : undefined;
 
   // Load / seed widgets when the active (dataset, mode) changes.
   useEffect(() => {
@@ -437,6 +444,17 @@ export function App(): JSX.Element {
         )}
         </div>
       </main>
+
+      {/* Widget settings — right panel (mutually exclusive with sub-panel) */}
+      {settingsWidget && (
+        <WidgetSettingsRightPanel
+          widget={settingsWidget}
+          onSave={(patch) => {
+            void updateWidget(settingsWidget.id, patch);
+          }}
+          onClose={() => setWidgetSettingsTarget(null)}
+        />
+      )}
 
       {/* Privacy detail modal */}
       <PrivacyModal />

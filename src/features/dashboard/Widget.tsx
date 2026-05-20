@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WidgetConfig } from '@/types/widget';
 import type { Aggregation, FilterExpression } from '@/types/query';
@@ -8,9 +8,8 @@ import { BarChartWidget } from '@/widgets/BarChart';
 import { LineChartWidget } from '@/widgets/LineChart';
 import { PieChartWidget } from '@/widgets/PieChart';
 import { CompareTableWidget } from '@/widgets/CompareTableWidget';
-import { WidgetSettingsModal } from '@/features/query-builder/WidgetSettingsModal';
-import { useWidgetsStore } from '@/store/widgets-store';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useUiStore } from '@/store/ui-store';
 import { isDateType } from '@/features/filters/column-types';
 import { DEFAULT_DATE_BUCKET } from '@/engine/widget-spec';
 
@@ -38,17 +37,13 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     () => buildSpec(widget, filters, groupByColumnSqlType, valueGroupings),
     [widget, filters, groupByColumnSqlType, valueGroupings],
   );
-  const updateWidget = useWidgetsStore((s) => s.updateWidget);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const setWidgetSettingsTarget = useUiStore((s) => s.setWidgetSettingsTarget);
 
   const handleRemove = useMemo(
     () => (): void => onRemove(widget.id),
     [widget.id, onRemove],
   );
-  const handleSettings = (): void => setSettingsOpen(true);
-  const handleSave = (patch: Partial<WidgetConfig>): void => {
-    void updateWidget(widget.id, patch);
-  };
+  const handleSettings = (): void => setWidgetSettingsTarget(widget.id);
 
   // Build series name map from metric aliases → column labels. Prefers the
   // user-edited `label` when present, otherwise falls back to the localized
@@ -152,16 +147,5 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     );
   })();
 
-  return (
-    <>
-      {inner}
-      {settingsOpen && (
-        <WidgetSettingsModal
-          widget={widget}
-          onSave={handleSave}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-    </>
-  );
+  return inner;
 }
