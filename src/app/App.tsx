@@ -349,16 +349,6 @@ export function App(): JSX.Element {
                       {formatPeriod(t, compareConfig.granularity, compareConfig.periodA)}
                     </span>
                   </div>
-                  <span
-                    className="ml-auto text-[10px] font-semibold rounded-full"
-                    style={{
-                      padding: '2px 8px',
-                      background: 'var(--color-accent-subtle)',
-                      color: 'var(--color-accent)',
-                    }}
-                  >
-                    {t(`mode.granularity.${compareConfig.granularity}`)}
-                  </span>
                 </div>
                 <div
                   className="flex items-center justify-center text-[11px] font-bold uppercase"
@@ -394,12 +384,6 @@ export function App(): JSX.Element {
                       {formatPeriod(t, compareConfig.granularity, compareConfig.periodB)}
                     </span>
                   </div>
-                  <span
-                    className="ml-auto text-[10px]"
-                    style={{ color: 'var(--color-muted)' }}
-                  >
-                    · {compareConfig.dateColumn}
-                  </span>
                 </div>
               </div>
             ) : (
