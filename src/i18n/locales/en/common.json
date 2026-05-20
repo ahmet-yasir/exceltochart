@@ -17,6 +17,9 @@
       "dashboard": "Dashboard",
       "appearance": "Appearance"
     },
+    "data": {
+      "rowCountLine": "{{rows}} rows · {{cols}} columns"
+    },
     "section": {
       "data": "Data",
       "widget": "Widget",

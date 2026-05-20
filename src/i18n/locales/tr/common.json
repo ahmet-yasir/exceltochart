@@ -17,6 +17,9 @@
       "dashboard": "Pano",
       "appearance": "Görünüm"
     },
+    "data": {
+      "rowCountLine": "{{rows}} satır · {{cols}} sütun"
+    },
     "section": {
       "data": "Veri",
       "widget": "Widget",

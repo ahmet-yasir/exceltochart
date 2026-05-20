@@ -33,7 +33,7 @@ import type { WidgetConfig } from '@/types/widget';
  * main area with filter bar + widget grid + data table.
  */
 export function App(): JSX.Element {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const status = useDatasetStore((s) => s.status);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
@@ -149,6 +149,44 @@ export function App(): JSX.Element {
         >
           {status.message}
         </span>
+      )}
+      {activeEntry && (
+        <div
+          className="flex items-center gap-2 rounded-md mt-1"
+          style={{
+            padding: '7px 8px',
+            background: 'var(--color-hover)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
+          <span
+            className="shrink-0 rounded-full"
+            style={{
+              width: 7,
+              height: 7,
+              background: 'var(--color-accent)',
+            }}
+            aria-hidden
+          />
+          <div className="min-w-0 flex-1">
+            <div
+              className="text-xs truncate"
+              style={{ color: 'var(--color-fg)' }}
+              title={effectiveDashboardName(activeEntry)}
+            >
+              {effectiveDashboardName(activeEntry)}
+            </div>
+            <div
+              className="truncate"
+              style={{ fontSize: '10px', color: 'var(--color-muted)' }}
+            >
+              {t('sidebar.data.rowCountLine', {
+                rows: activeEntry.rowCount.toLocaleString(i18n.language),
+                cols: activeEntry.columns.length,
+              })}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

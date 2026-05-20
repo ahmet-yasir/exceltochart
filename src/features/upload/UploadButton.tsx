@@ -75,15 +75,23 @@ export function UploadButton(): JSX.Element {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="w-full">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={busy || blocked}
         title={blocked ? t('upload.blockedTooltip') : undefined}
-        className="px-4 py-2 rounded-md text-white font-medium disabled:opacity-50"
+        className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-white text-xs font-semibold disabled:opacity-50"
         style={{ background: 'var(--color-accent)' }}
       >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+          <path
+            d="M8 3v10M3 8h10"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
         {busy ? t('upload.loading') : t('upload.button')}
       </button>
       <input
