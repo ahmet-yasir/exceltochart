@@ -16,8 +16,7 @@ export type SidebarModalKey =
   | 'column-settings'
   | 'value-groupings'
   | 'column-match'
-  | 'import-review'
-  | 'query-builder';
+  | 'import-review';
 
 /**
  * Sidebar nav item identifier — drives which sub-panel is open beside

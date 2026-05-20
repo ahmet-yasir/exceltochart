@@ -14,7 +14,7 @@ import { SaveLoadButtons } from '@/features/save-load/SaveLoadButtons';
 import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { DashboardPdfButton } from '@/features/export/DashboardPdfButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
-import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
+import { QueryBuilderForm } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar } from '@/components/Sidebar';
@@ -51,8 +51,7 @@ export function App(): JSX.Element {
   const mode = useModeStore((s) => s.mode);
   const compareConfig = useCompareConfigStore((s) => s.config);
 
-  const builderOpen = useUiStore((s) => s.activeModal === 'query-builder');
-  const setActiveModal = useUiStore((s) => s.setActiveModal);
+  const setActiveNav = useUiStore((s) => s.setActiveNav);
 
   // Load / seed widgets when the active (dataset, mode) changes.
   useEffect(() => {
@@ -192,17 +191,12 @@ export function App(): JSX.Element {
   );
 
   const widgetSubPanel = activeEntry ? (
-    <button
-      type="button"
-      onClick={() => setActiveModal('query-builder')}
-      className="text-xs px-3 py-2 rounded hover:opacity-80 text-left w-full"
-      style={{
-        color: 'var(--color-accent)',
-        border: '1px dashed var(--color-accent)',
-      }}
-    >
-      {t('widgetActions.addWidget')}
-    </button>
+    <QueryBuilderForm
+      datasetId={activeEntry.id}
+      columns={activeEntry.columns}
+      onAdd={handleAddWidget}
+      onClose={() => setActiveNav(null)}
+    />
   ) : null;
 
   const filterSubPanel = activeEntry ? (
@@ -353,17 +347,6 @@ export function App(): JSX.Element {
 
       {/* Privacy detail modal */}
       <PrivacyModal />
-
-      {/* Query Builder modal */}
-      {activeEntry && (
-        <QueryBuilderModal
-          open={builderOpen}
-          onClose={() => setActiveModal(null)}
-          datasetId={activeEntry.id}
-          columns={activeEntry.columns}
-          onAdd={handleAddWidget}
-        />
-      )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { Aggregation } from '@/types/query';
@@ -11,12 +10,11 @@ import {
   DEFAULT_BREAKDOWN_LIMIT,
   DEFAULT_CHART_LIMIT,
 } from '@/engine/widget-spec';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useModeStore } from '@/store/mode-store';
 import type { DashboardMode } from '@/persistence/config-db';
 
-type QueryBuilderModalProps = {
-  open: boolean;
+type QueryBuilderFormProps = {
+  /** Called after a widget is added; also wired to the Cancel button. */
   onClose: () => void;
   datasetId: string;
   columns: ColumnMeta[];
@@ -85,14 +83,19 @@ type ExtraMetric = {
   aggregation: Aggregation;
 };
 
-export function QueryBuilderModal({
-  open,
+/**
+ * Inline form for building a new widget — rendered directly inside the
+ * sidebar's "Widget Ekle" sub-panel (Phase 11 batch 2.3). Previously
+ * wrapped in a modal portal; the modal shell was removed so the form
+ * lives natively in the sub-panel and the sidebar's existing close
+ * affordances govern dismissal.
+ */
+export function QueryBuilderForm({
   onClose,
   datasetId,
   columns,
   onAdd,
-}: QueryBuilderModalProps): JSX.Element | null {
-  const trapRef = useFocusTrap(open);
+}: QueryBuilderFormProps): JSX.Element {
   const { t } = useTranslation();
   const mode = useModeStore((s) => s.mode);
   type RenderableKind = KindOption & {
@@ -133,8 +136,10 @@ export function QueryBuilderModal({
   // after creation.
   const [pieShowTotal, setPieShowTotal] = useState(false);
 
+  // Reset the form whenever the column set changes (active dataset
+  // swap or schema rebuild). The sub-panel mount cycle handles the
+  // initial-open reset implicitly: switching nav unmounts the form.
   useEffect(() => {
-    if (!open) return;
     const firstCol = columns[0]?.name ?? '';
     const secondCol = columns[1]?.name ?? firstCol;
     setKind('bar');
@@ -148,16 +153,7 @@ export function QueryBuilderModal({
     setTitleTouched(false);
     setRowCountKpi(false);
     setPieShowTotal(false);
-  }, [open, columns]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+  }, [columns]);
 
   const metricCol = columns.find((c) => c.name === metricColumn);
   const availableAggs = useMemo(
@@ -251,40 +247,8 @@ export function QueryBuilderModal({
     onClose();
   };
 
-  if (!open) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0, 0, 0, 0.4)' }}
-    >
-      <div
-        ref={trapRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('queryBuilder.title')}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg shadow-lg flex flex-col gap-3 p-5 max-h-[85vh] overflow-y-auto outline-none"
-        style={{
-          background: 'var(--color-bg)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--color-fg)',
-        }}
-      >
-        <header className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">{t('queryBuilder.title')}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close')}
-            className="text-lg opacity-70 hover:opacity-100"
-            style={{ color: 'var(--color-muted)' }}
-          >
-            ×
-          </button>
-        </header>
-
+  return (
+    <div className="flex flex-col gap-3" style={{ color: 'var(--color-fg)' }}>
         {/* Widget kind */}
         <div>
           <label className="block text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
@@ -519,28 +483,26 @@ export function QueryBuilderModal({
           />
         </div>
 
-        <div className="flex gap-2 justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs px-3 py-1 rounded"
-            style={{ color: 'var(--color-muted)' }}
-          >
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!canSubmit}
-            className="text-xs px-3 py-1 rounded text-white disabled:opacity-50"
-            style={{ background: 'var(--color-accent)' }}
-          >
-            {t('common.add')}
-          </button>
-        </div>
+      <div className="flex gap-2 justify-end">
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-xs px-3 py-1 rounded"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={!canSubmit}
+          className="text-xs px-3 py-1 rounded text-white disabled:opacity-50"
+          style={{ background: 'var(--color-accent)' }}
+        >
+          {t('common.add')}
+        </button>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }
 
