@@ -32,19 +32,20 @@ export function ValueGroupingsButton(): JSX.Element | null {
       <button
         type="button"
         onClick={() => setActiveModal('value-groupings')}
-        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left flex items-center justify-between gap-2"
+        className="w-full text-xs px-2.5 py-2 rounded-md hover:opacity-80 text-left flex items-center justify-between gap-2"
         style={{
-          color: 'var(--color-accent)',
-          border: '1px dashed var(--color-accent)',
+          color: 'var(--color-fg)',
+          background: 'var(--color-hover)',
+          border: '1px solid var(--color-border)',
         }}
       >
         <span>{t('sidebar.button.valueGroupings')}</span>
         {count > 0 && (
           <span
-            className="text-[10px] px-1.5 rounded"
+            className="text-[10px] px-1.5 rounded font-semibold"
             style={{
-              background: 'var(--color-accent)',
-              color: 'var(--color-bg)',
+              background: 'var(--color-accent-subtle)',
+              color: 'var(--color-accent)',
             }}
           >
             {count}
