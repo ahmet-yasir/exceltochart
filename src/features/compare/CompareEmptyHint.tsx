@@ -33,9 +33,9 @@ export function CompareEmptyHint({
       role="status"
       className="absolute bottom-1 left-2 right-2 px-2 py-1 rounded text-[11px] text-center pointer-events-none"
       style={{
-        background: 'color-mix(in srgb, var(--color-warning, #d97706) 18%, var(--color-bg))',
+        background: 'color-mix(in srgb, var(--color-warning) 18%, var(--color-bg))',
         color: 'var(--color-fg)',
-        border: '1px solid color-mix(in srgb, var(--color-warning, #d97706) 50%, transparent)',
+        border: '1px solid color-mix(in srgb, var(--color-warning) 50%, transparent)',
       }}
     >
       {message}
