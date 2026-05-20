@@ -41,11 +41,16 @@ export function FilterChip({ filter, onRemove }: FilterChipProps): JSX.Element {
 
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium max-w-[240px]"
+      className="inline-flex items-center gap-1 rounded text-[11px] font-medium max-w-[240px]"
       style={{
-        background: isDrilldown ? 'var(--color-accent)' : 'var(--color-surface)',
-        color: isDrilldown ? '#ffffff' : 'var(--color-fg)',
-        border: isDrilldown ? 'none' : '1px solid var(--color-border)',
+        padding: '2px 8px',
+        background: isDrilldown
+          ? 'var(--color-accent)'
+          : 'var(--color-accent-subtle)',
+        color: isDrilldown ? '#ffffff' : 'var(--color-accent)',
+        border: isDrilldown
+          ? 'none'
+          : '1px solid var(--color-accent)',
       }}
     >
       <span className="truncate">{renderBody(filter, t)}</span>
@@ -54,7 +59,7 @@ export function FilterChip({ filter, onRemove }: FilterChipProps): JSX.Element {
         onClick={onRemove}
         className="ml-0.5 hover:opacity-70 flex-shrink-0"
         aria-label={t('filters.chip.removeAria', { column: filter.column })}
-        style={{ lineHeight: 1 }}
+        style={{ lineHeight: 1, color: 'inherit', fontSize: 14 }}
       >
         &times;
       </button>
