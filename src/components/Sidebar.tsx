@@ -168,10 +168,13 @@ export function Sidebar({ subPanels }: SidebarProps): JSX.Element {
                 {item.icon}
               </svg>
               <span
-                className="text-center leading-tight truncate w-full"
+                className="text-center leading-tight w-full"
                 style={{
                   fontSize: '8.5px',
                   fontWeight: isActive ? 700 : 500,
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                  hyphens: 'none',
                 }}
               >
                 {t(item.labelKey)}

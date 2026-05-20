@@ -93,14 +93,14 @@ export function DashboardGrid({
   }, [widgets, compareTableRows]);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-3">
       <GridZone
         zone="kpi"
         datasetId={datasetId}
         mode={mode}
         cols={KPI_COLS}
         rowHeight={60}
-        margin={[12, 8]}
+        margin={[12, 12]}
         widgets={kpiWidgets}
         filters={filters}
         onRemove={onRemove}
@@ -112,7 +112,7 @@ export function DashboardGrid({
         mode={mode}
         cols={CHART_COLS}
         rowHeight={80}
-        margin={[6, 6]}
+        margin={[12, 12]}
         widgets={chartWidgets}
         filters={filters}
         onRemove={onRemove}

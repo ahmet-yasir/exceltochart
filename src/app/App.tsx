@@ -310,7 +310,7 @@ export function App(): JSX.Element {
           {activeEntry && <ModeToggle />}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 sm:px-10 lg:px-14">
+        <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-4 lg:px-5">
         {/* Compare-mode banner + config panel (D-020). Banner shows the
             active comparison labels once configured ("Mart 2025 vs Mart
             2024"); the panel below it lets the user pick / change them. */}
