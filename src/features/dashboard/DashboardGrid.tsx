@@ -40,13 +40,14 @@ const CHART_ZONE_KINDS = new Set<WidgetKind>([
 
 /**
  * Estimate how many extra grid rows a widget needs to host its note without
- * crowding out the chart area. Counts explicit line breaks — about one extra
- * row per two note lines after the first.
+ * crowding out the chart area. The footer always occupies at least one
+ * row's worth of vertical space (border-t + padding + one text line), so
+ * any note guarantees +1 row; multi-line notes scale from there.
  */
 function noteExtraRows(note?: string): number {
   if (!note) return 0;
   const lineCount = note.split('\n').length;
-  return Math.max(0, Math.ceil((lineCount - 1) / 2));
+  return Math.max(1, Math.ceil(lineCount / 2));
 }
 
 /**

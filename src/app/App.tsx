@@ -493,31 +493,49 @@ function DashboardNameInput({
   };
 
   return (
-    <input
-      type="text"
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          (e.target as HTMLInputElement).blur();
-        } else if (e.key === 'Escape') {
-          setDraft(effective);
-          (e.target as HTMLInputElement).blur();
-        }
-      }}
-      placeholder={effective}
-      aria-label={t('dashboardName.label')}
-      title={t('dashboardName.label')}
-      className="text-sm px-2 py-1 rounded flex-1 min-w-0 max-w-md"
-      style={{
-        background: 'transparent',
-        color: 'var(--color-fg)',
-        border: '1px solid transparent',
-      }}
-      onFocus={(e) =>
-        (e.currentTarget.style.borderColor = 'var(--color-border)')
-      }
-    />
+    <div
+      className="flex items-center gap-1 rounded flex-1 min-w-0 max-w-md"
+      style={{ border: '1px solid transparent' }}
+      onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+      onBlur={(e) => (e.currentTarget.style.borderColor = 'transparent')}
+    >
+      <input
+        type="text"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            (e.target as HTMLInputElement).blur();
+          } else if (e.key === 'Escape') {
+            setDraft(effective);
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        placeholder={effective}
+        aria-label={t('dashboardName.label')}
+        title={t('dashboardName.label')}
+        className="text-sm px-2 py-1 rounded flex-1 min-w-0 bg-transparent border-0 outline-none"
+        style={{ color: 'var(--color-fg)' }}
+      />
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 16 16"
+        fill="none"
+        className="shrink-0 mr-1.5 opacity-60"
+        style={{ color: 'var(--color-muted)' }}
+        aria-hidden
+      >
+        <path
+          d="M11 2.5l2.5 2.5L5 13.5H2.5V11L11 2.5z"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    </div>
   );
 }
