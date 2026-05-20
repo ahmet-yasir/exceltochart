@@ -6,7 +6,8 @@ import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
-import { ManagePinnedFiltersButton } from '@/features/filters/pinned/ManagePinnedFiltersButton';
+import { ManagePinnedFiltersForm } from '@/features/filters/pinned/ManagePinnedFiltersModal';
+import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { ColumnSettingsButton } from '@/features/column-settings/ColumnSettingsButton';
 import { ColumnMatchCheckButton } from '@/features/column-settings/ColumnMatchCheckButton';
 import { ValueGroupingsButton } from '@/features/value-groupings/ValueGroupingsButton';
@@ -50,6 +51,7 @@ export function App(): JSX.Element {
   const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
   const mode = useModeStore((s) => s.mode);
   const compareConfig = useCompareConfigStore((s) => s.config);
+  const pinnedCols = usePinnedFiltersStore((s) => s.columns);
 
   const setActiveNav = useUiStore((s) => s.setActiveNav);
 
@@ -200,9 +202,11 @@ export function App(): JSX.Element {
   ) : null;
 
   const filterSubPanel = activeEntry ? (
-    <div className="flex flex-col gap-2">
-      <ManagePinnedFiltersButton />
-    </div>
+    <ManagePinnedFiltersForm
+      columns={activeEntry.columns}
+      pinned={pinnedCols}
+      onClose={() => setActiveNav(null)}
+    />
   ) : null;
 
   const dataconfSubPanel = activeEntry ? (

@@ -12,7 +12,6 @@ import { configDb } from '@/persistence/config-db';
  * widget instance and don't conflict with sidebar flows.
  */
 export type SidebarModalKey =
-  | 'pinned-filters'
   | 'column-settings'
   | 'value-groupings'
   | 'column-match'

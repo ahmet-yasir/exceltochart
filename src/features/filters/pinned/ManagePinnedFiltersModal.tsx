@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { ColumnMeta } from '@/types/dataset';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { kindOf } from '../column-types';
 
 type Props = {
@@ -13,16 +11,16 @@ type Props = {
 };
 
 /**
- * Modal that lets the user pick which columns appear as persistent filter
- * slots in {@link PinnedFilterBar}. Changes persist to IndexedDB on save.
+ * Inline form rendered inside the sidebar 'filter' sub-panel — lets
+ * the user pick which columns appear as persistent slots in
+ * {@link PinnedFilterBar}. Changes persist to IndexedDB on save.
  */
-export function ManagePinnedFiltersModal({
+export function ManagePinnedFiltersForm({
   columns,
   pinned,
   onClose,
 }: Props): JSX.Element {
   const { t } = useTranslation();
-  const trapRef = useFocusTrap();
   const setColumns = usePinnedFiltersStore((s) => s.setColumns);
   const [draft, setDraft] = useState<string[]>(() => [...pinned]);
   const [search, setSearch] = useState('');
@@ -55,40 +53,8 @@ export function ManagePinnedFiltersModal({
     onClose();
   }
 
-  return createPortal(
-    <div
-      ref={trapRef}
-      tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 outline-none"
-      style={{ background: 'rgba(0,0,0,0.45)' }}
-    >
-      <div
-        className="w-[420px] max-h-[80vh] flex flex-col gap-3 p-4 rounded-lg shadow-xl"
-        style={{
-          background: 'var(--color-bg)',
-          border: '1px solid var(--color-border)',
-        }}
-      >
-        <div className="flex items-center justify-between">
-          <h2
-            className="text-sm font-semibold"
-            style={{ color: 'var(--color-fg)' }}
-          >
-            {t('pinnedFilters.manage.title')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close')}
-            className="text-lg px-2 rounded hover:opacity-80"
-            style={{ color: 'var(--color-muted)' }}
-          >
-            ×
-          </button>
-        </div>
-
+  return (
+    <div className="flex flex-col gap-3" style={{ color: 'var(--color-fg)' }}>
         <input
           type="text"
           value={search}
@@ -161,7 +127,7 @@ export function ManagePinnedFiltersModal({
             {t('pinnedFilters.manage.availableHeader')}
           </span>
           <div
-            className="flex flex-col overflow-auto min-h-[160px] max-h-[320px] p-1 rounded"
+            className="flex flex-col overflow-auto min-h-[160px] max-h-[260px] p-1 rounded"
             style={{ border: '1px solid var(--color-border)' }}
           >
             {filtered.length === 0 && (
@@ -200,28 +166,26 @@ export function ManagePinnedFiltersModal({
           </div>
         </div>
 
-        <div className="flex gap-2 justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs px-3 py-1 rounded"
-            style={{ color: 'var(--color-muted)' }}
-          >
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void save();
-            }}
-            className="text-xs px-3 py-1 rounded text-white"
-            style={{ background: 'var(--color-accent)' }}
-          >
-            {t('common.save')}
-          </button>
-        </div>
+      <div className="flex gap-2 justify-end">
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-xs px-3 py-1 rounded"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            void save();
+          }}
+          className="text-xs px-3 py-1 rounded text-white"
+          style={{ background: 'var(--color-accent)' }}
+        >
+          {t('common.save')}
+        </button>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }
