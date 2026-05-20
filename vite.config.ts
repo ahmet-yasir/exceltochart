@@ -3,7 +3,15 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 // https://vite.dev/config/
-export default defineConfig({
+// `base` controls the public path of built assets. GitHub Pages serves
+// project sites under `/<repo>/`, so the production build resolves
+// asset URLs against `/exceltochart/`. Dev (`npm run dev`) and
+// `vite preview` keep `/` so local development is unaffected.
+// Override at build time with `VITE_BASE=/other/ npm run build`.
+const repoBase = process.env.VITE_BASE ?? '/exceltochart/';
+
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? repoBase : '/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -59,4 +67,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
