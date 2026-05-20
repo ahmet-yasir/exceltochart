@@ -8,6 +8,15 @@
   "sidebar": {
     "open": "Open panel",
     "close": "Close panel",
+    "rail": "Side menu",
+    "nav": {
+      "data": "Data",
+      "widget": "Add widget",
+      "filter": "Filter settings",
+      "dataconf": "Data settings",
+      "dashboard": "Dashboard",
+      "appearance": "Appearance"
+    },
     "section": {
       "data": "Data",
       "widget": "Widget",

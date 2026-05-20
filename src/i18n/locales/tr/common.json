@@ -8,6 +8,15 @@
   "sidebar": {
     "open": "Paneli aç",
     "close": "Paneli kapat",
+    "rail": "Yan menü",
+    "nav": {
+      "data": "Veri",
+      "widget": "Widget Ekle",
+      "filter": "Filtre Ayarları",
+      "dataconf": "Veri Ayarları",
+      "dashboard": "Pano",
+      "appearance": "Görünüm"
+    },
     "section": {
       "data": "Veri",
       "widget": "Widget",

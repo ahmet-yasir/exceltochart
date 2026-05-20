@@ -16,12 +16,10 @@ import { DashboardPdfButton } from '@/features/export/DashboardPdfButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
 import { QueryBuilderModal } from '@/features/query-builder/QueryBuilderModal';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
-import { PrivacyIndicator } from '@/components/PrivacyIndicator';
 import { PrivacyModal } from '@/components/PrivacyModal';
-import { Sidebar, SidebarSection } from '@/components/Sidebar';
+import { Sidebar } from '@/components/Sidebar';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { useModeStore } from '@/store/mode-store';
-import { ModeToggle } from '@/components/ModeToggle';
 import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
 import { formatPeriod } from '@/features/compare/format-period';
 import { useCompareConfigStore } from '@/store/compare-config-store';
@@ -132,8 +130,74 @@ export function App(): JSX.Element {
     void addWidget(cfg);
   };
 
+  const dataSubPanel = (
+    <div className="flex flex-col gap-2">
+      <UploadButton />
+      {status.kind === 'loading' && (
+        <div className="flex items-center gap-2 px-1">
+          <div className="spinner" aria-hidden />
+          <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+            {t('upload.loadingFile', { fileName: status.fileName })}
+          </span>
+        </div>
+      )}
+      {status.kind === 'error' && (
+        <span
+          className="text-xs px-1"
+          style={{ color: 'var(--color-danger)' }}
+          role="alert"
+        >
+          {status.message}
+        </span>
+      )}
+    </div>
+  );
+
+  const widgetSubPanel = activeEntry ? (
+    <button
+      type="button"
+      onClick={() => setActiveModal('query-builder')}
+      className="text-xs px-3 py-2 rounded hover:opacity-80 text-left w-full"
+      style={{
+        color: 'var(--color-accent)',
+        border: '1px dashed var(--color-accent)',
+      }}
+    >
+      {t('widgetActions.addWidget')}
+    </button>
+  ) : null;
+
+  const filterSubPanel = activeEntry ? (
+    <div className="flex flex-col gap-2">
+      <ManagePinnedFiltersButton />
+    </div>
+  ) : null;
+
+  const dataconfSubPanel = activeEntry ? (
+    <div className="flex flex-col gap-2">
+      <ColumnSettingsButton />
+      <ValueGroupingsButton />
+    </div>
+  ) : null;
+
+  const dashboardSubPanel = activeEntry ? (
+    <div className="flex flex-col gap-2">
+      <SaveLoadButtons />
+      <ExcelExportButton />
+      <DashboardPdfButton />
+      <ColumnMatchCheckButton />
+    </div>
+  ) : null;
+
+  const appearanceSubPanel = (
+    <div className="flex flex-col gap-2">
+      <ThemeSwitcher />
+      <LanguageSwitcher />
+    </div>
+  );
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="h-screen flex overflow-hidden">
       {/* Skip-to-content link — visible only on keyboard focus, lets
           screen-reader / keyboard users jump past the sidebar. */}
       <a
@@ -147,112 +211,23 @@ export function App(): JSX.Element {
         {t('common.skipToContent')}
       </a>
 
-      {/* Sidebar with all management tools */}
-      <Sidebar>
-        <SidebarSection title={t('sidebar.section.data')}>
-          <UploadButton />
-          {status.kind === 'loading' && (
-            <div className="flex items-center gap-2 px-1">
-              <div className="spinner" aria-hidden />
-              <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                {t('upload.loadingFile', { fileName: status.fileName })}
-              </span>
-            </div>
-          )}
-          {status.kind === 'error' && (
-            <span
-              className="text-xs px-1"
-              style={{ color: 'var(--color-danger)' }}
-              role="alert"
-            >
-              {status.message}
-            </span>
-          )}
-        </SidebarSection>
-
-        {activeEntry && (
-          <>
-            <div
-              className="my-1 border-t"
-              style={{ borderColor: 'var(--color-border)' }}
-            />
-
-            <SidebarSection title={t('mode.label')}>
-              <ModeToggle />
-            </SidebarSection>
-
-            <div
-              className="my-1 border-t"
-              style={{ borderColor: 'var(--color-border)' }}
-            />
-
-            <SidebarSection title={t('sidebar.section.widget')}>
-              <button
-                type="button"
-                onClick={() => setActiveModal('query-builder')}
-                className="text-xs px-3 py-2 rounded hover:opacity-80 text-left"
-                style={{
-                  color: 'var(--color-accent)',
-                  border: '1px dashed var(--color-accent)',
-                }}
-              >
-                {t('widgetActions.addWidget')}
-              </button>
-            </SidebarSection>
-
-            <div
-              className="my-1 border-t"
-              style={{ borderColor: 'var(--color-border)' }}
-            />
-
-            <SidebarSection title={t('sidebar.section.filterSettings')}>
-              <ManagePinnedFiltersButton />
-            </SidebarSection>
-
-            <div
-              className="my-1 border-t"
-              style={{ borderColor: 'var(--color-border)' }}
-            />
-
-            <SidebarSection title={t('sidebar.section.dataSettings')}>
-              <ColumnSettingsButton />
-              <ValueGroupingsButton />
-            </SidebarSection>
-
-            <div
-              className="my-1 border-t"
-              style={{ borderColor: 'var(--color-border)' }}
-            />
-
-            <SidebarSection title={t('sidebar.section.dashboard')}>
-              <SaveLoadButtons />
-              <ExcelExportButton />
-              <DashboardPdfButton />
-              <ColumnMatchCheckButton />
-            </SidebarSection>
-          </>
-        )}
-
-        <div
-          className="my-1 border-t"
-          style={{ borderColor: 'var(--color-border)' }}
-        />
-
-        <SidebarSection title={t('sidebar.section.preferences')}>
-          <ThemeSwitcher />
-          <LanguageSwitcher />
-        </SidebarSection>
-
-        <div className="mt-auto pt-3 pb-2 px-1">
-          <PrivacyIndicator />
-        </div>
-      </Sidebar>
+      {/* Sidebar rail + sub-panel */}
+      <Sidebar
+        subPanels={{
+          data: dataSubPanel,
+          widget: widgetSubPanel,
+          filter: filterSubPanel,
+          dataconf: dataconfSubPanel,
+          dashboard: dashboardSubPanel,
+          appearance: appearanceSubPanel,
+        }}
+      />
 
       {/* Main content area */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 sm:ml-[280px]"
+        className="flex-1 min-w-0 overflow-y-auto px-6 py-4 sm:px-10 lg:px-14"
       >
         {/* Compact header */}
         <header className="flex items-center gap-3 mb-4 pl-10">
