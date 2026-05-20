@@ -53,7 +53,6 @@ export function App(): JSX.Element {
   const mode = useModeStore((s) => s.mode);
   const compareConfig = useCompareConfigStore((s) => s.config);
 
-  const sidebarOpen = useUiStore((s) => s.sidebarOpen);
   const builderOpen = useUiStore((s) => s.activeModal === 'query-builder');
   const setActiveModal = useUiStore((s) => s.setActiveModal);
 
@@ -253,10 +252,7 @@ export function App(): JSX.Element {
       <main
         id="main-content"
         tabIndex={-1}
-        className={`flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 ${
-          sidebarOpen ? 'sm:ml-[280px]' : ''
-        }`}
-        style={{ transition: 'margin-left 0.25s ease' }}
+        className="flex-1 min-h-screen px-6 py-4 sm:px-10 lg:px-14 sm:ml-[280px]"
       >
         {/* Compact header */}
         <header className="flex items-center gap-3 mb-4 pl-10">

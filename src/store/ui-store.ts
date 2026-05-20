@@ -37,8 +37,6 @@ type UiState = {
   theme: ThemeName;
   /** Whether the privacy detail modal is open. */
   privacyModalOpen: boolean;
-  /** Whether the management sidebar is open. */
-  sidebarOpen: boolean;
   /**
    * Which sidebar modal is currently open, or `null` for none.
    * Setting this implicitly closes any other modal — that's the
@@ -61,9 +59,6 @@ type UiState = {
   setTheme: (name: ThemeName) => void;
   /** Toggle privacy detail modal. */
   setPrivacyModalOpen: (open: boolean) => void;
-  /** Toggle sidebar. */
-  setSidebarOpen: (open: boolean) => void;
-  toggleSidebar: () => void;
   /** Open the given modal, replacing whichever was open. Pass `null` to close. */
   setActiveModal: (next: SidebarModalKey | null) => void;
   /** Open the given sub-panel. Closes the right panel as a side effect. */
@@ -75,7 +70,6 @@ type UiState = {
 export const useUiStore = create<UiState>((set) => ({
   theme: 'light',
   privacyModalOpen: false,
-  sidebarOpen: false,
   activeModal: null,
   activeNav: null,
   widgetSettingsTarget: null,
@@ -88,8 +82,6 @@ export const useUiStore = create<UiState>((set) => ({
   },
 
   setPrivacyModalOpen: (open) => set({ privacyModalOpen: open }),
-  setSidebarOpen: (open) => set({ sidebarOpen: open }),
-  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   setActiveModal: (next) => set({ activeModal: next }),
   setActiveNav: (next) => set({ activeNav: next, widgetSettingsTarget: null }),
   setWidgetSettingsTarget: (id) => set({ widgetSettingsTarget: id, activeNav: null }),
