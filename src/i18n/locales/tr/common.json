@@ -3,11 +3,27 @@
     "title": "exceltocharts"
   },
   "dashboardName": {
-    "label": "Pano adı"
+    "label": "Pano adı",
+    "edit": "Adı düzenle"
+  },
+  "topBar": {
+    "dashboard": "DASHBOARD"
   },
   "sidebar": {
     "open": "Paneli aç",
     "close": "Paneli kapat",
+    "rail": "Yan menü",
+    "nav": {
+      "data": "Veri",
+      "widget": "Widget Ekle",
+      "filter": "Filtre Ayarları",
+      "dataconf": "Veri Ayarları",
+      "dashboard": "Pano",
+      "appearance": "Görünüm"
+    },
+    "data": {
+      "rowCountLine": "{{rows}} satır · {{cols}} sütun"
+    },
     "section": {
       "data": "Veri",
       "widget": "Widget",
@@ -376,6 +392,7 @@
     "en": "English"
   },
   "theme": {
+    "label": "Tema",
     "ariaPattern": "Tema: {{label}}",
     "fallbackLabel": "Açık",
     "options": {

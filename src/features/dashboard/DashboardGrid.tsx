@@ -40,13 +40,14 @@ const CHART_ZONE_KINDS = new Set<WidgetKind>([
 
 /**
  * Estimate how many extra grid rows a widget needs to host its note without
- * crowding out the chart area. Counts explicit line breaks — about one extra
- * row per two note lines after the first.
+ * crowding out the chart area. The footer always occupies at least one
+ * row's worth of vertical space (border-t + padding + one text line), so
+ * any note guarantees +1 row; multi-line notes scale from there.
  */
 function noteExtraRows(note?: string): number {
   if (!note) return 0;
   const lineCount = note.split('\n').length;
-  return Math.max(0, Math.ceil((lineCount - 1) / 2));
+  return Math.max(1, Math.ceil(lineCount / 2));
 }
 
 /**
@@ -93,14 +94,14 @@ export function DashboardGrid({
   }, [widgets, compareTableRows]);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-3">
       <GridZone
         zone="kpi"
         datasetId={datasetId}
         mode={mode}
         cols={KPI_COLS}
         rowHeight={60}
-        margin={[12, 8]}
+        margin={[12, 12]}
         widgets={kpiWidgets}
         filters={filters}
         onRemove={onRemove}
@@ -112,7 +113,7 @@ export function DashboardGrid({
         mode={mode}
         cols={CHART_COLS}
         rowHeight={80}
-        margin={[6, 6]}
+        margin={[12, 12]}
         widgets={chartWidgets}
         filters={filters}
         onRemove={onRemove}

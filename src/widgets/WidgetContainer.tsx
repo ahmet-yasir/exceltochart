@@ -147,7 +147,7 @@ export function WidgetContainer({
     >
         {/* Title bar */}
         <header
-          className="flex items-center gap-2 px-3 py-2 text-sm font-medium border-b shrink-0"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border-b shrink-0"
           style={{
             background: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
@@ -160,7 +160,7 @@ export function WidgetContainer({
               style={{ cursor: 'grab', color: 'var(--color-muted)' }}
               aria-label={t('widgetActions.dragHandle')}
             >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
                 <circle cx="4" cy="3" r="1.2" />
                 <circle cx="10" cy="3" r="1.2" />
                 <circle cx="4" cy="7" r="1.2" />
@@ -178,10 +178,10 @@ export function WidgetContainer({
               onClick={onSettings}
               aria-label={t('widgetActions.settings')}
               title={t('widgetActions.settings')}
-              className="shrink-0 flex items-center justify-center w-6 h-6 rounded hover:opacity-80"
+              className="shrink-0 flex items-center justify-center w-5 h-5 rounded hover:opacity-80"
               style={{ color: 'var(--color-muted)' }}
             >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>
                 {/* Sliders / adjustments — clearer than a small gear */}
                 <line x1="2" y1="4" x2="14" y2="4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 <circle cx="10.5" cy="4" r="1.7" fill="var(--color-surface)" stroke="currentColor" strokeWidth="1.5" />
@@ -200,11 +200,11 @@ export function WidgetContainer({
               className="shrink-0 flex items-center justify-center w-5 h-5 rounded hover:opacity-80"
               style={{ color: 'var(--color-muted)' }}
             >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden>
                 <path
                   d="M2 2 L10 10 M10 2 L2 10"
                   stroke="currentColor"
-                  strokeWidth="1.5"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                 />
               </svg>
@@ -219,8 +219,9 @@ export function WidgetContainer({
 
         {note && (
           <footer
-            className="px-3 py-1.5 text-xs border-t shrink-0 italic leading-snug"
+            className="px-2.5 py-1 border-t shrink-0 italic leading-snug"
             style={{
+              fontSize: 11,
               background: 'var(--color-surface)',
               borderColor: 'var(--color-border)',
               color: 'var(--color-muted)',

@@ -44,7 +44,7 @@ export function FilterBar(): JSX.Element | null {
           <button
             type="button"
             onClick={clearFilters}
-            className="text-xs ml-auto px-2 py-0.5 rounded hover:opacity-80"
+            className="text-[11px] ml-auto px-2 py-0.5 rounded hover:opacity-80 bg-transparent border-0"
             style={{ color: 'var(--color-danger)' }}
           >
             {t('filters.clearAll')}

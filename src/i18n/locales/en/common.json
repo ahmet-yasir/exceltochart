@@ -3,11 +3,27 @@
     "title": "exceltocharts"
   },
   "dashboardName": {
-    "label": "Dashboard name"
+    "label": "Dashboard name",
+    "edit": "Edit name"
+  },
+  "topBar": {
+    "dashboard": "DASHBOARD"
   },
   "sidebar": {
     "open": "Open panel",
     "close": "Close panel",
+    "rail": "Side menu",
+    "nav": {
+      "data": "Data",
+      "widget": "Add widget",
+      "filter": "Filter settings",
+      "dataconf": "Data settings",
+      "dashboard": "Dashboard",
+      "appearance": "Appearance"
+    },
+    "data": {
+      "rowCountLine": "{{rows}} rows · {{cols}} columns"
+    },
     "section": {
       "data": "Data",
       "widget": "Widget",
@@ -376,6 +392,7 @@
     "en": "English"
   },
   "theme": {
+    "label": "Theme",
     "ariaPattern": "Theme: {{label}}",
     "fallbackLabel": "Light",
     "options": {

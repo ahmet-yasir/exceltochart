@@ -185,10 +185,11 @@ export function ExcelExportButton({
         type="button"
         onClick={() => void runExport()}
         disabled={busy}
-        className="text-xs px-3 py-2 rounded hover:opacity-80 text-left disabled:opacity-50"
+        className="w-full text-xs px-2.5 py-2 rounded-md hover:opacity-80 text-left disabled:opacity-50"
         style={{
-          color: 'var(--color-accent)',
-          border: '1px dashed var(--color-accent)',
+          color: 'var(--color-fg)',
+          background: 'var(--color-hover)',
+          border: '1px solid var(--color-border)',
         }}
       >
         {busy ? t('export.excel.busy') : t('export.excel.label')}

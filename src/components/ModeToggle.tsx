@@ -2,13 +2,43 @@ import { useTranslation } from 'react-i18next';
 import { useModeStore } from '@/store/mode-store';
 import type { DashboardMode } from '@/persistence/config-db';
 
+type ModeOption = {
+  value: DashboardMode;
+  labelKey: string;
+  icon: JSX.Element;
+};
+
+const NORMAL_ICON = (
+  <>
+    <rect x="2" y="2" width="5" height="5" rx="1" strokeWidth="1.4" fill="none" />
+    <rect x="9" y="2" width="5" height="5" rx="1" strokeWidth="1.4" fill="none" />
+    <rect x="2" y="9" width="5" height="5" rx="1" strokeWidth="1.4" fill="none" />
+    <rect x="9" y="9" width="5" height="5" rx="1" strokeWidth="1.4" fill="none" />
+  </>
+);
+
+const COMPARE_ICON = (
+  <>
+    <path
+      d="M2 4h5v8H2zM9 4h5v8H9z"
+      strokeWidth="1.5"
+      fill="none"
+      strokeLinejoin="round"
+    />
+    <path d="M7 8h2" strokeWidth="1.5" strokeLinecap="round" />
+  </>
+);
+
+const MODES: ReadonlyArray<ModeOption> = [
+  { value: 'normal', labelKey: 'mode.normal', icon: NORMAL_ICON },
+  { value: 'compare', labelKey: 'mode.compare', icon: COMPARE_ICON },
+];
+
 /**
- * Sidebar segmented toggle for dashboard mode (D-020). Two values —
- * Normal and Karşılaştırma (compare) — fully isolate the dashboard:
- * each mode owns its own widgets, layout, and pinned filters.
+ * Segmented mode toggle rendered in the top bar (Phase 11 batch 3.3).
+ * Normal vs Compare own separate widgets, layouts, and pinned filters.
  *
- * `disabled=true` greys the control out (used when no dataset is
- * loaded — the toggle has nothing to apply to until then).
+ * `disabled=true` greys the control out (used when no dataset is loaded).
  */
 export function ModeToggle({
   disabled = false,
@@ -19,38 +49,48 @@ export function ModeToggle({
   const mode = useModeStore((s) => s.mode);
   const setMode = useModeStore((s) => s.setMode);
 
-  const Btn = ({
-    value,
-    label,
-  }: {
-    value: DashboardMode;
-    label: string;
-  }): JSX.Element => {
-    const active = mode === value;
-    return (
-      <button
-        type="button"
-        disabled={disabled}
-        aria-pressed={active}
-        onClick={() => {
-          if (!active) void setMode(value);
-        }}
-        className="flex-1 text-xs px-2 py-1.5 rounded transition-colors disabled:opacity-50"
-        style={{
-          background: active ? 'var(--color-accent)' : 'var(--color-surface)',
-          color: active ? '#fff' : 'var(--color-fg)',
-          border: '1px solid var(--color-border)',
-        }}
-      >
-        {label}
-      </button>
-    );
-  };
-
   return (
-    <div className="flex gap-1 px-1" role="radiogroup" aria-label={t('mode.label')}>
-      <Btn value="normal" label={t('mode.normal')} />
-      <Btn value="compare" label={t('mode.compare')} />
+    <div className="flex gap-1.5" role="radiogroup" aria-label={t('mode.label')}>
+      {MODES.map((opt) => {
+        const active = mode === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={disabled}
+            onClick={() => {
+              if (!active) void setMode(opt.value);
+            }}
+            className="flex items-center gap-1.5 rounded-md disabled:opacity-50"
+            style={{
+              padding: '5px 10px',
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+              border: `1.5px solid ${
+                active ? 'var(--color-accent)' : 'var(--color-border)'
+              }`,
+              background: 'transparent',
+              color: active ? 'var(--color-fg)' : 'var(--color-muted)',
+            }}
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke={active ? 'var(--color-accent)' : 'var(--color-muted)'}
+              aria-hidden
+            >
+              {opt.icon}
+            </svg>
+            {t(opt.labelKey)}
+          </button>
+        );
+      })}
     </div>
   );
 }
