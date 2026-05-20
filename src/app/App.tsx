@@ -21,6 +21,7 @@ import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar } from '@/components/Sidebar';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { useModeStore } from '@/store/mode-store';
+import { ModeToggle } from '@/components/ModeToggle';
 import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
 import { formatPeriod } from '@/features/compare/format-period';
 import { useCompareConfigStore } from '@/store/compare-config-store';
@@ -279,19 +280,30 @@ export function App(): JSX.Element {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 min-w-0 overflow-y-auto px-6 py-4 sm:px-10 lg:px-14"
+        className="flex-1 min-w-0 flex flex-col overflow-hidden"
       >
-        {/* Compact header */}
-        <header className="flex items-center gap-3 mb-4 pl-10">
-          <h1
-            className="text-lg font-semibold shrink-0"
-            style={{ color: 'var(--color-fg)' }}
-          >
-            exceltocharts
-          </h1>
-          {activeEntry && <DashboardNameInput entry={activeEntry} />}
-        </header>
+        {/* Top bar — dashboard name + mode toggle */}
+        <div
+          className="flex items-center gap-2.5 px-3.5 shrink-0"
+          style={{
+            height: 'var(--top-bar-height)',
+            background: 'var(--color-surface)',
+            borderBottom: '1px solid var(--color-border)',
+          }}
+        >
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <span
+              className="text-xs font-bold uppercase whitespace-nowrap"
+              style={{ color: 'var(--color-muted)', letterSpacing: '0.06em' }}
+            >
+              {t('topBar.dashboard')}:
+            </span>
+            {activeEntry && <DashboardNameInput entry={activeEntry} />}
+          </div>
+          {activeEntry && <ModeToggle />}
+        </div>
 
+        <div className="flex-1 overflow-y-auto px-6 py-4 sm:px-10 lg:px-14">
         {/* Compare-mode banner + config panel (D-020). Banner shows the
             active comparison labels once configured ("Mart 2025 vs Mart
             2024"); the panel below it lets the user pick / change them. */}
@@ -363,6 +375,7 @@ export function App(): JSX.Element {
           // button stays as the secondary path.
           <UploadDropZone />
         )}
+        </div>
       </main>
 
       {/* Privacy detail modal */}

@@ -5,6 +5,9 @@
   "dashboardName": {
     "label": "Dashboard name"
   },
+  "topBar": {
+    "dashboard": "DASHBOARD"
+  },
   "sidebar": {
     "open": "Open panel",
     "close": "Close panel",

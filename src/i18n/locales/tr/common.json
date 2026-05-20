@@ -5,6 +5,9 @@
   "dashboardName": {
     "label": "Pano adı"
   },
+  "topBar": {
+    "dashboard": "DASHBOARD"
+  },
   "sidebar": {
     "open": "Paneli aç",
     "close": "Paneli kapat",
