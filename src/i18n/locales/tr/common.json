@@ -3,7 +3,8 @@
     "title": "exceltocharts"
   },
   "dashboardName": {
-    "label": "Pano adı"
+    "label": "Pano adı",
+    "edit": "Adı düzenle"
   },
   "topBar": {
     "dashboard": "DASHBOARD"

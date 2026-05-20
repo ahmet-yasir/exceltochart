@@ -3,7 +3,8 @@
     "title": "exceltocharts"
   },
   "dashboardName": {
-    "label": "Dashboard name"
+    "label": "Dashboard name",
+    "edit": "Edit name"
   },
   "topBar": {
     "dashboard": "DASHBOARD"
