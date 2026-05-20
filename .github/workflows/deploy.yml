@@ -39,10 +39,8 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          # Override at workflow level if the repo is renamed. Falls back
-          # to the vite.config.ts default ('/exceltochart/').
-          VITE_BASE: /${{ github.event.repository.name }}/
+        # No VITE_BASE override — the site is served from the custom
+        # domain (public/CNAME), so the default base '/' is correct.
 
       - name: Deploy to gh-pages
         uses: peaceiris/actions-gh-pages@v4

@@ -3,12 +3,11 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 // https://vite.dev/config/
-// `base` controls the public path of built assets. GitHub Pages serves
-// project sites under `/<repo>/`, so the production build resolves
-// asset URLs against `/exceltochart/`. Dev (`npm run dev`) and
-// `vite preview` keep `/` so local development is unaffected.
-// Override at build time with `VITE_BASE=/other/ npm run build`.
-const repoBase = process.env.VITE_BASE ?? '/exceltochart/';
+// Production deploy is on the custom domain
+// exceltochart.ahmetyasirkulaksiz.com.tr (configured via public/CNAME),
+// so assets resolve from `/`. Override with VITE_BASE if you ever
+// deploy to a project subpath like `<user>.github.io/<repo>/`.
+const repoBase = process.env.VITE_BASE ?? '/';
 
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? repoBase : '/',

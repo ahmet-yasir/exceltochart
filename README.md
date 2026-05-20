@@ -2,7 +2,7 @@
 
 > Privacy-first, browser-only Business Intelligence dashboard. Excel ve CSV dosyalarınızı sürükle-bırak yükleyin, sıfır kod ile interaktif paneller oluşturun. **Verileriniz tarayıcınızdan asla çıkmaz.**
 
-🌐 **Canlı demo:** https://&lt;your-username&gt;.github.io/exceltochart/
+🌐 **Canlı demo:** https://exceltochart.ahmetyasirkulaksiz.com.tr
 
 [Türkçe](#türkçe) · [English](#english)
 
