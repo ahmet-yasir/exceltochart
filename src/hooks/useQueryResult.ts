@@ -155,6 +155,16 @@ export function useQueryResult(
     // listing mode here the effect never re-runs and `data` stays
     // pinned to null. Symptom: the data preview table stays empty after
     // toggling out of an unconfigured compare-mode session.
+    //
+    // The hook also reads `spec`, `compareConfig`, `data?.specHash`, and
+    // `t` inside the effect without listing them; each is intentional
+    // — `specKey` already captures every observable change to `spec`,
+    // `compareKey` does the same for `compareConfig`, the `data` read
+    // is the early-return short-circuit (a re-trigger here would loop),
+    // and `t` is the stable i18next function. Plan to remove on the
+    // React 19 upgrade: switch these spec / compareConfig / t / data
+    // reads to `useEffectEvent` so the deps array is fully exhaustive
+    // and the disable can go. Covered by `useQueryResult.test.tsx`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specKey, debounceMs, generation, useCompare, compareKey, reloadKey, mode]);
 
@@ -171,6 +181,10 @@ export function useQueryResult(
         });
     }
     setReloadKey((k) => k + 1);
+    // `spec.source` is read but not listed: `specKey` already hashes
+    // the entire spec, so any source change invalidates the callback
+    // identity. Plan to remove on the React 19 upgrade: wrap the
+    // `spec.source` read in `useEffectEvent` so the dep can be added.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specKey]);
 
