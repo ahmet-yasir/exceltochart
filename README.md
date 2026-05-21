@@ -1,8 +1,8 @@
-# exceltocharts
+# exceltochart
 
 > Privacy-first, browser-only Business Intelligence dashboard. Excel ve CSV dosyalarınızı sürükle-bırak yükleyin, sıfır kod ile interaktif paneller oluşturun. **Verileriniz tarayıcınızdan asla çıkmaz.**
 
-🌐 **Canlı demo:** https://exceltochart.ahmetyasirkulaksiz.com.tr
+🌐 **Canlı demo / Live demo:** https://exceltochart.ahmetyasirkulaksiz.com.tr
 
 [Türkçe](#türkçe) · [English](#english)
 
@@ -12,19 +12,19 @@
 
 ### Neden bu proje?
 
-Geleneksel BI araçları (Tableau, Power BI vb.) verileri buluta yüklemenizi zorunlu kılar. **exceltocharts** tüm hesaplamayı tarayıcı içinde DuckDB-WASM ile yapar — dosyalarınız hiçbir sunucuya gönderilmez, ağ çağrısı yapılmaz, telemetri toplamaz.
+Geleneksel BI araçları (Tableau, Power BI vb.) verileri buluta yüklemenizi zorunlu kılar. **exceltochart** tüm hesaplamayı tarayıcı içinde DuckDB-WASM ile yapar — dosyalarınız hiçbir sunucuya gönderilmez, ağ çağrısı yapılmaz, telemetri toplamaz.
 
 ### Özellikler
 
 - **Sıfır ağ çağrısı** — yüklemeden sonra tüm işlemler offline çalışır
-- **DuckDB-WASM** ile milyon satırlık dosyaları tarayıcıda işleme
+- **DuckDB-WASM** ile dosyaları tarayıcıda işleme
 - **5 widget türü**: KPI kartı, bar, çizgi, pasta grafik, karşılaştırma tablosu
 - **Karşılaştırma modu**: A vs B dönem analizi, delta KPI'lar, yan yana grafikler
 - **Sabit (pinned) filtreler**: sütun-bazlı filtre slotları her zaman üst barda
 - **Değer gruplama**: Kategorik eşleştirme + sayısal aralık tanımlama (sorgu zamanında uygulanır)
 - **4 tema**: Açık, Koyu, Minimal, Renkli — CSS değişkenleriyle anlık geçiş
 - **2 dil**: Türkçe (varsayılan) ve İngilizce
-- **Export**: Excel (.xlsx 3 sayfa), PDF (chart başına sayfa), JSON config
+- **Dışa aktarım**: Excel (.xlsx 3 sayfa), PDF (chart başına sayfa), JSON config
 - **Kalıcı durum**: IndexedDB ve OPFS — sayfa yenilense bile her şey duruyor
 
 ### Gizlilik garantisi
@@ -55,25 +55,34 @@ Geleneksel BI araçları (Tableau, Power BI vb.) verileri buluta yüklemenizi zo
 Node 20.18.0 gerekli (`.nvmrc` ile pin'lenmiş).
 
 ```bash
-# Kur
 npm install
+```
 
-# Dev sunucusu (http://localhost:5173)
+```bash
 npm run dev
+```
 
-# Tip kontrolü
+Dev sunucusu varsayılan olarak http://localhost:5173 adresinde açılır.
+
+```bash
 npm run typecheck
+```
 
-# Testler (Vitest)
+```bash
 npm test
+```
 
-# Lint
+```bash
 npm run lint
+```
 
-# Production build (./dist üretir)
+```bash
 npm run build
+```
 
-# Build'i lokal preview et
+Production çıktısı `./dist` klasörüne yazılır.
+
+```bash
 npm run preview
 ```
 
@@ -102,44 +111,99 @@ MIT — `LICENSE` dosyasına bakın.
 
 ## English
 
-### Why?
+### Why this project?
 
-Traditional BI tools (Tableau, Power BI, etc.) require uploading data to the cloud. **exceltocharts** runs every query in the browser via DuckDB-WASM — your files never leave the page, no network requests after load, no telemetry.
+Traditional BI tools (Tableau, Power BI, etc.) require uploading data to the cloud. **exceltochart** runs every computation in the browser via DuckDB-WASM — your files are never sent to any server, no network calls are made, and no telemetry is collected.
 
-### Highlights
+### Features
 
-- Zero runtime network calls
-- Million-row CSV / XLSX processing in the browser
-- 5 widget kinds (KPI, bar, line, pie, compare table) + drag-and-drop layout
-- Period A vs B comparison mode with delta KPIs
-- Pinned filter slots, value groupings (categorical + numeric bucketing)
-- 4 themes (light, dark, minimal, colorful) via CSS variables
-- TR / EN locales
-- Excel (.xlsx), PDF, and JSON config export
-- All state persisted to IndexedDB + OPFS
+- **Zero network calls** — after load, everything works offline
+- **DuckDB-WASM** processes files directly in the browser
+- **5 widget kinds**: KPI card, bar, line, pie chart, comparison table
+- **Comparison mode**: A vs B period analysis, delta KPIs, side-by-side charts
+- **Pinned filters**: column-based filter slots always present in the top bar
+- **Value groupings**: categorical mapping + numeric bucketing (applied at query time)
+- **4 themes**: Light, Dark, Minimal, Colorful — instant switch via CSS variables
+- **2 languages**: Turkish (default) and English
+- **Export**: Excel (.xlsx, 3 sheets), PDF (one page per chart), JSON config
+- **Persistent state**: IndexedDB and OPFS — everything survives a page reload
 
-### Stack
+### Privacy guarantees
 
-React 18 · TypeScript 5.6 (strict) · Vite 6 · Tailwind 3.4 · Zustand 5 · DuckDB-WASM 1.29 · ECharts 6 · react-grid-layout · @tanstack/react-table · i18next · Dexie + OPFS.
+- No analytics SDK is loaded
+- No custom webfonts are downloaded (system font stack is used)
+- Uploaded files are stored in OPFS (the browser's sandboxed file system)
+- Configurations are stored in IndexedDB (via Dexie)
+- All SQL runs inside DuckDB-WASM
 
-### Setup
+### Tech stack
+
+| Layer | Tool |
+|---|---|
+| Framework | React 18.3 + TypeScript 5.6 (strict mode) |
+| Build | Vite 6 |
+| Styling | Tailwind CSS 3.4 + CSS custom properties |
+| State | Zustand 5 |
+| Database | DuckDB-WASM 1.29 (in-browser SQL) |
+| Charts | ECharts 6 |
+| Grid | react-grid-layout 2.2 |
+| Tables | @tanstack/react-table 8 |
+| i18n | i18next 23 |
+| Storage | Dexie 4 (IndexedDB) + OPFS |
+
+### Development setup
 
 Requires Node 20.18.0 (pinned via `.nvmrc`).
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173
+```
+
+```bash
+npm run dev
+```
+
+The dev server opens at http://localhost:5173 by default.
+
+```bash
 npm run typecheck
+```
+
+```bash
 npm test
+```
+
+```bash
 npm run lint
-npm run build        # → ./dist
+```
+
+```bash
+npm run build
+```
+
+The production bundle is written to `./dist`.
+
+```bash
 npm run preview
 ```
 
-### Deployment
+### GitHub Pages deployment
 
-`main` → built `dist/` → `gh-pages` branch (served by GitHub Pages). The deploy is fully automated by `.github/workflows/deploy.yml`; the COOP/COEP polyfill in `public/coi-serviceworker.js` keeps DuckDB-WASM's `eh` bundle working on GH Pages.
+Two-branch strategy:
+- **`main`** — source code
+- **`gh-pages`** — only the built `dist/` (managed automatically by GitHub Actions)
+
+Every push to `main` triggers the `.github/workflows/deploy.yml` workflow:
+1. typecheck + tests (deploy gate)
+2. `npm run build` (`VITE_BASE` is derived from the repo name)
+3. `peaceiris/actions-gh-pages` publishes `./dist` → the `gh-pages` branch
+
+In GitHub Pages settings, **Source: Deploy from branch → gh-pages** must be selected.
+
+#### Cross-Origin-Isolation
+
+DuckDB-WASM's `eh` bundle requires `SharedArrayBuffer`, which in turn requires the `Cross-Origin-Embedder-Policy` and `Cross-Origin-Opener-Policy` headers. GitHub Pages cannot set these headers, so the [`coi-serviceworker`](public/coi-serviceworker.js) shim (MIT, by gzuidhof) is loaded first in `index.html` and re-serves same-origin fetches with the correct headers.
 
 ### License
 
-MIT — see `LICENSE`.
+MIT — see the `LICENSE` file.
