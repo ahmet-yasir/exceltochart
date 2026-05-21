@@ -3,7 +3,14 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 // https://vite.dev/config/
-export default defineConfig({
+// Production deploy is on the custom domain
+// exceltochart.ahmetyasirkulaksiz.com.tr (configured via public/CNAME),
+// so assets resolve from `/`. Override with VITE_BASE if you ever
+// deploy to a project subpath like `<user>.github.io/<repo>/`.
+const repoBase = process.env.VITE_BASE ?? '/';
+
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? repoBase : '/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -59,4 +66,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

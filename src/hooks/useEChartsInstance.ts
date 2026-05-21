@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { BarChart, LineChart, PieChart } from 'echarts/charts';
@@ -116,5 +116,9 @@ export function useEChartsInstance(
     instance.setOption({ ...option, color }, { notMerge: true });
   }, [option, theme]);
 
-  return { chartRef, getInstance: () => instanceRef.current };
+  // Stable closure so consumers (chart registry, export buttons) don't
+  // see a fresh `getInstance` reference on every render and re-fire
+  // their effects (register → unregister → register on each paint).
+  const getInstance = useCallback(() => instanceRef.current, []);
+  return { chartRef, getInstance };
 }

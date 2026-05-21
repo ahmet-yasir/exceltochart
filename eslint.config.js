@@ -81,4 +81,15 @@ export default [
       'no-unused-vars': 'off',
     },
   },
+  // Build / tooling config files run in Node, not the browser. Scope
+  // `process` to the build pipeline so we don't risk Node globals
+  // leaking into the app bundle.
+  {
+    files: ['vite.config.ts', '*.config.ts', '*.config.js'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+      },
+    },
+  },
 ];

@@ -1,87 +1,87 @@
 # Session State
 
 **Updated:** 2026-05-20
-**Current branch:** `phase/11-ui-refresh` (tip `8ad52d9`)
-**Parent:** `master` @ `399a207` (post phase-10-complete)
+**Current branch:** `phase/12-github-pages` (tip `b24750c`)
+**Parent:** `master` @ `eee4bf3` (post phase-11-complete)
 
 ## Phase status
 
-- **Phases 1 — 10:** ✅ all merged + tagged (latest tag: `phase-10-complete`).
-- **Phase 11 — UI Refresh:** ✅ **shipped on `phase/11-ui-refresh`,
-  awaiting `proceed` to merge + tag.** 21 commits, see
-  `docs/phases/11-report.md` for the full per-batch write-up.
+- **Phases 1 — 11:** ✅ all merged + tagged (latest tag:
+  `phase-11-complete`).
+- **Phase 12 — GitHub Pages deployment:** ✅ **shipped on
+  `phase/12-github-pages`, awaiting `proceed` to merge + tag.** 7
+  commits, see `docs/phases/12-report.md` for the full breakdown.
 
-## Phase 11 — what landed (this session)
+## Phase 12 — what landed (this session)
 
-Replaced the dashboard shell with the interactive-prototype architecture
-from `design_handoff_dashboard_ui_refresh/`:
+Made the app deployable to GitHub Pages with a two-branch flow
+(source on `main`, built `dist/` on `gh-pages`). Custom domain
+`exceltochart.ahmetyasirkulaksiz.com.tr` via `public/CNAME` so the
+build serves from `/` rather than a project subpath.
 
-- **64px nav rail + 240px sub-panel** sidebar; `useUiStore.activeNav`
-  drives which sub-panel is open.
-- **48px top bar** with the dashboard name (read/edit toggle with a
-  pencil affordance) and a segmented Normal/Compare mode toggle.
-- **248px right-side panel** hosts widget settings. Mutually exclusive
-  with the sub-panel via the ui-store.
-- **Widget Ekle and Filtre Ayarları modals** collapse into their sub-
-  panels as inline forms. **Column Settings, Value Groupings, Column
-  Match Check, Import Review, Privacy modals** stay as modals per
-  the multi-button rule.
-- **Compare banner** rebuilt as a two-column VS card with coloured
-  period stripes.
-- **Token expansion** in `tokens.css` — typography scale, spacing
-  scale, font weights, radius-full, layout shell tokens, --color-
-  warning and --color-active across all four themes.
+Key pieces:
 
-Sub-Phase breakdown (commits, oldest → newest):
+- **`README.md`** — bilingual (TR + EN), full feature list, privacy
+  stance, tech stack, dev setup, deploy flow.
+- **`LICENSE`** — MIT, copyright 2026 Ahmet Yasir Kulaksız.
+- **`.github/workflows/deploy.yml`** — push to main → typecheck +
+  tests → build → push `./dist` to `gh-pages` via
+  `peaceiris/actions-gh-pages@v4`.
+- **`public/coi-serviceworker.js`** — same-origin shim that adds the
+  COOP/COEP headers GH Pages can't set, so DuckDB-WASM's `eh` bundle
+  works (needs SharedArrayBuffer).
+- **`public/CNAME`** — custom domain tag.
+- **`vite.config.ts`** — `defineConfig` switched to function form,
+  `base` defaults to `/` for the custom domain. `VITE_BASE` env var
+  override available for project-subpath fallback.
+- **`eslint.config.js`** — scoped `process` global to config files
+  only so Node globals don't leak into app source.
+- **`index.html`** — registers `./coi-serviceworker.js` before the
+  app bundle.
 
-| Sub-Phase | Commits |
+Commits, oldest → newest:
+
+| Commit | Subject |
 |---|---|
-| 1. Foundation | `8ff8e8d`, `cc98011`, `738873a` |
-| 2. Sidebar | `5feb59e`, `6650c00`, `6390fed`, `6bd9a9b`, `159821f`, `f4fbee3`, `5177737` |
-| 3. Top Bar | `389dc26`, `c8894e2`, `8b9d2e1` |
-| 4. Right Panel | `965e09e` |
-| 5. Widget polish | `4887af4` |
-| 6. Manual review fixes | `a01f180`, `9e519c6`, `6185b82`, `8ad52d9` |
+| `c5dbf4e` | docs: phase 12 plan |
+| `cc35900` | feat(build): set base for GitHub Pages subpath |
+| `1a242da` | feat(deploy): add coi-serviceworker shim |
+| `7d4cf9c` | ci: add GitHub Actions workflow |
+| `ea00d43` | docs: add bilingual README |
+| `ff07662` | feat(deploy): switch to custom domain |
+| `b24750c` | docs: add MIT LICENSE |
 
-Plan + report:
-- `docs/phases/11-plan.md` (revised after directives, M1=B chosen)
-- `docs/phases/11-report.md`
-
-## Files touched this session
-
-See `docs/phases/11-report.md` "Files touched" section for the full
-list. Highlights:
-
-- `src/components/Sidebar.tsx` — full rewrite (rail + sub-panel shell)
-- `src/components/ModeToggle.tsx` — segmented top-bar variant with icons
-- `src/components/ThemeSwitcher.tsx` — inline 4-button list (dropdown gone)
-- `src/components/LanguageSwitcher.tsx` — bare full-width select
-- `src/app/App.tsx` — flex layout shell, top bar, sub-panels, right panel
-- `src/store/ui-store.ts` — `sidebarOpen` removed; `activeNav` + `widgetSettingsTarget` added
-- `src/themes/tokens.css` — semantic token expansion
-- `src/features/query-builder/QueryBuilderModal.tsx` — `QueryBuilderForm` export, modal shell gone
-- `src/features/query-builder/WidgetSettingsModal.tsx` — `WidgetSettingsForm` + `WidgetSettingsRightPanel`
-- `src/features/filters/pinned/ManagePinnedFiltersModal.tsx` — `ManagePinnedFiltersForm` export
-- `src/features/filters/pinned/ManagePinnedFiltersButton.tsx` — **deleted** (no consumers)
-- `src/features/dashboard/Widget.tsx` — no longer mounts its own settings modal
-- `src/features/dashboard/DashboardGrid.tsx` — unified `gap-3`, RGL margin `[12,12]`, noteExtraRows fix
-- Sidebar trigger buttons restyled under the secondary card pattern
-- `src/widgets/WidgetContainer.tsx` — title bar density polish
-
-## Gate at tip (`8ad52d9`)
+## Gate at tip (`b24750c`)
 
 - `tsc --noEmit`: 0 errors
 - `vitest run`: **273 / 273**
 - `eslint`: 0 errors
-- Manual visual review by the user: confirmed clean
+- `npm run build`: succeeds; `dist/` produced with `CNAME` +
+  `coi-serviceworker.js` at the site root
+- `dist/index.html` references `/assets/*` (root) — correct for the
+  custom domain
+
+## Pre-flight checklist before push (for the user)
+
+`docs/phases/12-report.md` "Pre-flight checklist" has the full list.
+Summary:
+
+1. Create the GitHub repo.
+2. `git remote add origin …` + `git push -u origin main`.
+3. Repo Settings → Pages → Source: `gh-pages` branch (root).
+4. Repo Settings → Pages → Custom domain:
+   `exceltochart.ahmetyasirkulaksiz.com.tr`, enforce HTTPS.
+5. DNS: add `exceltochart` CNAME → `<user>.github.io`.
+
+The first push triggers the workflow, which creates the `gh-pages`
+branch automatically.
 
 ## Next concrete action
 
 **Awaiting `proceed`** to merge:
 
-1. `git checkout master && git merge --no-ff phase/11-ui-refresh`
-2. `git tag phase-11-complete`
+1. `git checkout master && git merge --no-ff phase/12-github-pages`
+2. `git tag phase-12-complete`
 
-No follow-ups planned in scope. Future polish ideas captured in
-`docs/phases/11-report.md` "Open questions / known follow-ups"
-(DataTable cell styling, modal shells, ReloadButton pill).
+After tagging, the user pushes `master` to `origin/main` for the
+first deploy.
