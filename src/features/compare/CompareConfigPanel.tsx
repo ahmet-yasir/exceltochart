@@ -36,9 +36,14 @@ export function CompareConfigPanel(): JSX.Element | null {
   const clearConfig = useCompareConfigStore((s) => s.clear);
 
   const entry = activeId ? datasets.get(activeId) : undefined;
+  // Depend on entry.columns (not the whole entry) — setDatasetProfile /
+  // setValueGroupings produce a fresh entry reference even when columns
+  // are unchanged, which used to re-fire every downstream effect
+  // (including the date-column auto-pick and year-range fetch) on every
+  // background update and contributed to render thrashing after upload.
   const dateColumns = useMemo(
     () => (entry?.columns ?? []).filter((c) => isDateType(c.sqlType)),
-    [entry],
+    [entry?.columns],
   );
 
   // Hydrate persisted config when the active dataset changes.
@@ -81,8 +86,15 @@ export function CompareConfigPanel(): JSX.Element | null {
       .getDateColumnYearRange(activeId, dateColumn)
       .then((range) => {
         if (cancelled || !range) return;
+        // Sanity-clamp the range. A bad cell with year 9999 (or 0) in the
+        // source Excel can push min/max to extremes; an unclamped loop
+        // would generate thousands of <option> nodes and freeze the
+        // browser on render. 200 years is more than any realistic
+        // business dataset spans.
+        const MAX_YEARS = 200;
+        const safeMin = Math.max(range.min, range.max - MAX_YEARS + 1);
         const list: number[] = [];
-        for (let y = range.max; y >= range.min; y--) list.push(y);
+        for (let y = range.max; y >= safeMin; y--) list.push(y);
         setYears(list);
         // Default both periods to the most recent year if user hasn't picked.
         setPeriodA((p) =>

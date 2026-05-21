@@ -26,6 +26,18 @@ import { ReloadButton } from './ReloadButton';
  */
 const EMPTY_VISIBILITY: VisibilityState = Object.freeze({});
 
+/**
+ * Stable reference for "no rows" used by the `useReactTable({ data })`
+ * prop. `data ?? []` would mint a fresh empty array on every render —
+ * TanStack treats that as a data change, calls `setState` to bump its
+ * internal generation, the host re-renders, mints another empty array,
+ * and so on. That tight loop is what froze the page on Temizle: the
+ * widget's `useQueryResult` flipped `data` to `null` (compare-mode bail
+ * path), and the table then re-entered itself ~760×/s until the user
+ * toggled out of compare mode. Freezing the array breaks the cycle.
+ */
+const EMPTY_ROWS: readonly QueryResultRow[] = Object.freeze([]);
+
 type DataTableProps = {
   title: string;
   spec: QuerySpec;
@@ -126,7 +138,7 @@ export function DataTable({ title, spec }: DataTableProps): JSX.Element {
   }, [data, columnTypes, t]);
 
   const table = useReactTable({
-    data: data?.rows ?? [],
+    data: (data?.rows ?? EMPTY_ROWS) as QueryResultRow[],
     columns,
     state: { sorting, columnVisibility },
     onSortingChange: setSorting,

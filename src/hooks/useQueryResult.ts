@@ -148,8 +148,15 @@ export function useQueryResult(
     }, debounceMs);
 
     return () => clearTimeout(timer);
+    // `mode` must be in the deps even though it's only read inside the
+    // bail check: transitioning from compare-without-config (useCompare
+    // false, mode 'compare', bail taken) to normal mode flips `mode`
+    // alone — useCompare and compareKey both stay false/null, so without
+    // listing mode here the effect never re-runs and `data` stays
+    // pinned to null. Symptom: the data preview table stays empty after
+    // toggling out of an unconfigured compare-mode session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specKey, debounceMs, generation, useCompare, compareKey, reloadKey]);
+  }, [specKey, debounceMs, generation, useCompare, compareKey, reloadKey, mode]);
 
   const reload = useCallback(() => {
     if (spec) {

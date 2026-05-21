@@ -64,16 +64,23 @@ export function App(): JSX.Element {
     : undefined;
 
   // Load / seed widgets when the active (dataset, mode) changes.
+  // Depend on the *id* and the columns array specifically — depending on
+  // the whole entry would re-fire this effect every time setDatasetProfile
+  // or setValueGroupings produces a fresh entry reference (same id, same
+  // schema), churning loadForDataset's first synchronous `set({ widgets:
+  // [] })` and remounting every chart in a tight cycle.
+  const activeColumns = activeEntry?.columns;
   useEffect(() => {
-    if (!activeEntry) {
+    if (!activeId || !activeColumns) {
       clearWidgets();
       return;
     }
-    if (widgetsDatasetId !== activeEntry.id || widgetsMode !== mode) {
-      void loadForDataset(activeEntry.id, activeEntry.columns, mode);
+    if (widgetsDatasetId !== activeId || widgetsMode !== mode) {
+      void loadForDataset(activeId, activeColumns, mode);
     }
   }, [
-    activeEntry,
+    activeId,
+    activeColumns,
     widgetsDatasetId,
     widgetsMode,
     mode,
