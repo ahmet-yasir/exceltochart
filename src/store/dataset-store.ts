@@ -205,19 +205,31 @@ export const useDatasetStore = create<DatasetState>((set) => ({
       if (!existing) return state;
       const next = new Map(state.datasets);
       const hasOverrides = Object.keys(overrides).length > 0;
+
+      // Spread `existing` so unrelated fields (notably `dashboardName`)
+      // survive the rebuild — the previous literal-only construction
+      // accidentally dropped any field outside its hard-coded list.
+      // Then explicitly drop the fields whose values no longer make
+      // sense after a column re-type:
+      //   - `profile`: stale; the UI re-requests it from the worker.
+      //   - `valueGroupings`: a synonym map built on VARCHAR can't be
+      //     reused on a DATE / DOUBLE column. Keys would silently
+      //     no-op against the new type.
       const updated: DatasetEntry = {
-        id: existing.id,
-        fileName: existing.fileName,
+        ...existing,
         columns: preview.columns,
         rowCount: preview.rowCount,
         preview,
-        ...(hasOverrides ? { overrides } : {}),
-        // Column re-typing invalidates groupings (a map built on VARCHAR
-        // can't be reused on a DATE column). Drop them.
       };
+      if (hasOverrides) updated.overrides = overrides;
+      else delete updated.overrides;
+      delete updated.profile;
+      delete updated.valueGroupings;
+
       next.set(id, updated);
-      // Column types may have changed — previously-valid drill-down chips
-      // could now reference a re-typed column. Clear filters to stay safe.
+      // Column types may have changed — previously-valid drill-down
+      // chips could now reference a re-typed column. Clear filters
+      // to stay safe.
       return {
         datasets: next,
         status: { kind: 'ready', preview },
