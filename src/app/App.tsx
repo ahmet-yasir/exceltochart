@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { UploadDropZone } from '@/features/upload/UploadDropZone';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
@@ -40,7 +41,7 @@ export function App(): JSX.Element {
   const status = useDatasetStore((s) => s.status);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
-  const filters = useDatasetStore((s) => s.filters);
+  const filters = useFiltersStore((s) => s.filters);
   const activeEntry = activeId ? datasets.get(activeId) : undefined;
 
   const widgets = useWidgetsStore((s) => s.widgets);

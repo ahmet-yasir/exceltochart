@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import type { DatasetPreview } from '@/types/dataset';
 import type { ColumnTransform } from '@/types/query';
 import type { ColumnProfile } from '@/engine/profiler';
@@ -32,9 +33,8 @@ describe('dataset-store.applyOverrides', () => {
       datasets: new Map(),
       activeDatasetId: null,
       status: { kind: 'idle' },
-      filters: [],
-      drilldownHistory: [],
     });
+    useFiltersStore.getState().reset();
   });
 
   it('is a no-op when the dataset id is unknown', () => {
@@ -129,25 +129,25 @@ describe('dataset-store.applyOverrides', () => {
     ).toBeUndefined();
   });
 
-  it('clears filters and drilldown history (chips may reference a re-typed column)', () => {
+  it('clears filters and drilldown history via filters-store (chips may reference a re-typed column)', () => {
     useDatasetStore.getState().addDataset(makePreview(), 'orig.csv');
-    useDatasetStore.getState().addFilter({
+    useFiltersStore.getState().addFilter({
       column: 'a',
       operator: 'eq',
       value: 'x',
     });
-    useDatasetStore.getState().addFilter({
+    useFiltersStore.getState().addFilter({
       column: 'b',
       operator: 'eq',
       value: 'y',
       source: 'drilldown',
     });
-    expect(useDatasetStore.getState().filters).toHaveLength(2);
-    expect(useDatasetStore.getState().drilldownHistory).toHaveLength(1);
+    expect(useFiltersStore.getState().filters).toHaveLength(2);
+    expect(useFiltersStore.getState().drilldownHistory).toHaveLength(1);
 
     useDatasetStore.getState().applyOverrides('ds1', makePreview(), {});
-    expect(useDatasetStore.getState().filters).toEqual([]);
-    expect(useDatasetStore.getState().drilldownHistory).toEqual([]);
+    expect(useFiltersStore.getState().filters).toEqual([]);
+    expect(useFiltersStore.getState().drilldownHistory).toEqual([]);
   });
 
   it('keeps the dataset status in sync with the new preview', () => {
