@@ -43,8 +43,10 @@ export const useCompareConfigStore = create<State>((set, get) => ({
       const entry = await configDb.compareConfigs.get(id);
       if (get().datasetId !== id) return;
       set({ config: entry ?? null });
-    } catch {
-      // Non-fatal — leave config null.
+    } catch (err) {
+      // Non-fatal — leave config null. Log so a Dexie schema mismatch
+      // or quota error shows up in production debugging.
+      console.warn('compareConfig load failed', err);
     }
   },
 
@@ -59,8 +61,10 @@ export const useCompareConfigStore = create<State>((set, get) => ({
     };
     try {
       await configDb.compareConfigs.put(entry);
-    } catch {
-      // Non-fatal — in-memory still updates.
+    } catch (err) {
+      // Non-fatal — in-memory still updates. Log so an over-quota
+      // write doesn't disappear silently.
+      console.warn('compareConfig save failed', err);
     }
     set({ config: entry, datasetId });
   },
@@ -73,8 +77,9 @@ export const useCompareConfigStore = create<State>((set, get) => ({
     }
     try {
       await configDb.compareConfigs.delete(id);
-    } catch {
-      // Non-fatal.
+    } catch (err) {
+      // Non-fatal — surface in console for debugging.
+      console.warn('compareConfig delete failed', err);
     }
     // Drop only the compare-prefixed cache entries so a subsequent
     // Karşılaştır click can't serve stale rows from the previous
@@ -83,8 +88,9 @@ export const useCompareConfigStore = create<State>((set, get) => ({
     // cold cache (R-20).
     try {
       await getQueryWorker().invalidateCompareCache(id);
-    } catch {
+    } catch (err) {
       // Worker may not be running yet — fine, nothing to invalidate.
+      console.warn('invalidateCompareCache failed', err);
     }
     set({ config: null });
   },

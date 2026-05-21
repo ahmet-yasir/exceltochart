@@ -241,8 +241,10 @@ class ConfigDB extends Dexie {
           try {
             const rows = await tx.table(src).toArray();
             if (rows.length > 0) await tx.table(dst).bulkAdd(rows);
-          } catch {
+          } catch (err) {
             // Source may be empty / missing on a fresh-install pre-v8 → skip.
+            // Logged so a real backup failure shows up in production debugging.
+            console.warn(`configDb v8 backup of ${src} skipped`, err);
           }
         };
         await backup('kpiLayouts', '_v8_kpiBackup');
@@ -284,8 +286,11 @@ class ConfigDB extends Dexie {
               r.key = layoutKey(datasetId, mode);
               await tx.table(target).put(r);
             }
-          } catch {
+          } catch (err) {
             // Best effort — don't block the upgrade on restore failure.
+            // Logged so a real restore failure (lost layouts) shows up
+            // in production debugging instead of disappearing.
+            console.warn(`configDb v10 restore from ${backup} failed`, err);
           }
         };
         await restore('_v8_kpiBackup', 'kpiLayouts');
