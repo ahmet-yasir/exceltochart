@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SUPPORTED_LOCALES, type Locale } from '@/i18n';
+import { SUPPORTED_LOCALES, resolveLocale, type Locale } from '@/i18n';
 import { configDb } from '@/persistence/config-db';
 
 /**
@@ -18,7 +18,7 @@ export function LanguageSwitcher(): JSX.Element {
   return (
     <select
       id="lang-select"
-      value={i18n.language.startsWith('en') ? 'en' : 'tr'}
+      value={resolveLocale(i18n.language)}
       onChange={(e) => onChange(e.target.value as Locale)}
       aria-label={t('language.label')}
       className="w-full text-xs rounded-md px-2.5 py-1.5"
