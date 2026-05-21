@@ -4,16 +4,7 @@
  */
 import type { ColumnTransform } from '@/types/query';
 import { buildTransformExpr } from '@/engine/value-transforms';
-
-/** Escape a DuckDB identifier (table / column name). */
-function escId(name: string): string {
-  return '"' + name.replace(/"/g, '""') + '"';
-}
-
-/** Escape a SQL string literal. */
-function escStr(value: string): string {
-  return "'" + value.replace(/'/g, "''") + "'";
-}
+import { escId, escStr } from '@/engine/sql-utils';
 
 /**
  * Build the top-N distinct-value query for a column. Cast to VARCHAR so

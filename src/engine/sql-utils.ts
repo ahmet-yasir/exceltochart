@@ -20,6 +20,15 @@ export function escVal(v: unknown): string {
 }
 
 /**
+ * Escape a SQL string literal. Use this when the caller has a value that
+ * is *already* known to be a string and doesn't need the NULL / number /
+ * boolean type-dispatch that {@link escVal} performs.
+ */
+export function escStr(v: string): string {
+  return "'" + v.replace(/'/g, "''") + "'";
+}
+
+/**
  * Build a single SQL condition for a filter expression. `colExpr` lets the
  * caller wrap the raw column reference in a CASE expression (e.g. when a
  * value transform is applied) so filter values match the same labels the

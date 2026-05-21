@@ -6,16 +6,7 @@
  * instantiating DuckDB. Mirrors the pattern used by `column-overrides`.
  */
 import type { ColumnTransform } from '@/types/query';
-
-/** Escape a DuckDB identifier. Duplicated from the worker — keep in sync. */
-function escId(name: string): string {
-  return '"' + name.replace(/"/g, '""') + '"';
-}
-
-/** Escape a SQL string literal (single-quote doubling). */
-function escStr(v: string): string {
-  return "'" + v.replace(/'/g, "''") + "'";
-}
+import { escId, escStr } from '@/engine/sql-utils';
 
 const DEFAULT_OTHER = 'Diğer';
 
