@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { WidgetConfig } from '@/types/widget';
-import type { Aggregation, FilterExpression } from '@/types/query';
+import type { ChartOptions, WidgetConfig, WidgetKind } from '@/types/widget';
+import type {
+  Aggregation,
+  DateBucket,
+  FilterExpression,
+  QuerySpec,
+} from '@/types/query';
 import { aggregationLabelKey, buildSpec } from '@/engine/widget-spec';
 import { KpiCard } from '@/widgets/KpiCard';
 import { BarChartWidget } from '@/widgets/BarChart';
@@ -19,9 +24,125 @@ type WidgetProps = {
   onRemove: (id: string) => void;
 };
 
+/** Shared render-context derived in {@link Widget} and consumed by the
+ *  per-kind renderers in {@link RENDERERS}. */
+type RenderContext = {
+  widget: WidgetConfig;
+  spec: QuerySpec;
+  handleRemove: () => void;
+  handleSettings: () => void;
+  options: ChartOptions | undefined;
+  note: string | undefined;
+  seriesNames: Record<string, string>;
+  effectiveBucket: DateBucket | undefined;
+};
+
 /**
- * Dispatch component: renders the right widget implementation for
- * a `WidgetConfig` and wires remove + settings handlers into its title bar.
+ * Per-kind render table — replaces the prior 5-branch if-chain
+ * (R-19 from docs/audit/03-revision-targets.md). Each entry receives
+ * the shared {@link RenderContext} and picks the fields its widget
+ * implementation actually consumes; the exhaustive `Record` type
+ * makes a missing entry a compile-time error if a new `WidgetKind`
+ * ships without a renderer.
+ */
+const RENDERERS: Record<WidgetKind, (ctx: RenderContext) => JSX.Element> = {
+  kpi: ({ widget, spec, handleRemove, handleSettings, note }) => (
+    <KpiCard
+      title={widget.title}
+      spec={spec}
+      onRemove={handleRemove}
+      onSettings={handleSettings}
+      note={note}
+    />
+  ),
+  bar: ({
+    widget,
+    spec,
+    handleRemove,
+    handleSettings,
+    options,
+    note,
+    seriesNames,
+    effectiveBucket,
+  }) => (
+    <BarChartWidget
+      widgetId={widget.id}
+      title={widget.title}
+      spec={spec}
+      onRemove={handleRemove}
+      onSettings={handleSettings}
+      options={options}
+      note={note}
+      seriesNames={seriesNames}
+      dateBucket={effectiveBucket}
+      breakdownBy={widget.breakdownBy}
+      breakdownLimit={widget.breakdownLimit}
+      primaryLimit={widget.limit}
+    />
+  ),
+  line: ({
+    widget,
+    spec,
+    handleRemove,
+    handleSettings,
+    options,
+    note,
+    seriesNames,
+    effectiveBucket,
+  }) => (
+    <LineChartWidget
+      widgetId={widget.id}
+      title={widget.title}
+      spec={spec}
+      onRemove={handleRemove}
+      onSettings={handleSettings}
+      options={options}
+      note={note}
+      seriesNames={seriesNames}
+      dateBucket={effectiveBucket}
+      breakdownBy={widget.breakdownBy}
+      breakdownLimit={widget.breakdownLimit}
+      primaryLimit={widget.limit}
+    />
+  ),
+  pie: ({
+    widget,
+    spec,
+    handleRemove,
+    handleSettings,
+    options,
+    note,
+    effectiveBucket,
+  }) => (
+    <PieChartWidget
+      widgetId={widget.id}
+      title={widget.title}
+      spec={spec}
+      onRemove={handleRemove}
+      onSettings={handleSettings}
+      options={options}
+      note={note}
+      dateBucket={effectiveBucket}
+    />
+  ),
+  'compare-table': ({ widget, spec, handleRemove, handleSettings, note }) => (
+    <CompareTableWidget
+      widgetId={widget.id}
+      title={widget.title}
+      spec={spec}
+      {...(widget.limit ? { limit: widget.limit } : {})}
+      onRemove={handleRemove}
+      onSettings={handleSettings}
+      note={note}
+    />
+  ),
+};
+
+/**
+ * Dispatch component: renders the right widget implementation for a
+ * {@link WidgetConfig} and wires remove + settings handlers into its
+ * title bar. The per-kind render is a table lookup; see
+ * {@link RENDERERS}.
  */
 export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element {
   const { t } = useTranslation();
@@ -45,9 +166,10 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
   );
   const handleSettings = (): void => setWidgetSettingsTarget(widget.id);
 
-  // Build series name map from metric aliases → column labels. Prefers the
-  // user-edited `label` when present, otherwise falls back to the localized
-  // `${agg} ${col}` template (re-runs on locale switch via the `t` dep).
+  // Build series name map from metric aliases → column labels. Prefers
+  // the user-edited `label` when present, otherwise falls back to the
+  // localized `${agg} ${col}` template (re-runs on locale switch via
+  // the `t` dep).
   const seriesNames = useMemo(() => {
     const defaultLabel = (m: {
       aggregation: Aggregation;
@@ -63,89 +185,21 @@ export function Widget({ widget, filters, onRemove }: WidgetProps): JSX.Element 
     return map;
   }, [widget.metric, widget.extraMetrics, t]);
 
-  // Effective date bucket — only relevant when the X axis is a DATE column.
+  // Effective date bucket — only relevant when the X axis is a DATE
+  // column.
   const effectiveBucket =
     groupByColumnSqlType && isDateType(groupByColumnSqlType)
       ? (widget.dateBucket ?? DEFAULT_DATE_BUCKET)
       : undefined;
 
-  const inner = ((): JSX.Element => {
-    const options = widget.chartOptions;
-    const note = widget.note;
-
-    if (widget.kind === 'kpi') {
-      return (
-        <KpiCard
-          title={widget.title}
-          spec={spec}
-          onRemove={handleRemove}
-          onSettings={handleSettings}
-          note={note}
-        />
-      );
-    }
-    if (widget.kind === 'bar') {
-      return (
-        <BarChartWidget
-          widgetId={widget.id}
-          title={widget.title}
-          spec={spec}
-          onRemove={handleRemove}
-          onSettings={handleSettings}
-          options={options}
-          note={note}
-          seriesNames={seriesNames}
-          dateBucket={effectiveBucket}
-          breakdownBy={widget.breakdownBy}
-          breakdownLimit={widget.breakdownLimit}
-          primaryLimit={widget.limit}
-        />
-      );
-    }
-    if (widget.kind === 'line') {
-      return (
-        <LineChartWidget
-          widgetId={widget.id}
-          title={widget.title}
-          spec={spec}
-          onRemove={handleRemove}
-          onSettings={handleSettings}
-          options={options}
-          note={note}
-          seriesNames={seriesNames}
-          dateBucket={effectiveBucket}
-          breakdownBy={widget.breakdownBy}
-          breakdownLimit={widget.breakdownLimit}
-          primaryLimit={widget.limit}
-        />
-      );
-    }
-    if (widget.kind === 'compare-table') {
-      return (
-        <CompareTableWidget
-          widgetId={widget.id}
-          title={widget.title}
-          spec={spec}
-          {...(widget.limit ? { limit: widget.limit } : {})}
-          onRemove={handleRemove}
-          onSettings={handleSettings}
-          note={note}
-        />
-      );
-    }
-    return (
-      <PieChartWidget
-        widgetId={widget.id}
-        title={widget.title}
-        spec={spec}
-        onRemove={handleRemove}
-        onSettings={handleSettings}
-        options={options}
-        note={note}
-        dateBucket={effectiveBucket}
-      />
-    );
-  })();
-
-  return inner;
+  return RENDERERS[widget.kind]({
+    widget,
+    spec,
+    handleRemove,
+    handleSettings,
+    options: widget.chartOptions,
+    note: widget.note,
+    seriesNames,
+    effectiveBucket,
+  });
 }
