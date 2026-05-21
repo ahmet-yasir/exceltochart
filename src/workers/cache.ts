@@ -51,14 +51,31 @@ export function lruSet(key: string, val: QueryResult): void {
 /**
  * Invalidate all cache entries for a given dataset. Matches both the
  * normal-mode key shape (`${source}:${hash}`) and the compare-mode
- * shape (`compare:${source}:...`); callers that clear the compare
- * config rely on the latter (D-020 follow-up).
+ * shape (`compare:${source}:...`). Used for whole-dataset operations
+ * (typed-view rebuilds, column overrides) where every cached row may
+ * have shifted.
  */
 export function lruInvalidate(source: string): void {
   const normalPrefix = source + ':';
   const comparePrefix = 'compare:' + source + ':';
   for (const [key] of queryCache) {
     if (key.startsWith(normalPrefix) || key.startsWith(comparePrefix)) {
+      queryCache.delete(key);
+    }
+  }
+}
+
+/**
+ * Invalidate only the compare-mode entries for a dataset. The normal-
+ * mode cache stays intact, which matters when the user toggles the
+ * compare config off: the normal dashboard should keep its warm
+ * results instead of forcing a fresh DuckDB roundtrip for every
+ * widget (R-20).
+ */
+export function lruInvalidateCompare(source: string): void {
+  const comparePrefix = 'compare:' + source + ':';
+  for (const [key] of queryCache) {
+    if (key.startsWith(comparePrefix)) {
       queryCache.delete(key);
     }
   }

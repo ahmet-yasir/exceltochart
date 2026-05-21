@@ -40,6 +40,7 @@ import {
   getMetricsSnapshot,
   lruGet,
   lruInvalidate,
+  lruInvalidateCompare,
   lruSet,
   profileGet,
   profileInvalidate,
@@ -70,6 +71,13 @@ export type QueryWorkerApi = {
   getPreview(datasetId: string, limit?: number): Promise<DatasetPreview>;
   executeQuery(spec: QuerySpec): Promise<QueryResult>;
   invalidateCache(source: string): Promise<void>;
+  /**
+   * Drop only the compare-mode cache entries for a dataset, leaving
+   * the normal-mode cache warm. Used by the compare-config store when
+   * the user clears the active comparison so the next normal-mode
+   * render still hits the cache (R-20).
+   */
+  invalidateCompareCache(source: string): Promise<void>;
   profileDataset(datasetId: string): Promise<ColumnProfile[]>;
   invalidateProfile(datasetId: string): Promise<void>;
   distinctValues(req: DistinctValuesRequest): Promise<DistinctValuesResult>;
@@ -198,6 +206,10 @@ export const api: QueryWorkerApi = {
 
   async invalidateCache(source) {
     lruInvalidate(source);
+  },
+
+  async invalidateCompareCache(source) {
+    lruInvalidateCompare(source);
   },
 
   async profileDataset(datasetId) {

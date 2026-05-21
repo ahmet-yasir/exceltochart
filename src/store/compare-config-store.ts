@@ -76,11 +76,13 @@ export const useCompareConfigStore = create<State>((set, get) => ({
     } catch {
       // Non-fatal.
     }
-    // Drop any cached compare-prefixed results in the worker so a
-    // subsequent Karşılaştır click can't serve stale rows from the
-    // previous period selection.
+    // Drop only the compare-prefixed cache entries so a subsequent
+    // Karşılaştır click can't serve stale rows from the previous
+    // period selection. Normal-mode results stay warm — toggling
+    // compare off doesn't punish the user's main dashboard with a
+    // cold cache (R-20).
     try {
-      await getQueryWorker().invalidateCache(id);
+      await getQueryWorker().invalidateCompareCache(id);
     } catch {
       // Worker may not be running yet — fine, nothing to invalidate.
     }
