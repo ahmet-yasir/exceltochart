@@ -20,8 +20,8 @@ import {
   buildCompareDeltas,
   pivotCompareRows,
   type CompareDeltaRow,
-} from '@/features/compare/pivot';
-import { pivotBreakdownRows } from '@/features/breakdown/pivot';
+} from '@/engine/pivots/compare';
+import { pivotBreakdownRows } from '@/engine/pivots/breakdown';
 
 export type WidgetExportData = {
   widget: WidgetExportSpec;
@@ -531,7 +531,7 @@ const COMPARE_TABLE_LOSERS_START = COMPARE_TABLE_COLS + COMPARE_TABLE_SPACER + 1
  * compact vertically — important when multiple compare-table widgets
  * stack on the same sheet.
  *
- * The pivot + delta math is reused from `@/features/compare/pivot` so
+ * The pivot + delta math is reused from `@/engine/pivots/compare` so
  * the exported numbers match the rendered table exactly.
  *
  * Returns the cursor row index just past the last row written; the

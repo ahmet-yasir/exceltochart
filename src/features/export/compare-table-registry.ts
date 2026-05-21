@@ -9,7 +9,7 @@
  * the stale-unsubscribe guard.
  */
 import { useEffect } from 'react';
-import type { CompareDeltaRow } from '@/features/compare/pivot';
+import type { CompareDeltaRow } from '@/engine/pivots/compare';
 
 export type CompareTableSnapshot = {
   /** Top-N positive movers, in order. */

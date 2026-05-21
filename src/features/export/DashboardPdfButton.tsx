@@ -6,7 +6,7 @@ import { sanitizeFileName } from '@/lib/sanitize-filename';
 import type { FilterExpression } from '@/types/query';
 import { listCharts } from './chart-registry';
 import { listCompareTables } from './compare-table-registry';
-import type { CompareDeltaRow } from '@/features/compare/pivot';
+import type { CompareDeltaRow } from '@/engine/pivots/compare';
 // Roboto TTFs ship as committed binary assets (Phase 10 step 4) — see
 // `src/assets/fonts/README.md`. Vite resolves these `?url` imports to a
 // hashed same-origin asset URL; the actual font bytes are fetched only

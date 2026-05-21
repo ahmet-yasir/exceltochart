@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { QuerySpec } from '@/types/query';
 import { useQueryResult } from '@/hooks/useQueryResult';
-import { summarizeCompareKpi } from '@/features/compare/pivot';
+import { summarizeCompareKpi } from '@/engine/pivots/compare';
 import { WidgetContainer } from './WidgetContainer';
 import { ReloadButton } from './ReloadButton';
 

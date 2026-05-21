@@ -16,8 +16,8 @@ import {
   getXNameGap,
   getYAxisLeftMargin,
 } from './chart-axis-config';
-import { pivotCompareRows, truncatePivot } from '@/features/compare/pivot';
-import { pivotBreakdownRows } from '@/features/breakdown/pivot';
+import { pivotCompareRows, truncatePivot } from '@/engine/pivots/compare';
+import { pivotBreakdownRows } from '@/engine/pivots/breakdown';
 
 /**
  * Shared chart-option builder for category-axis widgets (BarChartWidget,

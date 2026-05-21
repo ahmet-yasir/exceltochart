@@ -2,8 +2,8 @@
  * Shared date-formatting primitives.
  *
  * The codebase needs the same low-level operations in four places:
- *   - `features/breakdown/category-key.ts`  — pivot keying
- *   - `features/compare/pivot.ts`           — compare pivot keying
+ *   - `engine/pivots/breakdown.ts`          — breakdown pivot keying
+ *   - `engine/pivots/compare.ts`            — compare pivot keying
  *   - `widgets/chart-axis-config.ts`        — chart axis labels
  *   - `widgets/DataTable.tsx`               — table cell rendering
  *
