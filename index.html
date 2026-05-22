@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>exceltocharts — privacy-first BI</title>
+    <!--
+      COOP/COEP polyfill (GitHub Pages can't set these headers natively).
+      Must load before the app so SharedArrayBuffer is available when
+      DuckDB-WASM initialises. No external network calls — same-origin
+      service worker that re-issues fetches with the right headers.
+    -->
+    <script src="./coi-serviceworker.js"></script>
+    <script type="module" crossorigin src="/assets/index-C9qEI330.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-react-Bper0pmd.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-comlink-B8fJUUNV.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-dexie-CwcFSJXi.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-rgl-BjukjMJk.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-echarts-C4eTCBSl.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-tanstack-Bi-8tVBF.js">
+    <link rel="stylesheet" crossorigin href="/assets/vendor-rgl-ChDF2ngo.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-5ak75aNn.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
