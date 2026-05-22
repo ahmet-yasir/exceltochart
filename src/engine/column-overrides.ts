@@ -4,11 +4,7 @@
  * be unit-tested without instantiating DuckDB or Comlink.
  */
 import type { ColumnDateFormat, ColumnOverride } from '@/types/dataset';
-
-/** Escape a DuckDB identifier. Duplicated from the worker — keep in sync. */
-function escId(name: string): string {
-  return '"' + name.replace(/"/g, '""') + '"';
-}
+import { escId } from '@/engine/sql-utils';
 
 /** Date format key → parse expression. Mirrors the worker's DATE_FORMATS. */
 const DATE_PARSERS: Record<ColumnDateFormat, (canon: string) => string> = {

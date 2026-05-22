@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { sanitizeFileName } from '@/lib/sanitize-filename';
 import type { FilterExpression } from '@/types/query';
 import { listCharts } from './chart-registry';
 import { listCompareTables } from './compare-table-registry';
-import type { CompareDeltaRow } from '@/features/compare/pivot';
+import type { CompareDeltaRow } from '@/engine/pivots/compare';
 // Roboto TTFs ship as committed binary assets (Phase 10 step 4) — see
 // `src/assets/fonts/README.md`. Vite resolves these `?url` imports to a
 // hashed same-origin asset URL; the actual font bytes are fetched only
@@ -34,7 +35,7 @@ export function DashboardPdfButton(): JSX.Element | null {
   const { t, i18n } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
-  const filters = useDatasetStore((s) => s.filters);
+  const filters = useFiltersStore((s) => s.filters);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

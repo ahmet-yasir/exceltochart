@@ -7,7 +7,7 @@ import { configDb } from '@/persistence/config-db';
  * rule (Phase 10 step 8.3). At most one of these can be open at a
  * time; opening a new one auto-closes any other.
  *
- * Per-widget modals (e.g. WidgetSettingsModal) and inline picker
+ * Per-widget panels (e.g. WidgetSettingsRightPanel) and inline picker
  * popovers stay outside this set — they're scoped to a specific
  * widget instance and don't conflict with sidebar flows.
  */

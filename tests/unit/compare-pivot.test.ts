@@ -4,7 +4,7 @@ import {
   pivotCompareRows,
   summarizeCompareKpi,
   truncatePivot,
-} from '@/features/compare/pivot';
+} from '@/engine/pivots/compare';
 
 describe('pivotCompareRows', () => {
   it('aligns A and B values per category', () => {

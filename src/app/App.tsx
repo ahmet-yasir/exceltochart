@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadButton } from '@/features/upload/UploadButton';
 import { UploadDropZone } from '@/features/upload/UploadDropZone';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useUiStore } from '@/store/ui-store';
 import { FilterBar } from '@/features/filters/FilterBar';
-import { ManagePinnedFiltersForm } from '@/features/filters/pinned/ManagePinnedFiltersModal';
+import { ManagePinnedFiltersForm } from '@/features/filters/pinned/ManagePinnedFiltersForm';
 import { usePinnedFiltersStore } from '@/store/pinned-filters-store';
 import { ColumnSettingsButton } from '@/features/column-settings/ColumnSettingsButton';
 import { ColumnMatchCheckButton } from '@/features/column-settings/ColumnMatchCheckButton';
@@ -15,19 +16,18 @@ import { SaveLoadButtons } from '@/features/save-load/SaveLoadButtons';
 import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { DashboardPdfButton } from '@/features/export/DashboardPdfButton';
 import { DashboardGrid } from '@/features/dashboard/DashboardGrid';
-import { QueryBuilderForm } from '@/features/query-builder/QueryBuilderModal';
-import { WidgetSettingsRightPanel } from '@/features/query-builder/WidgetSettingsModal';
+import { QueryBuilderForm } from '@/features/query-builder/QueryBuilderForm';
+import { WidgetSettingsRightPanel } from '@/features/query-builder/WidgetSettingsRightPanel';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { PrivacyModal } from '@/components/PrivacyModal';
 import { Sidebar } from '@/components/Sidebar';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { useModeStore } from '@/store/mode-store';
 import { ModeToggle } from '@/components/ModeToggle';
-import { CompareConfigPanel } from '@/features/compare/CompareConfigPanel';
-import { formatPeriod } from '@/features/compare/format-period';
-import { useCompareConfigStore } from '@/store/compare-config-store';
+import { CompareBanner } from '@/features/compare/CompareBanner';
 import { DataTable } from '@/widgets/DataTable';
-import { configDb } from '@/persistence/config-db';
+import { DashboardNameInput } from './DashboardNameInput';
+import { useDashboardLifecycle } from './use-dashboard-lifecycle';
 import type { QuerySpec } from '@/types/query';
 import type { WidgetConfig } from '@/types/widget';
 
@@ -40,19 +40,13 @@ export function App(): JSX.Element {
   const status = useDatasetStore((s) => s.status);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
-  const filters = useDatasetStore((s) => s.filters);
+  const filters = useFiltersStore((s) => s.filters);
   const activeEntry = activeId ? datasets.get(activeId) : undefined;
 
   const widgets = useWidgetsStore((s) => s.widgets);
-  const widgetsDatasetId = useWidgetsStore((s) => s.datasetId);
-  const widgetsMode = useWidgetsStore((s) => s.mode);
-  const loadForDataset = useWidgetsStore((s) => s.loadForDataset);
   const addWidget = useWidgetsStore((s) => s.addWidget);
   const removeWidget = useWidgetsStore((s) => s.removeWidget);
-  const clearWidgets = useWidgetsStore((s) => s.clear);
-  const setValueGroupings = useDatasetStore((s) => s.setValueGroupings);
   const mode = useModeStore((s) => s.mode);
-  const compareConfig = useCompareConfigStore((s) => s.config);
   const pinnedCols = usePinnedFiltersStore((s) => s.columns);
 
   const setActiveNav = useUiStore((s) => s.setActiveNav);
@@ -63,53 +57,8 @@ export function App(): JSX.Element {
     ? widgets.find((w) => w.id === widgetSettingsTarget)
     : undefined;
 
-  // Load / seed widgets when the active (dataset, mode) changes.
-  // Depend on the *id* and the columns array specifically — depending on
-  // the whole entry would re-fire this effect every time setDatasetProfile
-  // or setValueGroupings produces a fresh entry reference (same id, same
-  // schema), churning loadForDataset's first synchronous `set({ widgets:
-  // [] })` and remounting every chart in a tight cycle.
-  const activeColumns = activeEntry?.columns;
-  useEffect(() => {
-    if (!activeId || !activeColumns) {
-      clearWidgets();
-      return;
-    }
-    if (widgetsDatasetId !== activeId || widgetsMode !== mode) {
-      void loadForDataset(activeId, activeColumns, mode);
-    }
-  }, [
-    activeId,
-    activeColumns,
-    widgetsDatasetId,
-    widgetsMode,
-    mode,
-    loadForDataset,
-    clearWidgets,
-  ]);
-
-  // Prime value groupings from Dexie once per active dataset so charts
-  // render with mapped labels even before the user opens the editor.
-  // Key on `activeId` (not `activeEntry`): setValueGroupings produces a
-  // fresh DatasetEntry reference for the same id, so depending on the
-  // whole entry would re-fire this effect after every save, read Dexie,
-  // call setValueGroupings again, and loop indefinitely.
-  useEffect(() => {
-    if (!activeId) return;
-    let cancelled = false;
-    void configDb.valueGroupings
-      .get(activeId)
-      .then((entry) => {
-        if (cancelled || !entry) return;
-        setValueGroupings(activeId, entry.groupings);
-      })
-      .catch((err: unknown) => {
-        console.warn('valueGroupings load failed', err);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeId, setValueGroupings]);
+  // Widget loading + valueGroupings rehydration effects.
+  useDashboardLifecycle();
 
   // Static table preview (not user-managed in Step 5).
   const tableSpec = useMemo<QuerySpec | null>(() => {
@@ -318,121 +267,30 @@ export function App(): JSX.Element {
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-4 lg:px-5">
-        {/* Compare-mode banner + config panel (D-020). Banner shows the
-            active comparison labels once configured ("Mart 2025 vs Mart
-            2024"); the panel below it lets the user pick / change them. */}
-        {mode === 'compare' && activeEntry && (
-          <>
-            {compareConfig ? (
-              <div
-                role="status"
-                className="mb-3 flex items-stretch rounded-lg overflow-hidden"
-                style={{
-                  background: 'var(--color-card)',
-                  border: '1px solid var(--color-border)',
-                  boxShadow: '0 1px 2px var(--color-shadow)',
-                }}
-              >
-                <div
-                  className="flex-1 flex items-center gap-2.5 px-3.5 py-2.5"
-                  style={{ borderRight: '1px solid var(--color-border)' }}
-                >
-                  <div
-                    className="shrink-0 rounded"
-                    style={{ width: 6, height: 30, background: 'var(--color-accent)' }}
-                    aria-hidden
-                  />
-                  <div className="flex flex-col">
-                    <span
-                      className="text-[9px] font-bold uppercase"
-                      style={{ color: 'var(--color-muted)', letterSpacing: '0.08em' }}
-                    >
-                      {t('mode.panel.periodA')}
-                    </span>
-                    <span
-                      className="text-[13px] font-semibold"
-                      style={{ color: 'var(--color-fg)' }}
-                    >
-                      {formatPeriod(t, compareConfig.granularity, compareConfig.periodA)}
-                    </span>
-                  </div>
-                </div>
-                <div
-                  className="flex items-center justify-center text-[11px] font-bold uppercase"
-                  style={{
-                    padding: '0 14px',
-                    background: 'var(--color-surface)',
-                    color: 'var(--color-muted)',
-                    letterSpacing: '0.1em',
-                  }}
-                >
-                  {t('mode.panel.vs')}
-                </div>
-                <div
-                  className="flex-1 flex items-center gap-2.5 px-3.5 py-2.5"
-                  style={{ borderLeft: '1px solid var(--color-border)' }}
-                >
-                  <div
-                    className="shrink-0 rounded"
-                    style={{ width: 6, height: 30, background: 'var(--color-warning)' }}
-                    aria-hidden
-                  />
-                  <div className="flex flex-col">
-                    <span
-                      className="text-[9px] font-bold uppercase"
-                      style={{ color: 'var(--color-muted)', letterSpacing: '0.08em' }}
-                    >
-                      {t('mode.panel.periodB')}
-                    </span>
-                    <span
-                      className="text-[13px] font-semibold"
-                      style={{ color: 'var(--color-fg)' }}
-                    >
-                      {formatPeriod(t, compareConfig.granularity, compareConfig.periodB)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div
-                role="status"
-                className="mb-3 px-3 py-2 rounded-md text-xs"
-                style={{
-                  background:
-                    'color-mix(in srgb, var(--color-accent) 12%, var(--color-surface))',
-                  border: '1px solid var(--color-accent)',
-                  color: 'var(--color-fg)',
-                }}
-              >
-                {t('mode.compareBanner')}
-              </div>
-            )}
-            <CompareConfigPanel />
-          </>
-        )}
+          {mode === 'compare' && activeEntry && <CompareBanner />}
 
-        {/* Widget dashboard */}
-        {activeEntry && tableSpec ? (
-          <div className="flex flex-col gap-3">
-            <FilterBar />
-            <DashboardGrid
-              datasetId={activeId}
-              widgets={widgets}
-              filters={filters}
-              onRemove={handleRemoveWidget}
-              footer={
-                <div className="w-full">
-                  <DataTable title={t('dataTable.previewTitle')} spec={tableSpec} />
-                </div>
-              }
-            />
-          </div>
-        ) : (
-          // Empty state — render the drop zone so the landing surface
-          // itself accepts files (Phase 10 step 11). The sidebar Upload
-          // button stays as the secondary path.
-          <UploadDropZone />
-        )}
+          {/* Widget dashboard */}
+          {activeEntry && tableSpec ? (
+            <div className="flex flex-col gap-3">
+              <FilterBar />
+              <DashboardGrid
+                datasetId={activeId}
+                widgets={widgets}
+                filters={filters}
+                onRemove={handleRemoveWidget}
+                footer={
+                  <div className="w-full">
+                    <DataTable title={t('dataTable.previewTitle')} spec={tableSpec} />
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+            // Empty state — render the drop zone so the landing surface
+            // itself accepts files (Phase 10 step 11). The sidebar Upload
+            // button stays as the secondary path.
+            <UploadDropZone />
+          )}
         </div>
       </main>
 
@@ -449,117 +307,6 @@ export function App(): JSX.Element {
 
       {/* Privacy detail modal */}
       <PrivacyModal />
-    </div>
-  );
-}
-
-/**
- * Inline-editable dashboard label rendered next to the app title.
- * Local state mirrors the entry so typing is responsive; commits to
- * the store on blur / Enter. Empty submission falls back to the file
- * basename so users can always see *something*.
- */
-function DashboardNameInput({
-  entry,
-}: {
-  entry: { id: string; fileName: string; dashboardName?: string };
-}): JSX.Element {
-  const { t } = useTranslation();
-  const setDashboardName = useDatasetStore((s) => s.setDashboardName);
-  const effective = effectiveDashboardName(entry);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(effective);
-
-  // Re-seed local draft when switching datasets or after an external
-  // setDashboardName call (e.g. persisted name loaded post-upload).
-  // Exiting edit mode on dataset swap avoids carrying half-typed names
-  // across datasets.
-  useEffect(() => {
-    setDraft(effective);
-    setEditing(false);
-  }, [effective]);
-
-  const startEdit = (): void => {
-    setDraft(effective);
-    setEditing(true);
-  };
-
-  const commit = (): void => {
-    const next = draft.trim();
-    if (next && next !== effective) {
-      setDashboardName(entry.id, next);
-    } else {
-      setDraft(effective);
-    }
-    setEditing(false);
-  };
-
-  const cancel = (): void => {
-    setDraft(effective);
-    setEditing(false);
-  };
-
-  if (!editing) {
-    return (
-      <div className="flex items-center gap-1.5 flex-1 min-w-0 max-w-md">
-        <span
-          className="text-sm truncate"
-          style={{ color: 'var(--color-fg)' }}
-          title={effective}
-        >
-          {effective}
-        </span>
-        <button
-          type="button"
-          onClick={startEdit}
-          aria-label={t('dashboardName.edit')}
-          title={t('dashboardName.edit')}
-          className="shrink-0 flex items-center justify-center p-1 rounded hover:opacity-80 border-0 bg-transparent cursor-pointer"
-          style={{ color: 'var(--color-muted)' }}
-        >
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>
-            <path
-              d="M11 2.5l2.5 2.5L5 13.5H2.5V11L11 2.5z"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </svg>
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-1.5 flex-1 min-w-0 max-w-md">
-      <input
-        type="text"
-        autoFocus
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-          else if (e.key === 'Escape') cancel();
-        }}
-        placeholder={effective}
-        aria-label={t('dashboardName.label')}
-        className="text-sm px-2 py-0.5 rounded flex-1 min-w-0 outline-none"
-        style={{
-          background: 'var(--color-bg)',
-          color: 'var(--color-fg)',
-          border: '1px solid var(--color-border)',
-        }}
-      />
-      <button
-        type="button"
-        onClick={commit}
-        className="shrink-0 text-xs px-2 py-1 rounded text-white border-0 cursor-pointer"
-        style={{ background: 'var(--color-accent)' }}
-      >
-        {t('common.save')}
-      </button>
     </div>
   );
 }

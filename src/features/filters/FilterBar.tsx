@@ -1,13 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { FilterChip } from './FilterChip';
 import { PinnedFilterBar } from './pinned/PinnedFilterBar';
 
 export function FilterBar(): JSX.Element | null {
   const { t } = useTranslation();
-  const filters = useDatasetStore((s) => s.filters);
-  const removeFilter = useDatasetStore((s) => s.removeFilter);
-  const clearFilters = useDatasetStore((s) => s.clearFilters);
+  const filters = useFiltersStore((s) => s.filters);
+  const removeFilter = useFiltersStore((s) => s.removeFilter);
+  const clearFilters = useFiltersStore((s) => s.clearFilters);
   const activeId = useDatasetStore((s) => s.activeDatasetId);
 
   if (!activeId) return null;

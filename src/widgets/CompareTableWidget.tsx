@@ -6,7 +6,7 @@ import {
   buildCompareDeltas,
   pivotCompareRows,
   type CompareDeltaRow,
-} from '@/features/compare/pivot';
+} from '@/engine/pivots/compare';
 import {
   useCompareTableRegistration,
   type CompareTableSnapshot,

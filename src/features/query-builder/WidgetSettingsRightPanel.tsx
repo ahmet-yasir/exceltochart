@@ -10,6 +10,7 @@ import {
 } from '@/engine/widget-spec';
 import { buildSql, formatSqlForDisplay } from '@/engine/build-sql';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { isDateType } from '@/features/filters/column-types';
 
 type WidgetSettingsFormProps = {
@@ -95,7 +96,7 @@ export function WidgetSettingsForm({
   // Live SQL preview — what the worker would actually run for this
   // widget under the current global filters + value groupings. Recomputes
   // on every render; cheap (string ops only).
-  const filters = useDatasetStore((s) => s.filters);
+  const filters = useFiltersStore((s) => s.filters);
   const valueGroupings = useDatasetStore(
     (s) => s.datasets.get(widget.datasetId)?.valueGroupings,
   );

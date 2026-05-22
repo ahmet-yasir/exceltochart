@@ -3,7 +3,7 @@
  *
  * Lives in `engine/` (not the worker) so the main thread can show a
  * preview of the SQL behind a widget — see the "SQL göster" toggle in
- * `WidgetSettingsModal`. The worker imports the same function for
+ * `WidgetSettingsRightPanel`. The worker imports the same function for
  * actual execution, so what the user sees and what runs are identical.
  */
 

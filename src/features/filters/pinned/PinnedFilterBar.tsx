@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDatasetStore } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { useModeStore } from '@/store/mode-store';
 import {
   draftsEqual,
@@ -26,9 +27,9 @@ export function PinnedFilterBar(): JSX.Element | null {
   const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
-  const filters = useDatasetStore((s) => s.filters);
-  const addFilter = useDatasetStore((s) => s.addFilter);
-  const removeFilter = useDatasetStore((s) => s.removeFilter);
+  const filters = useFiltersStore((s) => s.filters);
+  const addFilter = useFiltersStore((s) => s.addFilter);
+  const removeFilter = useFiltersStore((s) => s.removeFilter);
 
   const pinnedCols = usePinnedFiltersStore((s) => s.columns);
   const drafts = usePinnedFiltersStore((s) => s.drafts);

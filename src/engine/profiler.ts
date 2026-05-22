@@ -10,6 +10,7 @@
  */
 import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm';
 import type { ColumnMeta } from '@/types/dataset';
+import { escId } from '@/engine/sql-utils';
 
 export type SemanticHint = 'country' | 'currency' | 'email' | 'date' | 'id';
 
@@ -80,11 +81,6 @@ export function inferSemanticHint(
   }
 
   return undefined;
-}
-
-/** Escape a DuckDB identifier (table / column name). */
-function escId(name: string): string {
-  return '"' + name.replace(/"/g, '""') + '"';
 }
 
 /** Compact bookkeeping: per-column alias keys used in the aggregate row. */

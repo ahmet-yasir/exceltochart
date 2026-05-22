@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDatasetStore, effectiveDashboardName } from '@/store/dataset-store';
+import { useFiltersStore } from '@/store/filters-store';
 import { sanitizeFileName } from '@/lib/sanitize-filename';
 import { useWidgetsStore } from '@/store/widgets-store';
 import { useTableVisibilityStore } from '@/store/table-vis-store';
@@ -59,7 +60,7 @@ export function ExcelExportButton({
   const { t } = useTranslation();
   const activeId = useDatasetStore((s) => s.activeDatasetId);
   const datasets = useDatasetStore((s) => s.datasets);
-  const filters = useDatasetStore((s) => s.filters);
+  const filters = useFiltersStore((s) => s.filters);
   const mode = useModeStore((s) => s.mode);
   const compareConfig = useCompareConfigStore((s) => s.config);
   const [busy, setBusy] = useState(false);
@@ -231,7 +232,7 @@ function buildWidgetExportSpecs(
 
   const datasetEntry = useDatasetStore.getState().datasets.get(datasetId);
   if (!datasetEntry) return [];
-  const filters = useDatasetStore.getState().filters;
+  const filters = useFiltersStore.getState().filters;
 
   const out: WidgetExportSpec[] = [];
   for (const w of widgetsState.widgets) {

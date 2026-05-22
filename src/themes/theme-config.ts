@@ -6,20 +6,23 @@
 /** Available theme identifiers. */
 export type ThemeName = 'light' | 'dark' | 'minimal' | 'colorful';
 
-/** Theme metadata for UI display. */
+/**
+ * Theme metadata for UI display. Display labels are pulled at render
+ * time via `t('theme.options.<id>')`; the `id` + swatch are the only
+ * static fields each row carries.
+ */
 export type ThemeMeta = {
   readonly id: ThemeName;
-  readonly label: string;
   /** Hex color for the swatch preview. */
   readonly swatch: string;
 };
 
 /** Ordered list of available themes. */
 export const THEME_LIST: readonly ThemeMeta[] = [
-  { id: 'light', label: 'Light', swatch: '#2563eb' },
-  { id: 'dark', label: 'Dark', swatch: '#3b82f6' },
-  { id: 'minimal', label: 'Minimal', swatch: '#18181b' },
-  { id: 'colorful', label: 'Colorful', swatch: '#c026d3' },
+  { id: 'light', swatch: '#2563eb' },
+  { id: 'dark', swatch: '#3b82f6' },
+  { id: 'minimal', swatch: '#18181b' },
+  { id: 'colorful', swatch: '#c026d3' },
 ] as const;
 
 /**

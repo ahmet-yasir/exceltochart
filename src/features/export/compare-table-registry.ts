@@ -1,15 +1,17 @@
 /**
  * Sister registry to {@link ./chart-registry.ts} for compare-table
- * widgets. Bar/line/pie are ECharts canvases the PDF exporter snapshots
- * via getInstance; compare-tables are pure DOM with no canvas, so PDF
- * needs the resolved winner / loser delta rows instead and re-renders
- * them as jsPDF text tables on their own page.
+ * widgets. Bar/line/pie are ECharts canvases the PDF exporter
+ * snapshots via getInstance; compare-tables are pure DOM with no
+ * canvas, so PDF needs the resolved winner / loser delta rows
+ * instead and re-renders them as jsPDF text tables on their own
+ * page.
  *
- * Pure module-level state — same pattern as chart-registry, including
- * the stale-unsubscribe guard.
+ * Storage is delegated to {@link createRegistry} (R-18); only the
+ * entry shape and the React hook stay local to this module.
  */
 import { useEffect } from 'react';
-import type { CompareDeltaRow } from '@/features/compare/pivot';
+import type { CompareDeltaRow } from '@/engine/pivots/compare';
+import { createRegistry } from './create-registry';
 
 export type CompareTableSnapshot = {
   /** Top-N positive movers, in order. */
@@ -32,33 +34,30 @@ export type CompareTableRegistryEntry = {
   getSnapshot: CompareTableGetSnapshot;
 };
 
-const registry = new Map<string, CompareTableRegistryEntry>();
+const registry = createRegistry<CompareTableRegistryEntry>();
 
 /** Register a compare-table widget. Returns an unregister function. */
 export function registerCompareTable(
   entry: CompareTableRegistryEntry,
 ): () => void {
-  registry.set(entry.id, entry);
-  return () => {
-    if (registry.get(entry.id) === entry) registry.delete(entry.id);
-  };
+  return registry.register(entry);
 }
 
 /** Snapshot the registry as a stable list (insertion order). */
 export function listCompareTables(): CompareTableRegistryEntry[] {
-  return Array.from(registry.values());
+  return registry.list();
 }
 
 /** Visible for testing. */
 export function _resetCompareTableRegistryForTests(): void {
-  registry.clear();
+  registry.reset();
 }
 
 /**
- * React hook that keeps a compare-table widget registered for as long
- * as the component is mounted. `getSnapshot` is expected to be a stable
- * callback (typically built with `useCallback`); without that, the
- * effect's dep array would re-register on every render.
+ * React hook that keeps a compare-table widget registered for as
+ * long as the component is mounted. `getSnapshot` is expected to be
+ * a stable callback (typically built with `useCallback`); without
+ * that, the effect's dep array would re-register on every render.
  */
 export function useCompareTableRegistration(
   id: string,

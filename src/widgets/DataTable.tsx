@@ -17,6 +17,7 @@ import { useTableVisibilityStore } from '@/store/table-vis-store';
 import { ExcelExportButton } from '@/features/export/ExcelExportButton';
 import { WidgetContainer } from './WidgetContainer';
 import { ReloadButton } from './ReloadButton';
+import { formatDDMMYYYY, pad2 } from '@/lib/date-format';
 
 /**
  * Stable reference for the "no visibility set yet" case. Returning a fresh
@@ -46,8 +47,6 @@ type DataTableProps = {
 const PAGE_SIZE = 25;
 const columnHelper = createColumnHelper<QueryResultRow>();
 
-const pad = (n: number): string => (n < 10 ? '0' + n : String(n));
-
 /** Format a value stored in a DATE/TIMESTAMP column as DD.MM.YYYY (+ HH:mm for timestamps). */
 function formatDateLike(val: unknown, sqlType: string): string {
   if (val == null) return '—';
@@ -63,9 +62,9 @@ function formatDateLike(val: unknown, sqlType: string): string {
     return String(val);
   }
   if (Number.isNaN(date.getTime())) return String(val);
-  const d = `${pad(date.getUTCDate())}.${pad(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`;
+  const d = formatDDMMYYYY(date);
   if (!isTimestamp) return d;
-  return `${d} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  return `${d} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`;
 }
 
 function isDateType(sqlType: string): boolean {

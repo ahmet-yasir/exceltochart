@@ -1,5 +1,6 @@
 import type { ThemeName } from '@/themes/theme-config';
 import type { ColorPalette } from '@/types/widget';
+import { formatDDMMYYYY, pad2 } from '@/lib/date-format';
 
 /**
  * High-contrast axis text colors per theme. Ensures readability in dark mode.
@@ -18,8 +19,6 @@ export function axisLabelColor(theme: ThemeName): string {
 
 /** Default axis font size when the widget hasn't overridden it. */
 export const DEFAULT_AXIS_FONT_SIZE = 11;
-
-const pad2 = (n: number): string => (n < 10 ? '0' + n : String(n));
 
 /**
  * Locale used to format numeric axis ticks, bar labels, tooltip values
@@ -59,15 +58,13 @@ export function formatAxisLabel(value: unknown): string {
   // Date object (DuckDB DATE/TIMESTAMP via Arrow)
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return String(value);
-    return `${pad2(value.getUTCDate())}.${pad2(value.getUTCMonth() + 1)}.${value.getUTCFullYear()}`;
+    return formatDDMMYYYY(value);
   }
 
   // Epoch number — DuckDB TIMESTAMP can come back as a millisecond integer.
   if (typeof value === 'number' && Number.isFinite(value)) {
     const d = new Date(value);
-    if (!Number.isNaN(d.getTime())) {
-      return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
-    }
+    if (!Number.isNaN(d.getTime())) return formatDDMMYYYY(d);
   }
 
   // Epoch bigint — DuckDB DATE32 can surface as bigint days since epoch
@@ -75,9 +72,7 @@ export function formatAxisLabel(value: unknown): string {
   // the date range we care about is well inside safe integers.
   if (typeof value === 'bigint') {
     const d = new Date(Number(value));
-    if (!Number.isNaN(d.getTime())) {
-      return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
-    }
+    if (!Number.isNaN(d.getTime())) return formatDDMMYYYY(d);
     return value.toString();
   }
 
@@ -109,7 +104,7 @@ export function formatBucketedDate(
   if (bucket === 'month') {
     return `${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
   }
-  return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
+  return formatDDMMYYYY(d);
 }
 
 type CategoryAxisOptions = {

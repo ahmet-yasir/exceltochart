@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pivotBreakdownRows } from '@/features/breakdown/pivot';
+import { pivotBreakdownRows } from '@/engine/pivots/breakdown';
 
 describe('pivotBreakdownRows', () => {
   it('returns one series per breakdown value with aligned data', () => {
