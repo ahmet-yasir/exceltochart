@@ -71,3 +71,73 @@ body {
 .widget-drag-handle:active {
   cursor: grabbing !important;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Form element theming                                               */
+/*                                                                     */
+/*  Browsers render <input>, <select>, <option>, and <textarea> with   */
+/*  UA-default white surface unless we override it — unreadable in     */
+/*  dark mode. Token-driven defaults below let every form element      */
+/*  inherit theme colors without each component having to set them     */
+/*  inline. Components still override individual properties (border,   */
+/*  background) when they need a non-default surface.                  */
+/* ------------------------------------------------------------------ */
+input,
+select,
+textarea {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+select option,
+select optgroup {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+/* Date / time picker indicator is rendered by the UA as a dark glyph.
+   Invert in dark mode so it stays visible on the dark input. */
+[data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator,
+[data-theme='dark'] input[type='time']::-webkit-calendar-picker-indicator,
+[data-theme='dark'] input[type='datetime-local']::-webkit-calendar-picker-indicator,
+[data-theme='dark'] input[type='month']::-webkit-calendar-picker-indicator,
+[data-theme='dark'] input[type='week']::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Theme-aware scrollbars                                             */
+/* ------------------------------------------------------------------ */
+* {
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border: 2px solid var(--color-bg);
+  border-radius: var(--radius-full);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

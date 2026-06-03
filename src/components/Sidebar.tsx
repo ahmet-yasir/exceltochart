@@ -148,8 +148,8 @@ export function Sidebar({ subPanels }: SidebarProps): JSX.Element {
               title={t(item.labelKey)}
               className="flex flex-col items-center justify-center gap-0.5 rounded-lg border-0 cursor-pointer"
               style={{
-                width: 52,
-                padding: '7px 4px',
+                width: 58,
+                padding: '7px 3px',
                 background: isActive ? 'var(--color-active)' : 'transparent',
                 color: isActive ? 'var(--color-accent)' : 'var(--color-muted)',
                 transition: 'background-color 0.12s, color 0.12s',
@@ -173,7 +173,11 @@ export function Sidebar({ subPanels }: SidebarProps): JSX.Element {
                   fontSize: '8.5px',
                   fontWeight: isActive ? 700 : 500,
                   whiteSpace: 'normal',
-                  wordBreak: 'break-word',
+                  // `normal` keeps single-word labels (Appearance, Dashboard)
+                  // on a single line; multi-word labels still wrap at the
+                  // space between words.
+                  wordBreak: 'normal',
+                  overflowWrap: 'normal',
                   hyphens: 'none',
                 }}
               >

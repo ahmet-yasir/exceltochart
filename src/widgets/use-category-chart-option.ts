@@ -202,7 +202,12 @@ export function useCategoryChartOption({
             ? {
                 show: true,
                 position: 'top',
+                // Match the theme-aware tick color so labels stay
+                // legible in dark mode — without this, ECharts defaults
+                // to near-black text that disappears on dark bars.
+                color: tickColor,
                 fontSize: Math.max(9, DEFAULT_AXIS_FONT_SIZE - 1),
+                fontWeight: 500,
                 formatter: (p: { value: unknown }) => formatNumber(p.value),
               }
             : { show: false },
