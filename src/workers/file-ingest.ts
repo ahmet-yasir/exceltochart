@@ -17,7 +17,6 @@ import { toJsRowSafe } from './arrow-utils';
 // Module-level dataset bookkeeping
 // ---------------------------------------------------------------------------
 
-let datasetCounter = 0;
 /** Per-table metadata: which columns (by name) are percentage-formatted. */
 const percentColumnsMap = new Map<string, Set<string>>();
 /** Per-view raw table name (datasetId == view name → raw all_varchar table). */
@@ -28,16 +27,22 @@ export function getRawTable(datasetId: string): string | undefined {
   return rawTableMap.get(datasetId);
 }
 
-/** Turn a file name into a safe, unique DuckDB table identifier. */
+/**
+ * Turn a file name into a stable DuckDB table identifier. The id is a
+ * pure function of the file name: re-uploading the same file yields the
+ * same id, so the user's previously persisted dashboard configs (widgets,
+ * layouts, pinned filters in Dexie) reattach automatically instead of
+ * orphaning. Re-upload also re-creates the underlying DuckDB table from
+ * scratch — see `insertCsvAsTable` / `insertXlsxChunked` which drop the
+ * existing table before re-inserting.
+ */
 export function makeTableName(fileName: string): string {
   const base = fileName
     .replace(/\.[^.]+$/, '')
     .replace(/[^\p{L}\p{N}_]/gu, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 48);
-  const safe = base.length > 0 ? base : 'dataset';
-  datasetCounter += 1;
-  return `${safe}_${datasetCounter}`;
+  return base.length > 0 ? base : 'dataset';
 }
 
 // ---------------------------------------------------------------------------
@@ -68,6 +73,13 @@ export async function insertCsvAsTable(
   const virtualPath = `${tableName}.csv`;
   const safeBytes = ensureUtf8(csvBuffer);
   await h.db.registerFileBuffer(virtualPath, safeBytes);
+
+  // Drop the typed view + raw table from any prior upload of the same
+  // file so the re-ingest starts from a clean slate. Table names are now
+  // deterministic (see `makeTableName`), so this is the path that
+  // overwrites the previous version of the dataset.
+  await h.conn.query(`DROP VIEW IF EXISTS ${escId(`${tableName}_v`)}`);
+  await h.conn.query(`DROP TABLE IF EXISTS ${escId(tableName)}`);
 
   await h.conn.query(`
     CREATE TABLE ${escId(tableName)} AS
@@ -177,6 +189,11 @@ export async function insertXlsxChunked(
   ctx: XlsxParseContext,
   tableName: string,
 ): Promise<void> {
+  // Same rationale as `insertCsvAsTable`: deterministic table names
+  // mean a re-upload must replace any previous version explicitly.
+  await h.conn.query(`DROP VIEW IF EXISTS ${escId(`${tableName}_v`)}`);
+  await h.conn.query(`DROP TABLE IF EXISTS ${escId(tableName)}`);
+
   const firstDataRow = ctx.range.s.r + 1;
   const totalDataRows = ctx.range.e.r - ctx.range.s.r;
   const encoder = new TextEncoder();
